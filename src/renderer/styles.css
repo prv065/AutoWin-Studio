@@ -440,6 +440,13 @@ body.resizing-layout {
   gap: 12px;
 }
 
+.button-column {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  flex: 0 0 auto;
+}
+
 .picked-card-title {
   font-weight: 800;
   line-height: 1.35;

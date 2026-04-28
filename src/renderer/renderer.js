@@ -55,7 +55,10 @@ const i18n = {
     pickedResults: "拾取结果",
     pickedEmpty: "暂无拾取结果。点击“拾取元素”，再点击目标应用中的控件。",
     copyLocator: "复制定位",
+    addClick: "添加点击",
+    pickedClick: (point) => `点击窗口坐标 ${point}`,
     point: "坐标",
+    relativePoint: "窗口内坐标",
     locator: "定位器",
     controlType: "控件类型",
     className: "类名",
@@ -178,7 +181,10 @@ const i18n = {
     pickedResults: "Picked Elements",
     pickedEmpty: "No picked elements yet. Click Pick Element, then click a control in the target app.",
     copyLocator: "Copy Locator",
+    addClick: "Add Click",
+    pickedClick: (point) => `Click window point ${point}`,
     point: "Point",
+    relativePoint: "Window point",
     locator: "Locator",
     controlType: "Control type",
     className: "Class name",
@@ -525,6 +531,8 @@ function renderPickedResults() {
     .map((element, index) => {
       const locator = element.locator || {};
       const point = element.point ? `${element.point.x}, ${element.point.y}` : "";
+      const relativePoint = element.relativePoint ? `${element.relativePoint.x}, ${element.relativePoint.y}` : "";
+      const coordinateLocator = element.coordinateLocator || null;
       const title = element.name || element.control_type || t("unnamed");
       return `
         <article class="picked-card">
@@ -534,26 +542,55 @@ function renderPickedResults() {
               <div class="picked-card-meta">
                 ${escapeHtml(t("controlType"))}: ${escapeHtml(element.control_type || "")}<br>
                 ${escapeHtml(t("locator"))}: ${escapeHtml(locatorLabel(locator))}<br>
-                ${escapeHtml(t("point"))}: ${escapeHtml(point)}
+                ${escapeHtml(t("point"))}: ${escapeHtml(point)}<br>
+                ${escapeHtml(t("relativePoint"))}: ${escapeHtml(relativePoint || "-")}
               </div>
             </div>
-            <button class="secondary compact" data-copy-picked="${index}">${escapeHtml(t("copyLocator"))}</button>
+            <div class="button-column">
+              <button class="primary compact" data-add-picked-click="${index}">${escapeHtml(t("addClick"))}</button>
+              <button class="secondary compact" data-copy-picked="${index}">${escapeHtml(t("copyLocator"))}</button>
+            </div>
           </div>
           <div class="picked-card-meta">
             ${escapeHtml(t("automationId"))}: ${escapeHtml(element.automation_id || "")}<br>
-            ${escapeHtml(t("className"))}: ${escapeHtml(element.class_name || "")}
+            ${escapeHtml(t("className"))}: ${escapeHtml(element.class_name || "")}<br>
+            ${coordinateLocator ? `${escapeHtml(t("locator"))}: ${escapeHtml(locatorLabel(coordinateLocator))}` : ""}
           </div>
           <pre>${escapeHtml(JSON.stringify(element, null, 2))}</pre>
         </article>
       `;
     })
     .join("");
+  els.pickedList.querySelectorAll("[data-add-picked-click]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const element = state.pickedElements[Number(button.dataset.addPickedClick)];
+      addPickedClickAction(element);
+    });
+  });
   els.pickedList.querySelectorAll("[data-copy-picked]").forEach((button) => {
     button.addEventListener("click", () => {
       const element = state.pickedElements[Number(button.dataset.copyPicked)];
-      navigator.clipboard.writeText(JSON.stringify(element?.locator || {}, null, 2));
+      navigator.clipboard.writeText(JSON.stringify(element?.coordinateLocator || element?.locator || {}, null, 2));
     });
   });
+}
+
+function addPickedClickAction(element) {
+  if (!element) return;
+  const relativePoint = element.relativePoint || null;
+  const locator = element.coordinateLocator || element.locator || {};
+  const labelPoint = relativePoint ? `${relativePoint.x}, ${relativePoint.y}` : locatorLabel(locator);
+  state.actions.push({
+    type: "click",
+    label: t("pickedClick", labelPoint),
+    locator,
+    rectangle: element.rectangle,
+    relativePoint,
+    targetRectangle: element.targetWindow?.rectangle || element.hostWindow?.rectangle || null
+  });
+  renderActions();
+  refreshGeneratedCode();
+  switchView("workspace");
 }
 
 async function refreshGeneratedCode() {
@@ -734,6 +771,7 @@ function actionSummary(action) {
   if (action.type === "type") return action.text || "";
   if (action.type === "press") return action.key || "";
   if (action.type === "wait") return t("seconds", action.seconds || 1);
+  if (action.relativePoint) return `${t("relativePoint")}: ${action.relativePoint.x}, ${action.relativePoint.y}`;
   return locatorLabel(action.locator);
 }
 

@@ -43,13 +43,13 @@ npm run dist
 
 产物会输出到 `release/`，包括：
 
-- `AutoWin Studio-0.2.2-x64-setup.exe`：安装包。
-- `AutoWin Studio-0.2.2-x64-portable.exe`：免安装便携版。
+- `AutoWin Studio-0.2.3-x64-setup.exe`：安装包。
+- `AutoWin Studio-0.2.3-x64-portable.exe`：免安装便携版。
 
 打包功能封装在 `build/AutoWinPackager.js`，可以通过参数自定义名称、包名、版本、图标和输出目录：
 
 ```powershell
-node build/package.js --product-name "AutoWin Studio" --app-id "com.autowin.studio" --version "0.2.2" --icon "build/icon.ico"
+node build/package.js --product-name "AutoWin Studio" --app-id "com.autowin.studio" --version "0.2.3" --icon "build/icon.ico"
 ```
 
 只准备内置 Python 运行时：

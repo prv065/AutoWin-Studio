@@ -81,18 +81,51 @@ def resolve_target_rect(pid=None, title=None):
 
         for backend in ("uia", "win32"):
             desktop = Desktop(backend=backend)
-            window = None
+            candidates = []
             if pid:
-                matches = [win for win in desktop.windows() if getattr(win.element_info, "process_id", None) == pid]
-                window = matches[0] if matches else None
-            if window is None and title:
-                window = desktop.window(title_re=f".*{title}.*")
+                for win in desktop.windows():
+                    info = win.element_info
+                    if getattr(info, "process_id", None) != pid:
+                        continue
+                    win_title = safe_text(getattr(info, "name", "")) or safe_call(win.window_text)
+                    if title and title.lower() not in win_title.lower():
+                        continue
+                    candidates.append(win)
+            if not candidates and title:
+                candidates.append(desktop.window(title_re=f".*{title}.*"))
+            window = largest_window(candidates)
             if window:
                 rect = window.rectangle()
                 return [int(rect.left), int(rect.top), int(rect.right), int(rect.bottom)]
     except Exception:
         return None
     return None
+
+
+def largest_window(windows):
+    best = None
+    best_area = -1
+    for win in windows:
+        try:
+            rect = win.rectangle()
+            area = max(0, int(rect.right) - int(rect.left)) * max(0, int(rect.bottom) - int(rect.top))
+            if area > best_area:
+                best = win
+                best_area = area
+        except Exception:
+            continue
+    return best
+
+
+def safe_call(fn):
+    try:
+        return safe_text(fn())
+    except Exception:
+        return ""
+
+
+def safe_text(value):
+    return str(value or "")
 
 
 if __name__ == "__main__":
