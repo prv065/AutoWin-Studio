@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AutoWin Studio</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">AW</div>
+          <div>
+            <strong data-i18n="appName">AutoWin Studio</strong>
+            <span data-i18n="appSubtitle">Windows 自动化测试 IDE</span>
+          </div>
+        </div>
+
+        <nav class="nav">
+          <button class="nav-item active" data-view="workspace" data-i18n="navWorkspace">工作台</button>
+          <button class="nav-item" data-view="picked" data-i18n="navPicked">拾取结果</button>
+          <button class="nav-item" data-view="doctor" data-i18n="navRuntime">运行环境</button>
+          <button class="nav-item" data-view="logs" data-i18n="navLogs">日志</button>
+          <button class="nav-item" data-view="agent" data-i18n="navAgent">Agent 助手</button>
+        </nav>
+
+        <div class="sidebar-section">
+          <label for="testName" data-i18n="testName">测试名称</label>
+          <input id="testName" value="checkout_smoke" spellcheck="false" />
+        </div>
+
+        <div class="sidebar-section">
+          <label for="targetSelect" data-i18n="targetWindow">目标窗口</label>
+          <select id="targetSelect"></select>
+          <div class="button-row">
+            <button id="refreshWindows" class="secondary" data-i18n="refresh">刷新</button>
+            <button id="inspectTarget" class="primary" data-i18n="inspect">检查</button>
+          </div>
+        </div>
+
+        <div class="sidebar-section status-card">
+          <span id="recordingDot" class="dot"></span>
+          <div>
+            <strong id="statusTitle">空闲</strong>
+            <span id="statusText">就绪</span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <h1 data-i18n="mainTitle">桌面自动化测试工作台</h1>
+            <p id="targetSummary">未选择目标窗口</p>
+          </div>
+          <div class="toolbar">
+            <button id="runDoctor" class="secondary" data-i18n="doctor">诊断</button>
+            <button id="addAssert" class="secondary" data-i18n="assert">断言</button>
+            <button id="addWait" class="secondary" data-i18n="wait">等待</button>
+            <button id="pickElement" class="secondary" data-i18n="pickElement">拾取元素</button>
+            <button id="recordToggle" class="danger" data-i18n="record">录制</button>
+            <button id="generateCode" class="primary" data-i18n="generate">生成代码</button>
+            <button id="saveCode" class="primary subtle" data-i18n="savePy">保存 .py</button>
+          </div>
+        </header>
+
+        <section id="workspaceView" class="view active">
+          <div class="work-grid">
+            <section class="panel inspector-panel">
+              <div class="panel-header">
+                <h2 data-i18n="elements">元素</h2>
+                <input id="elementFilter" data-i18n-placeholder="filter" placeholder="筛选" />
+              </div>
+              <div id="warnings" class="warnings"></div>
+              <div id="elementTree" class="tree"></div>
+            </section>
+
+            <div class="splitter" data-splitter="left" role="separator" aria-orientation="vertical"></div>
+
+            <section class="panel timeline-panel">
+              <div class="panel-header">
+                <h2 data-i18n="actions">操作步骤</h2>
+                <button id="clearActions" class="secondary compact" data-i18n="clear">清空</button>
+              </div>
+              <div class="quick-actions">
+                <input id="textInput" data-i18n-placeholder="textInput" placeholder="输入文本" />
+                <button id="addType" class="secondary" data-i18n="type">输入</button>
+                <select id="keySelect">
+                  <option value="enter">Enter</option>
+                  <option value="tab">Tab</option>
+                  <option value="escape">Esc</option>
+                  <option value="backspace">Backspace</option>
+                  <option value="delete">Delete</option>
+                </select>
+                <button id="addPress" class="secondary" data-i18n="press">按键</button>
+              </div>
+              <div id="actionList" class="action-list"></div>
+            </section>
+
+            <div class="splitter" data-splitter="right" role="separator" aria-orientation="vertical"></div>
+
+            <section class="panel code-panel">
+              <div class="panel-header">
+                <h2 data-i18n="pythonScript">Python 脚本</h2>
+                <button id="copyCode" class="secondary compact" data-i18n="copy">复制</button>
+              </div>
+              <textarea id="codeOutput" spellcheck="false"></textarea>
+            </section>
+          </div>
+        </section>
+
+        <section id="pickedView" class="view">
+          <section class="panel full-panel">
+            <div class="panel-header">
+              <h2 data-i18n="pickedResults">拾取结果</h2>
+              <button id="clearPicked" class="secondary compact" data-i18n="clear">清空</button>
+            </div>
+            <div id="pickedList" class="picked-list"></div>
+          </section>
+        </section>
+
+        <section id="doctorView" class="view">
+          <section class="panel full-panel">
+            <div class="panel-header">
+              <h2 data-i18n="runtimeHealth">运行环境检查</h2>
+              <button id="doctorRefresh" class="primary" data-i18n="runChecks">开始检查</button>
+            </div>
+            <div id="doctorList" class="check-grid"></div>
+          </section>
+        </section>
+
+        <section id="agentView" class="view">
+          <section class="panel full-panel">
+            <div class="panel-header">
+              <h2 data-i18n="agentPrompt">Agent 提示词</h2>
+              <button id="copyAgentPrompt" class="primary" data-i18n="copy">复制</button>
+            </div>
+            <textarea id="agentPrompt" spellcheck="false"></textarea>
+          </section>
+        </section>
+
+        <section id="logsView" class="view">
+          <section class="panel full-panel">
+            <div class="panel-header">
+              <div>
+                <h2 data-i18n="logs">诊断日志</h2>
+                <p id="logPath" class="panel-subtitle"></p>
+              </div>
+              <div class="button-row">
+                <button id="refreshLogs" class="secondary compact" data-i18n="refresh">刷新</button>
+                <button id="copyLogs" class="secondary compact" data-i18n="copy">复制</button>
+                <button id="clearLogs" class="secondary compact" data-i18n="clear">清空</button>
+                <button id="exportLogs" class="primary" data-i18n="exportLogs">导出日志</button>
+              </div>
+            </div>
+            <textarea id="logOutput" spellcheck="false"></textarea>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <div id="helpOverlay" class="help-overlay" aria-hidden="true">
+      <section class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+        <div class="help-header">
+          <div>
+            <span id="helpEyebrow" class="help-eyebrow"></span>
+            <h2 id="helpTitle"></h2>
+          </div>
+          <button id="closeHelp" class="secondary compact" data-i18n="close">关闭</button>
+        </div>
+        <div id="helpBody" class="help-body"></div>
+        <div class="help-footer">
+          <button id="helpDoctor" class="secondary" data-i18n="runDoctorFromHelp">检查运行环境</button>
+          <button id="helpStart" class="primary" data-i18n="startUsing">开始使用</button>
+        </div>
+      </section>
+    </div>
+
+    <script src="./renderer.js"></script>
+  </body>
+</html>

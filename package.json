@@ -1,0 +1,59 @@
+{
+  "name": "autowin-studio",
+  "version": "0.2.2",
+  "description": "AutoWin Studio 是一个中文 Windows 桌面应用自动化测试 IDE，支持 Electron、Qt、MFC、Win32 和 UI Automation 应用。",
+  "main": "src/main/main.js",
+  "author": "AutoWin Studio",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron .",
+    "start": "electron .",
+    "pack": "node build/package.js --dir",
+    "dist": "node build/package.js",
+    "runtime:prepare": "node build/package.js --prepare-only",
+    "python:check": "python runtime/doctor.py"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.autowin.studio",
+    "productName": "AutoWin Studio",
+    "asar": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "runtime/**/*",
+      "vendor/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-${version}-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-${arch}-portable.${ext}"
+    }
+  },
+  "productName": "AutoWin Studio"
+}
