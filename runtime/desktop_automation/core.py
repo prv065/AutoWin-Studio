@@ -296,6 +296,10 @@ def build_locator(name: str, automation_id: str, class_name: str, control_type: 
 
 
 def center_from_action(action: dict[str, Any]) -> tuple[int, int]:
+    if "relativePoint" in action and action["relativePoint"] and action.get("targetRectangle"):
+        relative = action["relativePoint"]
+        rect = action["targetRectangle"]
+        return int(rect[0] + relative["x"]), int(rect[1] + relative["y"])
     if "point" in action and action["point"]:
         return int(action["point"]["x"]), int(action["point"]["y"])
     rect = action.get("rectangle") or [0, 0, 0, 0]

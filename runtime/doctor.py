@@ -23,6 +23,7 @@ def main() -> None:
         module_check("uiautomation", "Alternative UI Automation provider"),
         module_check("pynput", "Low-level recording hooks"),
         module_check("pyperclip", "Reliable clipboard paste for text input"),
+        module_check("PIL", "Screenshot and image-template visual locators"),
     ]
     warnings = []
     if not all(check["ok"] for check in checks[2:]):

@@ -18,6 +18,30 @@ npm run dev
 - 顶部菜单 `帮助 / Help` 提供新手引导、功能说明、运行环境检查和关于信息。
 - 左侧 `日志` 页可以查看、复制、清空、导出诊断日志。窗口识别异常时，优先导出日志用于排查。
 
+## 注册与密钥
+
+在软件里打开 `帮助 > 注册密钥`，输入密钥并点击 `激活` 后即可解锁完整功能。
+
+生成一年有效期密钥：
+
+```powershell
+npm run license:generate -- --plan PRO --days 365
+```
+
+生成指定到期日密钥：
+
+```powershell
+npm run license:generate -- --plan PRO --expires 2027-12-31
+```
+
+生成永久密钥：
+
+```powershell
+npm run license:generate -- --plan PRO --permanent
+```
+
+开发测试密钥也可以继续使用：`AUTOWIN-STUDIO-PRO-2026`。
+
 ## 近期能力
 
 - 支持透明遮罩“拾取元素”模式：类似开发者工具的元素选择器，点击目标控件只获取元素信息，不触发目标应用点击，也不加入操作步骤。
@@ -43,13 +67,13 @@ npm run dist
 
 产物会输出到 `release/`，包括：
 
-- `AutoWin Studio-0.2.3-x64-setup.exe`：安装包。
-- `AutoWin Studio-0.2.3-x64-portable.exe`：免安装便携版。
+- `AutoWin Studio-1.0.0-x64-setup.exe`：安装包。
+- `AutoWin Studio-1.0.0-x64-portable.exe`：免安装便携版。
 
 打包功能封装在 `build/AutoWinPackager.js`，可以通过参数自定义名称、包名、版本、图标和输出目录：
 
 ```powershell
-node build/package.js --product-name "AutoWin Studio" --app-id "com.autowin.studio" --version "0.2.3" --icon "build/icon.ico"
+node build/package.js --product-name "AutoWin Studio" --app-id "com.autowin.studio" --version "1.0.0" --icon "app-icon.ico"
 ```
 
 只准备内置 Python 运行时：

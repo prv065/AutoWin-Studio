@@ -1,15 +1,22 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, screen } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, Menu, screen, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
+const { maskLicenseKey, normalizeLicenseKey, verifyLicenseKey } = require("../shared/license");
 
 const DEV_ROOT = path.resolve(__dirname, "..", "..");
 const APP_ID = "com.autowin.studio";
+const DEFAULT_SETTINGS = {
+  language: "zh",
+  theme: "system",
+  sandboxLogPath: "",
+  license: { activated: false, key: "", activatedAt: "" }
+};
 
 let mainWindow;
 let recorderProcess;
-let settings = { language: "zh" };
+let settings = { ...DEFAULT_SETTINGS, license: { ...DEFAULT_SETTINGS.license } };
 let pickerOverlayWindows = [];
 
 const I18N = {
@@ -21,6 +28,10 @@ const I18N = {
     view: "视图",
     window: "窗口",
     language: "语言",
+    theme: "主题",
+    themeSystem: "跟随系统",
+    themeLight: "浅色",
+    themeDark: "深色",
     help: "帮助",
     quit: "退出",
     undo: "撤销",
@@ -43,8 +54,12 @@ const I18N = {
     helpCenter: "功能说明",
     runDoctor: "运行环境检查",
     openLogs: "查看日志",
+    openSandboxLogs: "Windows 沙箱日志分析",
+    registerLicense: "注册密钥",
     about: "关于 AutoWin Studio",
     aboutTitle: "关于",
+    licenseRequired: "请先在“帮助 > 注册密钥”中激活 AutoWin Studio，激活后可使用全部功能。",
+    licenseInvalid: "注册密钥无效。",
     pickerTitle: "元素拾取",
     pickerHint: "点击要拾取的控件，Esc 取消。本次点击不会传给目标应用。",
     saveScriptTitle: "保存生成的 Python 脚本",
@@ -65,6 +80,10 @@ const I18N = {
     view: "View",
     window: "Window",
     language: "Language",
+    theme: "Theme",
+    themeSystem: "System",
+    themeLight: "Light",
+    themeDark: "Dark",
     help: "Help",
     quit: "Quit",
     undo: "Undo",
@@ -87,8 +106,12 @@ const I18N = {
     helpCenter: "Feature Guide",
     runDoctor: "Runtime Check",
     openLogs: "Open Logs",
+    openSandboxLogs: "Windows Sandbox Log Analysis",
+    registerLicense: "Register License",
     about: "About AutoWin Studio",
     aboutTitle: "About",
+    licenseRequired: "Activate AutoWin Studio from Help > Register License to unlock all features.",
+    licenseInvalid: "Invalid license key.",
     pickerTitle: "Element Picker",
     pickerHint: "Click a control to inspect it. Press Esc to cancel. The click will not reach the target app.",
     saveScriptTitle: "Save generated Python script",
@@ -246,9 +269,13 @@ function getPathProbe() {
 function loadSettings() {
   try {
     const loaded = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
-    settings = { ...settings, ...loaded };
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...loaded,
+      license: { ...DEFAULT_SETTINGS.license, ...(loaded.license || {}) }
+    };
   } catch {
-    settings = { language: "zh" };
+    settings = { ...DEFAULT_SETTINGS, license: { ...DEFAULT_SETTINGS.license } };
   }
 }
 
@@ -270,11 +297,64 @@ function setLanguage(language) {
   mainWindow?.webContents.send("language:changed", settings.language);
 }
 
+function setTheme(theme) {
+  settings.theme = ["light", "dark", "system"].includes(theme) ? theme : "system";
+  saveSettings();
+  setApplicationMenu();
+  mainWindow?.webContents.send("theme:changed", settings.theme);
+}
+
+function getLicenseState() {
+  const key = normalizeLicenseKey(settings.license?.key || "");
+  const verification = verifyLicenseKey(key);
+  const activated = Boolean(settings.license?.activated && verification.ok);
+  return {
+    activated,
+    keyMasked: activated ? maskLicenseKey(key) : "",
+    activatedAt: activated ? settings.license?.activatedAt || "" : "",
+    plan: activated ? verification.plan || "" : "",
+    expiresAt: activated ? verification.expiresAt || "" : ""
+  };
+}
+
+function activateLicense(key) {
+  const normalized = normalizeLicenseKey(key);
+  const verification = verifyLicenseKey(normalized);
+  if (!verification.ok) {
+    settings.license = { ...DEFAULT_SETTINGS.license };
+    saveSettings();
+    return { ok: false, ...getLicenseState(), message: tr("licenseInvalid") };
+  }
+  settings.license = {
+    activated: true,
+    key: normalized,
+    activatedAt: settings.license?.activatedAt || new Date().toISOString(),
+    plan: verification.plan || "",
+    expiresAt: verification.expiresAt || ""
+  };
+  saveSettings();
+  const state = getLicenseState();
+  mainWindow?.webContents.send("license:changed", state);
+  return { ok: true, ...state };
+}
+
+function requireLicense(fallback = {}) {
+  if (getLicenseState().activated) return null;
+  return {
+    ok: false,
+    licenseRequired: true,
+    message: tr("licenseRequired"),
+    warnings: [tr("licenseRequired")],
+    ...fallback
+  };
+}
+
 function getAppIconPath() {
   const packagedIcon = path.join(process.resourcesPath || "", "icon.ico");
   if (fs.existsSync(packagedIcon)) return packagedIcon;
-  const devIcon = path.join(getAppRoot(), "build", "icon.ico");
-  return fs.existsSync(devIcon) ? devIcon : undefined;
+  const root = getAppRoot();
+  const devIcons = [path.join(root, "app-icon.ico"), path.join(root, "build", "app-icon.ico"), path.join(root, "build", "icon.ico")];
+  return devIcons.find((icon) => fs.existsSync(icon));
 }
 
 function createWindow() {
@@ -287,12 +367,13 @@ function createWindow() {
     title: tr("appName"),
     icon: getAppIconPath(),
     backgroundColor: "#f4f6f8",
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
+      webPreferences: {
+        preload: path.join(__dirname, "preload.js"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        webviewTag: true
+      }
+    });
 
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
   mainWindow.webContents.on("did-finish-load", () => {
@@ -523,10 +604,6 @@ function getPythonEnv() {
 function setApplicationMenu() {
   const template = [
     {
-      label: tr("file"),
-      submenu: [{ role: "quit", label: tr("quit") }]
-    },
-    {
       label: tr("edit"),
       submenu: [
         { role: "undo", label: tr("undo") },
@@ -552,13 +629,6 @@ function setApplicationMenu() {
       ]
     },
     {
-      label: tr("window"),
-      submenu: [
-        { role: "minimize", label: tr("minimize") },
-        { role: "close", label: tr("close") }
-      ]
-    },
-    {
       label: tr("language"),
       submenu: [
         {
@@ -572,6 +642,29 @@ function setApplicationMenu() {
           type: "radio",
           checked: settings.language === "en",
           click: () => setLanguage("en")
+        }
+      ]
+    },
+    {
+      label: tr("theme"),
+      submenu: [
+        {
+          label: tr("themeSystem"),
+          type: "radio",
+          checked: settings.theme === "system",
+          click: () => setTheme("system")
+        },
+        {
+          label: tr("themeLight"),
+          type: "radio",
+          checked: settings.theme === "light",
+          click: () => setTheme("light")
+        },
+        {
+          label: tr("themeDark"),
+          type: "radio",
+          checked: settings.theme === "dark",
+          click: () => setTheme("dark")
         }
       ]
     },
@@ -594,17 +687,18 @@ function setApplicationMenu() {
           label: tr("openLogs"),
           click: () => mainWindow?.webContents.send("help:open", "logs")
         },
+        {
+          label: tr("openSandboxLogs"),
+          click: () => mainWindow?.webContents.send("help:open", "sandboxLogs")
+        },
+        {
+          label: tr("registerLicense"),
+          click: () => mainWindow?.webContents.send("help:open", "license")
+        },
         { type: "separator" },
         {
           label: tr("about"),
-          click: () => {
-            dialog.showMessageBox(mainWindow, {
-              type: "info",
-              title: tr("aboutTitle"),
-              message: tr("appName"),
-              detail: tr("appDetail")
-            });
-          }
+          click: () => mainWindow?.webContents.send("help:open", "about")
         }
       ]
     }
@@ -629,6 +723,8 @@ function parseJson(text) {
 }
 
 ipcMain.handle("windows:list", async () => {
+  const locked = requireLicense({ windows: [] });
+  if (locked) return locked;
   mainLog("ipc windows:list started");
   const result = await runPython("list_windows.py");
   mainLog("ipc windows:list completed", { ok: result.ok, count: result.data?.windows?.length || 0, stderr: result.stderr });
@@ -636,6 +732,8 @@ ipcMain.handle("windows:list", async () => {
 });
 
 ipcMain.handle("target:inspect", async (_event, target) => {
+  const locked = requireLicense({ elements: [] });
+  if (locked) return locked;
   const args = [];
   if (target?.pid) args.push("--pid", String(target.pid));
   if (target?.title) args.push("--title", target.title);
@@ -645,6 +743,8 @@ ipcMain.handle("target:inspect", async (_event, target) => {
 });
 
 ipcMain.handle("target:pickElement", async (_event, target) => {
+  const locked = requireLicense({ element: null });
+  if (locked) return locked;
   const picked = await createOverlayPick();
   if (!picked.ok) return { element: null, canceled: true, warnings: [] };
 
@@ -656,11 +756,15 @@ ipcMain.handle("target:pickElement", async (_event, target) => {
 });
 
 ipcMain.handle("action:run", async (_event, action) => {
+  const locked = requireLicense();
+  if (locked) return locked;
   const result = await runPython("run_action.py", ["--action", JSON.stringify(action)]);
   return result.data || { ok: false, message: result.stderr || tr("actionFailed") };
 });
 
 ipcMain.handle("code:generate", async (_event, payload) => {
+  const locked = requireLicense({ code: "" });
+  if (locked) return locked;
   const result = await runPython("codegen.py", ["--payload", JSON.stringify(payload)]);
   return result.data || { code: "", warnings: [result.stderr || tr("codegenFailed")] };
 });
@@ -671,6 +775,8 @@ ipcMain.handle("doctor:run", async () => {
 });
 
 ipcMain.handle("project:saveScript", async (_event, payload) => {
+  const locked = requireLicense();
+  if (locked) return locked;
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
     title: tr("saveScriptTitle"),
     defaultPath: payload?.name || "desktop_test.py",
@@ -683,6 +789,8 @@ ipcMain.handle("project:saveScript", async (_event, payload) => {
 });
 
 ipcMain.handle("recorder:start", async (_event, target) => {
+  const locked = requireLicense();
+  if (locked) return locked;
   if (recorderProcess) return { ok: true, alreadyRunning: true };
 
   const args = [];
@@ -726,7 +834,19 @@ ipcMain.handle("recorder:stop", async () => {
   return { ok: true };
 });
 
-ipcMain.handle("settings:get", async () => settings);
+ipcMain.handle("settings:get", async () => ({
+  ...settings,
+  license: getLicenseState()
+}));
+
+ipcMain.handle("settings:setTheme", async (_event, theme) => {
+  setTheme(theme);
+  return settings;
+});
+
+ipcMain.handle("license:activate", async (_event, key) => activateLicense(key));
+
+ipcMain.handle("license:get", async () => getLicenseState());
 
 ipcMain.handle("logs:read", async () => readLogs());
 
@@ -750,9 +870,80 @@ ipcMain.handle("logs:export", async () => {
   return { ok: true, path: filePath };
 });
 
+ipcMain.handle("sandboxLog:read", async (_event, requestedPath) => {
+  const locked = requireLicense({ text: "", path: requestedPath || "", defaultPath: defaultSandboxLogPath() });
+  if (locked) return locked;
+  const filePath = requestedPath === "__DEFAULT__" ? defaultSandboxLogPath() : requestedPath || settings.sandboxLogPath || defaultSandboxLogPath();
+  settings.sandboxLogPath = filePath;
+  saveSettings();
+  return readSandboxLog(filePath);
+});
+
+ipcMain.handle("sandboxLog:select", async () => {
+  const locked = requireLicense({ text: "", path: settings.sandboxLogPath || defaultSandboxLogPath(), defaultPath: defaultSandboxLogPath() });
+  if (locked) return locked;
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    title: "选择 Windows 沙箱 main.log",
+    defaultPath: settings.sandboxLogPath || defaultSandboxLogPath(),
+    filters: [
+      { name: "Log", extensions: ["log", "txt"] },
+      { name: "All Files", extensions: ["*"] }
+    ],
+    properties: ["openFile"]
+  });
+  if (canceled || !filePaths?.[0]) return { canceled: true, ...(await readSandboxLog(settings.sandboxLogPath || defaultSandboxLogPath())) };
+  settings.sandboxLogPath = filePaths[0];
+  saveSettings();
+  return readSandboxLog(filePaths[0]);
+});
+
 ipcMain.handle("language:set", async (_event, language) => {
   setLanguage(language);
   return settings;
+});
+
+ipcMain.handle("app:info", async () => ({
+  name: tr("appName"),
+  version: app.getVersion(),
+  appId: APP_ID,
+  userData: app.getPath("userData"),
+  iconPath: getAppIconPath() || "",
+  license: getLicenseState()
+}));
+
+ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
+  const locked = requireLicense();
+  if (locked) return locked;
+  const url = normalizeUrl(payload.url || "");
+  const engine = payload.engine || "default";
+  if (!url) return { ok: false, message: "URL is required." };
+  try {
+    if (engine === "firefox") return launchBrowser(["firefox.exe"], url);
+    if (engine === "ie") {
+      return launchBrowser(
+        [
+          path.join(process.env.ProgramFiles || "", "Internet Explorer", "iexplore.exe"),
+          path.join(process.env["ProgramFiles(x86)"] || "", "Internet Explorer", "iexplore.exe"),
+          "iexplore.exe"
+        ],
+        url
+      );
+    }
+    if (engine === "chrome") {
+      return launchBrowser(
+        [
+          path.join(process.env.ProgramFiles || "", "Google", "Chrome", "Application", "chrome.exe"),
+          path.join(process.env["ProgramFiles(x86)"] || "", "Google", "Chrome", "Application", "chrome.exe"),
+          "chrome.exe"
+        ],
+        url
+      );
+    }
+    await shell.openExternal(url);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: error.message };
+  }
 });
 
 app.setName("AutoWin Studio");
@@ -801,6 +992,77 @@ function readLogs() {
       runtime || "(empty)"
     ].join("\n")
   };
+}
+
+function defaultSandboxLogPath() {
+  const publicDir = process.env.PUBLIC || path.join(process.env.SystemDrive || "C:", "Users", "Public");
+  return path.join(publicDir, "SafetyWork", "logs", "main.log");
+}
+
+function readSandboxLog(filePath) {
+  try {
+    const stats = fs.statSync(filePath);
+    const maxBytes = 2 * 1024 * 1024;
+    const start = Math.max(0, stats.size - maxBytes);
+    const fd = fs.openSync(filePath, "r");
+    const buffer = Buffer.alloc(stats.size - start);
+    fs.readSync(fd, buffer, 0, buffer.length, start);
+    fs.closeSync(fd);
+    return {
+      ok: true,
+      path: filePath,
+      defaultPath: defaultSandboxLogPath(),
+      truncated: start > 0,
+      size: stats.size,
+      modifiedAt: stats.mtime.toISOString(),
+      text: buffer.toString("utf8")
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      path: filePath,
+      defaultPath: defaultSandboxLogPath(),
+      truncated: false,
+      size: 0,
+      modifiedAt: "",
+      text: "",
+      error: error.message
+    };
+  }
+}
+
+function normalizeUrl(value) {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+  if (/^localhost(:\d+)?(\/|$)/i.test(trimmed)) return `http://${trimmed}`;
+  if (/^[\w.-]+\.[a-z]{2,}/i.test(trimmed)) return `https://${trimmed}`;
+  return trimmed;
+}
+
+function launchBrowser(candidates, url) {
+  for (const candidate of candidates.filter(Boolean)) {
+    const command = resolveExecutable(candidate);
+    if (!command) continue;
+    try {
+      const child = spawn(command, [url], { detached: true, stdio: "ignore", windowsHide: false });
+      child.unref();
+      return { ok: true, command };
+    } catch {
+      continue;
+    }
+  }
+  return { ok: false, message: "未找到对应浏览器，请确认已安装。" };
+}
+
+function resolveExecutable(candidate) {
+  if (!candidate) return "";
+  if (candidate.includes(":") || candidate.includes("\\") || candidate.includes("/")) {
+    return fs.existsSync(candidate) ? candidate : "";
+  }
+  const where = spawnSync("where", [candidate], { encoding: "utf8", windowsHide: true });
+  if (where.status !== 0) return "";
+  return where.stdout.split(/\r?\n/).find(Boolean) || "";
 }
 
 app.on("window-all-closed", () => {

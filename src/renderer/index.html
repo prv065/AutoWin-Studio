@@ -19,16 +19,13 @@
 
         <nav class="nav">
           <button class="nav-item active" data-view="workspace" data-i18n="navWorkspace">工作台</button>
-          <button class="nav-item" data-view="picked" data-i18n="navPicked">拾取结果</button>
+          <button class="nav-item" data-view="picked" data-i18n="navPicked">拾取元素名称</button>
           <button class="nav-item" data-view="doctor" data-i18n="navRuntime">运行环境</button>
           <button class="nav-item" data-view="logs" data-i18n="navLogs">日志</button>
+          <button class="nav-item" data-view="sandboxLogs" data-i18n="navSandboxLogs">沙箱日志分析</button>
+          <button class="nav-item" data-view="browser" data-i18n="navBrowser">浏览器调试</button>
           <button class="nav-item" data-view="agent" data-i18n="navAgent">Agent 助手</button>
         </nav>
-
-        <div class="sidebar-section">
-          <label for="testName" data-i18n="testName">测试名称</label>
-          <input id="testName" value="checkout_smoke" spellcheck="false" />
-        </div>
 
         <div class="sidebar-section">
           <label for="targetSelect" data-i18n="targetWindow">目标窗口</label>
@@ -49,7 +46,7 @@
       </aside>
 
       <main class="main">
-        <header class="topbar">
+        <header id="workspaceTopbar" class="topbar">
           <div>
             <h1 data-i18n="mainTitle">桌面自动化测试工作台</h1>
             <p id="targetSummary">未选择目标窗口</p>
@@ -58,7 +55,6 @@
             <button id="runDoctor" class="secondary" data-i18n="doctor">诊断</button>
             <button id="addAssert" class="secondary" data-i18n="assert">断言</button>
             <button id="addWait" class="secondary" data-i18n="wait">等待</button>
-            <button id="pickElement" class="secondary" data-i18n="pickElement">拾取元素</button>
             <button id="recordToggle" class="danger" data-i18n="record">录制</button>
             <button id="generateCode" class="primary" data-i18n="generate">生成代码</button>
             <button id="saveCode" class="primary subtle" data-i18n="savePy">保存 .py</button>
@@ -113,8 +109,14 @@
         <section id="pickedView" class="view">
           <section class="panel full-panel">
             <div class="panel-header">
-              <h2 data-i18n="pickedResults">拾取结果</h2>
-              <button id="clearPicked" class="secondary compact" data-i18n="clear">清空</button>
+              <div>
+                <h2 data-i18n="pickedResults">拾取元素名称</h2>
+                <p class="panel-subtitle" data-i18n="pickedPanelHint">点击“拾取元素”，再点击目标应用中的控件；本次点击不会加入操作步骤。</p>
+              </div>
+              <div class="button-row">
+                <button id="pickElement" class="primary" data-i18n="pickElement">拾取元素</button>
+                <button id="clearPicked" class="secondary compact" data-i18n="clear">清空</button>
+              </div>
             </div>
             <div id="pickedList" class="picked-list"></div>
           </section>
@@ -157,6 +159,64 @@
             <textarea id="logOutput" spellcheck="false"></textarea>
           </section>
         </section>
+
+        <section id="sandboxLogsView" class="view">
+          <section class="panel full-panel">
+            <div class="panel-header">
+              <div>
+                <h2 data-i18n="sandboxLogAnalysis">Windows 沙箱日志分析</h2>
+                <p id="sandboxLogPath" class="panel-subtitle"></p>
+              </div>
+              <div class="button-row">
+                <button id="refreshSandboxLog" class="secondary compact" data-i18n="refresh">刷新</button>
+                <button id="selectSandboxLog" class="secondary compact" data-i18n="chooseMainLog">选择 main.log</button>
+                <button id="useDefaultSandboxLog" class="secondary compact" data-i18n="useDefaultMainLog">默认路径</button>
+                <button id="toggleSandboxAutoRefresh" class="primary" data-i18n="autoRefresh">实时刷新</button>
+              </div>
+            </div>
+            <div class="sandbox-log-layout">
+              <div class="sandbox-analysis">
+                <div id="sandboxSummary" class="analysis-summary"></div>
+                <div id="sandboxTimeline" class="analysis-timeline"></div>
+              </div>
+              <textarea id="sandboxRawLog" spellcheck="false"></textarea>
+            </div>
+          </section>
+        </section>
+
+        <section id="browserView" class="view">
+          <section class="panel full-panel">
+            <div class="panel-header browser-header">
+              <div>
+                <h2 data-i18n="browserLab">浏览器调试</h2>
+                <p class="panel-subtitle" data-i18n="browserLabSubtitle">内嵌 Chromium 调试网页，外部启动 IE/Chrome/Firefox 用于内核兼容验证。</p>
+              </div>
+              <div class="browser-controls">
+                <select id="browserEngine">
+                  <option value="chromium" data-i18n="engineChromium">Chromium 内嵌</option>
+                  <option value="chrome" data-i18n="engineChrome">Chrome 外部</option>
+                  <option value="ie" data-i18n="engineIE">IE 外部</option>
+                  <option value="firefox" data-i18n="engineFirefox">Firefox 外部</option>
+                </select>
+                <input id="browserUrl" value="https://example.com" spellcheck="false" />
+                <button id="browserGo" class="primary" data-i18n="openUrl">打开</button>
+                <button id="browserBack" class="secondary compact" data-i18n="back">后退</button>
+                <button id="browserForward" class="secondary compact" data-i18n="forward">前进</button>
+                <button id="browserReload" class="secondary compact" data-i18n="reload">刷新</button>
+                <button id="browserDevTools" class="secondary compact" data-i18n="devTools">开发者工具</button>
+              </div>
+            </div>
+            <div class="browser-workbench">
+              <webview id="debugWebview" src="about:blank" allowpopups></webview>
+              <aside class="browser-side">
+                <h3 data-i18n="playwrightSnippet">Playwright 片段</h3>
+                <textarea id="playwrightSnippet" spellcheck="false"></textarea>
+                <button id="copyPlaywright" class="primary" data-i18n="copy">复制</button>
+                <div class="browser-note" data-i18n="browserEngineNote">说明：Electron 可内嵌 Chromium。IE/Firefox 不能直接嵌入当前窗口，会调用本机浏览器打开，用于兼容性验证。</div>
+              </aside>
+            </div>
+          </section>
+        </section>
       </main>
     </div>
 
@@ -173,6 +233,68 @@
         <div class="help-footer">
           <button id="helpDoctor" class="secondary" data-i18n="runDoctorFromHelp">检查运行环境</button>
           <button id="helpStart" class="primary" data-i18n="startUsing">开始使用</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="aboutOverlay" class="help-overlay" aria-hidden="true">
+      <section class="help-dialog about-dialog" role="dialog" aria-modal="true" aria-labelledby="aboutDialogTitle">
+        <div class="help-header">
+          <div class="about-dialog-title">
+            <img src="./app-icon.ico" alt="AutoWin Studio" />
+            <div>
+              <span class="help-eyebrow">AutoWin Studio</span>
+              <h2 id="aboutDialogTitle">AutoWin Studio</h2>
+            </div>
+          </div>
+          <button id="closeAbout" class="secondary compact" data-i18n="close">关闭</button>
+        </div>
+        <div class="help-body">
+          <p data-i18n="aboutIntro">面向 Windows PC 应用的自动化测试 IDE，支持桌面控件检查、操作录制、Python 代码生成、沙箱日志分析与浏览器调试。</p>
+          <div class="about-grid compact-about">
+            <div class="about-card">
+              <span data-i18n="version">版本</span>
+              <strong id="aboutVersion">-</strong>
+            </div>
+            <div class="about-card">
+              <span>App ID</span>
+              <strong id="aboutAppId">-</strong>
+            </div>
+          </div>
+          <div class="about-section">
+            <h3 data-i18n="coreFeatures">核心能力</h3>
+            <ul>
+              <li data-i18n="aboutFeatureDesktop">Electron、Qt、MFC、Win32、WPF、UWP 等桌面应用自动化。</li>
+              <li data-i18n="aboutFeatureSandbox">Windows 沙箱日志关键节点实时分析。</li>
+              <li data-i18n="aboutFeatureBrowser">Chromium 调试台与多浏览器内核兼容验证。</li>
+              <li data-i18n="aboutFeatureAgent">面向 Claude Code 等 agent 的脚本与提示词导出。</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="licenseOverlay" class="help-overlay" aria-hidden="true">
+      <section class="help-dialog license-dialog" role="dialog" aria-modal="true" aria-labelledby="licenseDialogTitle">
+        <div class="help-header">
+          <div>
+            <span class="help-eyebrow" data-i18n="licenseMenu">注册密钥</span>
+            <h2 id="licenseDialogTitle" data-i18n="licenseTitle">注册密钥</h2>
+          </div>
+          <button id="closeLicense" class="secondary compact" data-i18n="close">关闭</button>
+        </div>
+        <div class="help-body">
+          <p class="license-intro" data-i18n="licenseIntro">激活 AutoWin Studio 后可使用窗口识别、元素拾取、录制、代码生成、浏览器调试和沙箱日志分析等全部功能。</p>
+          <div class="license-status-card">
+            <span id="licenseStatusBadge" class="license-badge">未激活</span>
+            <strong id="licenseStatusText">-</strong>
+          </div>
+          <label class="field-label" for="licenseKeyInput" data-i18n="licenseKey">密钥</label>
+          <div class="license-form">
+            <input id="licenseKeyInput" spellcheck="false" data-i18n-placeholder="licensePlaceholder" placeholder="例如 AWS1-PRO-20270428-XXXXXXXX-XXXXXXXXXXXX" />
+            <button id="activateLicense" class="primary" data-i18n="activate">激活</button>
+          </div>
+          <p id="licenseMessage" class="license-message"></p>
         </div>
       </section>
     </div>

@@ -5,11 +5,16 @@ const i18n = {
     appName: "AutoWin Studio",
     appSubtitle: "Windows 自动化测试 IDE",
     navWorkspace: "工作台",
-    navPicked: "拾取结果",
+    navPicked: "拾取元素名称",
     navRuntime: "运行环境",
     navLogs: "日志",
+    navSandboxLogs: "沙箱日志分析",
+    navBrowser: "浏览器调试",
     navAgent: "Agent 助手",
-    testName: "测试名称",
+    themeSetting: "主题",
+    themeSystem: "跟随系统",
+    themeLight: "浅色",
+    themeDark: "深色",
     targetWindow: "目标窗口",
     refresh: "刷新",
     inspect: "检查",
@@ -40,6 +45,33 @@ const i18n = {
     logsCopied: "日志已复制",
     logsCleared: "日志已清空",
     logsExported: "日志已导出",
+    sandboxLogAnalysis: "Windows 沙箱日志分析",
+    chooseMainLog: "选择 main.log",
+    useDefaultMainLog: "默认路径",
+    autoRefresh: "实时刷新",
+    autoRefreshOn: "实时刷新中",
+    autoRefreshOff: "已暂停刷新",
+    sandboxLogLoaded: "沙箱日志已读取",
+    sandboxLogMissing: "未找到沙箱 main.log",
+    browserLab: "浏览器调试",
+    browserLabSubtitle: "内嵌 Chromium 调试网页，外部启动 IE/Chrome/Firefox 用于内核兼容验证。",
+    engineChromium: "Chromium 内嵌",
+    engineChrome: "Chrome 外部",
+    engineIE: "IE 外部",
+    engineFirefox: "Firefox 外部",
+    openUrl: "打开",
+    back: "后退",
+    forward: "前进",
+    playwrightSnippet: "Playwright 片段",
+    browserEngineNote: "说明：Electron 可内嵌 Chromium。IE/Firefox 不能直接嵌入当前窗口，会调用本机浏览器打开，用于兼容性验证。",
+    aboutIntro: "面向 Windows PC 应用的自动化测试 IDE，支持桌面控件检查、操作录制、Python 代码生成、沙箱日志分析与浏览器调试。",
+    version: "版本",
+    userData: "用户数据",
+    coreFeatures: "核心能力",
+    aboutFeatureDesktop: "Electron、Qt、MFC、Win32、WPF、UWP 等桌面应用自动化。",
+    aboutFeatureSandbox: "Windows 沙箱日志关键节点实时分析。",
+    aboutFeatureBrowser: "Chromium 调试台与多浏览器内核兼容验证。",
+    aboutFeatureAgent: "面向 Claude Code 等 agent 的脚本与提示词导出。",
     close: "关闭",
     runDoctorFromHelp: "检查运行环境",
     startUsing: "开始使用",
@@ -52,7 +84,19 @@ const i18n = {
     picking: "拾取中",
     clickElementToPick: "点击任意应用元素，仅拾取信息，不记录操作",
     pickedElement: (name) => `已拾取：${name}`,
-    pickedResults: "拾取结果",
+    pickedResults: "拾取元素名称",
+    pickedPanelHint: "点击“拾取元素”，再点击目标应用中的控件；本次点击不会加入操作步骤。",
+    licenseMenu: "注册密钥",
+    licenseTitle: "注册密钥",
+    licenseIntro: "激活 AutoWin Studio 后可使用窗口识别、元素拾取、录制、代码生成、浏览器调试和沙箱日志分析等全部功能。",
+    licenseKey: "密钥",
+    licensePlaceholder: "例如 AWS1-PRO-20270428-XXXXXXXX-XXXXXXXXXXXX",
+    activate: "激活",
+    activated: "已激活",
+    notActivated: "未激活",
+    activationRequired: "请先在帮助菜单中注册密钥，激活后可使用全部功能。",
+    licenseInvalid: "密钥无效，请检查后重试。",
+    licenseActivated: "激活成功",
     pickedEmpty: "暂无拾取结果。点击“拾取元素”，再点击目标应用中的控件。",
     copyLocator: "复制定位",
     addClick: "添加点击",
@@ -60,6 +104,7 @@ const i18n = {
     point: "坐标",
     relativePoint: "窗口内坐标",
     locator: "定位器",
+    visualLocator: "视觉定位",
     controlType: "控件类型",
     className: "类名",
     automationId: "AutomationId",
@@ -131,11 +176,16 @@ const i18n = {
     appName: "AutoWin Studio",
     appSubtitle: "Windows Automation Test IDE",
     navWorkspace: "Workspace",
-    navPicked: "Picked Elements",
+    navPicked: "Picked Element Names",
     navRuntime: "Runtime",
     navLogs: "Logs",
+    navSandboxLogs: "Sandbox Logs",
+    navBrowser: "Browser Lab",
     navAgent: "Agent Kit",
-    testName: "Test Name",
+    themeSetting: "Theme",
+    themeSystem: "System",
+    themeLight: "Light",
+    themeDark: "Dark",
     targetWindow: "Target Window",
     refresh: "Refresh",
     inspect: "Inspect",
@@ -166,6 +216,33 @@ const i18n = {
     logsCopied: "Logs copied",
     logsCleared: "Logs cleared",
     logsExported: "Logs exported",
+    sandboxLogAnalysis: "Windows Sandbox Log Analysis",
+    chooseMainLog: "Choose main.log",
+    useDefaultMainLog: "Default Path",
+    autoRefresh: "Live Refresh",
+    autoRefreshOn: "Live refresh on",
+    autoRefreshOff: "Live refresh paused",
+    sandboxLogLoaded: "Sandbox log loaded",
+    sandboxLogMissing: "Sandbox main.log not found",
+    browserLab: "Browser Lab",
+    browserLabSubtitle: "Debug pages in embedded Chromium and launch IE/Chrome/Firefox externally for engine checks.",
+    engineChromium: "Embedded Chromium",
+    engineChrome: "External Chrome",
+    engineIE: "External IE",
+    engineFirefox: "External Firefox",
+    openUrl: "Open",
+    back: "Back",
+    forward: "Forward",
+    playwrightSnippet: "Playwright Snippet",
+    browserEngineNote: "Electron can embed Chromium. IE/Firefox cannot be embedded here, so AutoWin Studio launches the installed browser for compatibility checks.",
+    aboutIntro: "A Windows PC automation testing IDE for desktop inspection, recording, Python generation, sandbox log analysis, and browser debugging.",
+    version: "Version",
+    userData: "User Data",
+    coreFeatures: "Core Features",
+    aboutFeatureDesktop: "Automation for Electron, Qt, MFC, Win32, WPF, UWP, and similar desktop apps.",
+    aboutFeatureSandbox: "Live analysis of key Windows sandbox log checkpoints.",
+    aboutFeatureBrowser: "Chromium debugger plus multi-browser compatibility launchers.",
+    aboutFeatureAgent: "Script and prompt export for Claude Code and similar agents.",
     close: "Close",
     runDoctorFromHelp: "Check Runtime",
     startUsing: "Start",
@@ -178,7 +255,19 @@ const i18n = {
     picking: "Picking",
     clickElementToPick: "Click any app element to inspect it without recording an action",
     pickedElement: (name) => `Picked: ${name}`,
-    pickedResults: "Picked Elements",
+    pickedResults: "Picked Element Names",
+    pickedPanelHint: "Click Pick Element, then click a control in the target app. The pick is not added as an action.",
+    licenseMenu: "Register License",
+    licenseTitle: "Register License",
+    licenseIntro: "Activate AutoWin Studio to unlock window discovery, element picking, recording, code generation, browser debugging, sandbox log analysis, and other full features.",
+    licenseKey: "License Key",
+    licensePlaceholder: "Example: AWS1-PRO-20270428-XXXXXXXX-XXXXXXXXXXXX",
+    activate: "Activate",
+    activated: "Activated",
+    notActivated: "Not activated",
+    activationRequired: "Register a license key from the Help menu to unlock all features.",
+    licenseInvalid: "Invalid license key. Check it and try again.",
+    licenseActivated: "Activated",
     pickedEmpty: "No picked elements yet. Click Pick Element, then click a control in the target app.",
     copyLocator: "Copy Locator",
     addClick: "Add Click",
@@ -186,6 +275,7 @@ const i18n = {
     point: "Point",
     relativePoint: "Window point",
     locator: "Locator",
+    visualLocator: "Visual locator",
     controlType: "Control type",
     className: "Class name",
     automationId: "AutomationId",
@@ -257,6 +347,8 @@ const i18n = {
 
 const state = {
   language: "zh",
+  theme: "system",
+  appInfo: null,
   windows: [],
   target: null,
   elements: [],
@@ -266,11 +358,15 @@ const state = {
   code: "",
   recording: false,
   picking: false,
+  license: { activated: false, keyMasked: "", activatedAt: "" },
+  sandboxLog: { path: "", text: "", autoRefresh: true, timer: null, lastModifiedAt: "" },
+  browser: { url: "https://example.com", engine: "chromium" },
   statusKey: { title: "idle", text: "ready" }
 };
 
 const els = {
   targetSelect: document.querySelector("#targetSelect"),
+  workspaceTopbar: document.querySelector("#workspaceTopbar"),
   refreshWindows: document.querySelector("#refreshWindows"),
   inspectTarget: document.querySelector("#inspectTarget"),
   elementTree: document.querySelector("#elementTree"),
@@ -287,7 +383,6 @@ const els = {
   statusTitle: document.querySelector("#statusTitle"),
   statusText: document.querySelector("#statusText"),
   targetSummary: document.querySelector("#targetSummary"),
-  testName: document.querySelector("#testName"),
   addAssert: document.querySelector("#addAssert"),
   addWait: document.querySelector("#addWait"),
   pickElement: document.querySelector("#pickElement"),
@@ -304,6 +399,26 @@ const els = {
   copyLogs: document.querySelector("#copyLogs"),
   clearLogs: document.querySelector("#clearLogs"),
   exportLogs: document.querySelector("#exportLogs"),
+  sandboxLogPath: document.querySelector("#sandboxLogPath"),
+  sandboxSummary: document.querySelector("#sandboxSummary"),
+  sandboxTimeline: document.querySelector("#sandboxTimeline"),
+  sandboxRawLog: document.querySelector("#sandboxRawLog"),
+  refreshSandboxLog: document.querySelector("#refreshSandboxLog"),
+  selectSandboxLog: document.querySelector("#selectSandboxLog"),
+  useDefaultSandboxLog: document.querySelector("#useDefaultSandboxLog"),
+  toggleSandboxAutoRefresh: document.querySelector("#toggleSandboxAutoRefresh"),
+  browserEngine: document.querySelector("#browserEngine"),
+  browserUrl: document.querySelector("#browserUrl"),
+  browserGo: document.querySelector("#browserGo"),
+  browserBack: document.querySelector("#browserBack"),
+  browserForward: document.querySelector("#browserForward"),
+  browserReload: document.querySelector("#browserReload"),
+  browserDevTools: document.querySelector("#browserDevTools"),
+  debugWebview: document.querySelector("#debugWebview"),
+  playwrightSnippet: document.querySelector("#playwrightSnippet"),
+  copyPlaywright: document.querySelector("#copyPlaywright"),
+  aboutVersion: document.querySelector("#aboutVersion"),
+  aboutAppId: document.querySelector("#aboutAppId"),
   pickedList: document.querySelector("#pickedList"),
   clearPicked: document.querySelector("#clearPicked"),
   agentPrompt: document.querySelector("#agentPrompt"),
@@ -315,6 +430,15 @@ const els = {
   closeHelp: document.querySelector("#closeHelp"),
   helpDoctor: document.querySelector("#helpDoctor"),
   helpStart: document.querySelector("#helpStart"),
+  aboutOverlay: document.querySelector("#aboutOverlay"),
+  closeAbout: document.querySelector("#closeAbout"),
+  licenseOverlay: document.querySelector("#licenseOverlay"),
+  closeLicense: document.querySelector("#closeLicense"),
+  licenseStatusBadge: document.querySelector("#licenseStatusBadge"),
+  licenseStatusText: document.querySelector("#licenseStatusText"),
+  licenseKeyInput: document.querySelector("#licenseKeyInput"),
+  activateLicense: document.querySelector("#activateLicense"),
+  licenseMessage: document.querySelector("#licenseMessage"),
   workGrid: document.querySelector(".work-grid")
 };
 
@@ -343,6 +467,24 @@ function applyLanguage(language) {
   renderActions();
   renderDoctorCards();
   renderAgentPrompt();
+  renderPlaywrightSnippet();
+  renderAbout();
+  renderLicense();
+  applyLicenseGate();
+}
+
+function applyTheme(theme) {
+  state.theme = ["light", "dark", "system"].includes(theme) ? theme : "system";
+  document.documentElement.dataset.theme = state.theme;
+}
+
+function currentTestName() {
+  const title = state.target?.title || "autowin_test";
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48) || "autowin_test";
 }
 
 function setStatus(titleKey, textKey, recording = state.recording, textArgs = []) {
@@ -357,6 +499,56 @@ function renderStatus() {
   els.recordingDot.classList.toggle("recording", state.recording);
 }
 
+function renderLicense() {
+  if (!els.licenseStatusBadge) return;
+  const activated = Boolean(state.license?.activated);
+  els.licenseStatusBadge.textContent = activated ? t("activated") : t("notActivated");
+  els.licenseStatusBadge.classList.toggle("active", activated);
+  els.licenseStatusText.textContent = activated
+    ? `${t("licenseActivated")} ${state.license.keyMasked || ""}`.trim()
+    : t("activationRequired");
+}
+
+function applyLicenseGate() {
+  const activated = Boolean(state.license?.activated);
+  document.body.classList.toggle("license-locked", !activated);
+  [
+    els.refreshWindows,
+    els.inspectTarget,
+    els.addAssert,
+    els.addWait,
+    els.recordToggle,
+    els.generateCode,
+    els.saveCode,
+    els.pickElement,
+    els.addType,
+    els.addPress,
+    els.clearActions,
+    els.clearPicked,
+    els.selectSandboxLog,
+    els.useDefaultSandboxLog,
+    els.toggleSandboxAutoRefresh,
+    els.browserGo,
+    els.browserBack,
+    els.browserForward,
+    els.browserReload,
+    els.browserDevTools,
+    els.copyPlaywright,
+    els.copyAgentPrompt
+  ].filter(Boolean).forEach((node) => {
+    node.disabled = !activated;
+    node.title = activated ? "" : t("activationRequired");
+  });
+}
+
+function handleLicenseRequired(result) {
+  if (!result?.licenseRequired) return false;
+  renderWarnings(result.warnings || [result.message || t("activationRequired")]);
+  setStatus("ready", "activationRequired", false);
+  openLicenseDialog(result.message || t("activationRequired"));
+  return true;
+}
+
 function activeTargetFromSelect() {
   const index = Number(els.targetSelect.value);
   state.target = state.windows[index] || null;
@@ -364,8 +556,13 @@ function activeTargetFromSelect() {
 }
 
 async function loadWindows() {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
   setStatus("scanning", "readingWindows");
   const result = await api.listWindows();
+  if (handleLicenseRequired(result)) return;
   state.windows = result.windows || [];
   els.targetSelect.innerHTML = state.windows
     .map((item, index) => `<option value="${index}">${escapeHtml(item.title)} · ${item.pid}</option>`)
@@ -376,9 +573,14 @@ async function loadWindows() {
 }
 
 async function inspectTarget() {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
   if (!state.target) return;
   setStatus("inspecting", "inspecting");
   const result = await api.inspectTarget({ ...state.target, depth: 4 });
+  if (handleLicenseRequired(result)) return;
   state.elements = result.elements || [];
   renderWarnings(result.warnings || []);
   renderTree();
@@ -386,6 +588,10 @@ async function inspectTarget() {
 }
 
 async function pickElement() {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
   if (state.picking) return;
   if (state.recording) {
     await api.stopRecorder();
@@ -396,6 +602,12 @@ async function pickElement() {
   els.pickElement.disabled = true;
   setStatus("picking", "clickElementToPick", false);
   const result = await api.pickElement(state.target || {});
+  if (handleLicenseRequired(result)) {
+    state.picking = false;
+    els.pickElement.disabled = false;
+    applyLicenseGate();
+    return;
+  }
   state.picking = false;
   els.pickElement.disabled = false;
 
@@ -554,6 +766,7 @@ function renderPickedResults() {
           <div class="picked-card-meta">
             ${escapeHtml(t("automationId"))}: ${escapeHtml(element.automation_id || "")}<br>
             ${escapeHtml(t("className"))}: ${escapeHtml(element.class_name || "")}<br>
+            ${escapeHtml(t("visualLocator"))}: ${element.visualLocator ? "image_template" : "-"}<br>
             ${coordinateLocator ? `${escapeHtml(t("locator"))}: ${escapeHtml(locatorLabel(coordinateLocator))}` : ""}
           </div>
           <pre>${escapeHtml(JSON.stringify(element, null, 2))}</pre>
@@ -586,6 +799,7 @@ function addPickedClickAction(element) {
     locator,
     rectangle: element.rectangle,
     relativePoint,
+    visualLocator: element.visualLocator || null,
     targetRectangle: element.targetWindow?.rectangle || element.hostWindow?.rectangle || null
   });
   renderActions();
@@ -594,11 +808,18 @@ function addPickedClickAction(element) {
 }
 
 async function refreshGeneratedCode() {
+  if (!state.license?.activated) {
+    state.code = "";
+    els.codeOutput.value = "";
+    renderAgentPrompt();
+    return;
+  }
   const result = await api.generateCode({
-    testName: els.testName.value,
+    testName: currentTestName(),
     target: state.target,
     actions: state.actions
   });
+  if (handleLicenseRequired(result)) return;
   state.code = result.code || "";
   els.codeOutput.value = state.code;
   renderAgentPrompt();
@@ -609,7 +830,7 @@ function renderAgentPrompt() {
   els.agentPrompt.value = [
     t("agentIntro"),
     `${t("selectedTarget")}: ${target}`,
-    `${t("selectedTest")}: ${els.testName.value}`,
+    `${t("selectedTest")}: ${currentTestName()}`,
     t("agentInstruction"),
     "",
     "Action schema:",
@@ -620,7 +841,68 @@ function renderAgentPrompt() {
   ].join("\n");
 }
 
+function normalizeBrowserUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) return raw;
+  if (/^localhost(:\d+)?(\/|$)/i.test(raw)) return `http://${raw}`;
+  if (/^[\w.-]+\.[a-z]{2,}/i.test(raw)) return `https://${raw}`;
+  return raw;
+}
+
+async function openBrowserUrl() {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
+  const url = normalizeBrowserUrl(els.browserUrl.value);
+  if (!url) return;
+  state.browser.url = url;
+  state.browser.engine = els.browserEngine.value;
+  els.browserUrl.value = url;
+  if (state.browser.engine === "chromium") {
+    els.debugWebview.src = url;
+  } else {
+    const result = await api.openExternalBrowser({ url, engine: state.browser.engine });
+    if (handleLicenseRequired(result)) return;
+    if (!result.ok) setStatus("ready", "runtimeDeps", false);
+  }
+  renderPlaywrightSnippet();
+}
+
+function renderPlaywrightSnippet() {
+  if (!els.playwrightSnippet) return;
+  const url = normalizeBrowserUrl(els.browserUrl?.value || state.browser.url || "https://example.com");
+  els.playwrightSnippet.value = [
+    "from playwright.sync_api import sync_playwright",
+    "",
+    "",
+    "def test_page():",
+    "    with sync_playwright() as p:",
+    "        browser = p.chromium.launch(headless=False)",
+    "        page = browser.new_page()",
+    `        page.goto(${JSON.stringify(url)})`,
+    "        # page.get_by_role('button', name='登录').click()",
+    "        # page.locator('input[name=\"q\"]').fill('AutoWin Studio')",
+    "        browser.close()",
+    "",
+    "",
+    "if __name__ == '__main__':",
+    "    test_page()"
+  ].join("\n");
+}
+
+function renderAbout() {
+  if (!state.appInfo || !els.aboutVersion) return;
+  els.aboutVersion.textContent = state.appInfo.version || "-";
+  els.aboutAppId.textContent = state.appInfo.appId || "-";
+}
+
 async function toggleRecording() {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
   if (state.recording) {
     await api.stopRecorder();
     state.recording = false;
@@ -629,6 +911,7 @@ async function toggleRecording() {
     return;
   }
   const result = await api.startRecorder(state.target || {});
+  if (handleLicenseRequired(result)) return;
   if (result.ok) {
     state.recording = true;
     els.recordToggle.textContent = t("stop");
@@ -667,12 +950,213 @@ async function refreshLogs() {
   els.logPath.textContent = logs.dir || "";
 }
 
+const sandboxLogRules = [
+  {
+    id: "load",
+    title: "加载沙箱模块",
+    pattern: /LOAD SAFETYWORK MODULE/i,
+    explain: "客户端启动时加载沙箱模块，通常会同时输出版本信息，是分析链路的起点。"
+  },
+  {
+    id: "checkAbility",
+    title: "检测沙箱能力",
+    pattern: /enter safetywork plugin checkSandboxAbility/i,
+    explain: "开始检测当前客户端是否具备沙箱能力。"
+  },
+  {
+    id: "hasAbility",
+    title: "确认沙箱能力",
+    pattern: /enter safetywork plugin hasSandboxAbility/i,
+    explain: "检测到沙箱能力后才会继续启用沙箱模块；如果缺失，客户端可能降级为纯 SDP。"
+  },
+  {
+    id: "afterLogin",
+    title: "登录后进入沙箱模块",
+    pattern: /enter safetywork plugin afterLogin/i,
+    explain: "SDP 登录成功后的第一个沙箱业务节点，之后会并行获取策略并启动沙箱。"
+  },
+  {
+    id: "getPolicy",
+    title: "获取沙箱策略",
+    pattern: /sdpUdpApi,messageCode:64,req:.*getPolicy/i,
+    explain: "向服务端拉取当前工作域/个人域策略。策略异常会影响沙箱启动和网络访问。"
+  },
+  { id: "step0", title: "初始化沙箱", pattern: /startStep0/i, explain: "初始化沙箱环境。" },
+  { id: "step1", title: "创建沙箱", pattern: /startStep1/i, explain: "创建沙箱。已存在的沙箱不一定会重复出现这一步。" },
+  { id: "step2", title: "启动沙箱", pattern: /startStep2/i, explain: "启动沙箱实例。" },
+  { id: "step3", title: "设置沙箱策略", pattern: /startStep3/i, explain: "把策略写入沙箱环境。" },
+  {
+    id: "float",
+    title: "启动贴边小窗口",
+    pattern: /UUDesktop\.exe,args:allsandboxes/i,
+    explain: "看到该节点通常代表策略设置完毕，开始打开贴边小窗口。"
+  },
+  {
+    id: "desktop",
+    title: "打开沙箱桌面",
+    pattern: /UUSandBoxDll\.runAppInSpace,args:.*UUDesktop\.exe/i,
+    explain: "开始在沙箱中打开桌面/资源管理器；出现后通常表示 Windows 沙箱启动链路已完成。"
+  },
+  {
+    id: "wsOpen",
+    title: "长连接打开",
+    pattern: /websocket\.event\.open/i,
+    explain: "长连接打开，属于心跳/通信类日志。"
+  },
+  {
+    id: "wsData",
+    title: "长连接心跳",
+    pattern: /websocket\.event\.data/i,
+    explain: "心跳日志会大量出现，通常不是故障重点。"
+  },
+  {
+    id: "exit",
+    title: "触发沙箱退出",
+    pattern: /enter safetywork plugin (exit|logout)/i,
+    explain: "exit/logout 会触发沙箱退出流程。"
+  },
+  {
+    id: "unload",
+    title: "卸载沙箱模块",
+    pattern: /UNLOAD SAFETYWORK MODULE/i,
+    explain: "客户端退出，沙箱模块卸载。"
+  }
+];
+
+async function refreshSandboxLog(path) {
+  if (!state.license?.activated) {
+    renderSandboxLog({
+      ok: false,
+      path: state.sandboxLog.path || "",
+      defaultPath: "",
+      text: "",
+      error: t("activationRequired")
+    });
+    return;
+  }
+  const result = await api.readSandboxLog(path || state.sandboxLog.path || "");
+  if (handleLicenseRequired(result)) return;
+  renderSandboxLog(result);
+  if (result.ok) setStatus("ready", "sandboxLogLoaded", false);
+  else setStatus("ready", "sandboxLogMissing", false);
+}
+
+function renderSandboxLog(result) {
+  state.sandboxLog.path = result.path || result.defaultPath || "";
+  state.sandboxLog.text = result.text || "";
+  state.sandboxLog.lastModifiedAt = result.modifiedAt || "";
+  els.sandboxLogPath.textContent = [
+    state.sandboxLog.path || result.defaultPath || "",
+    result.ok ? `${formatBytes(result.size)} · ${result.modifiedAt || ""}${result.truncated ? " · 已显示尾部 2MB" : ""}` : result.error || ""
+  ]
+    .filter(Boolean)
+    .join(" | ");
+  els.sandboxRawLog.value = result.ok ? result.text || "" : `未找到日志：${result.path || result.defaultPath}\n${result.error || ""}`;
+  renderSandboxAnalysis(analyzeSandboxLog(result.text || "", result));
+}
+
+function analyzeSandboxLog(text, result = {}) {
+  const lines = text.split(/\r?\n/);
+  const matches = sandboxLogRules.map((rule) => {
+    const matched = [];
+    lines.forEach((line, index) => {
+      if (rule.pattern.test(line)) matched.push({ line, index: index + 1, time: extractLogTime(line) });
+    });
+    return { ...rule, matched, count: matched.length, first: matched[0], last: matched[matched.length - 1] };
+  });
+  const byId = Object.fromEntries(matches.map((item) => [item.id, item]));
+  const issues = [];
+  if (!result.ok) issues.push("未读取到 main.log。Windows 默认位置是 %PUBLIC%\\SafetyWork\\logs\\main.log；如果启用了日志加密/脱敏，需要到 log\\desktop.log.xxx 中查看沙箱模块日志。");
+  if (result.ok && !byId.load.count) issues.push("未发现 LOAD SAFETYWORK MODULE，当前文件可能不是沙箱模块 main.log，或日志截取点太晚。");
+  if (byId.checkAbility.count && !byId.hasAbility.count) issues.push("发现沙箱能力检测，但未发现 hasSandboxAbility，可能没有启用沙箱能力或日志不完整。");
+  if (byId.afterLogin.count && !byId.getPolicy.count) issues.push("已进入 afterLogin，但未发现 getPolicy 请求，需要关注策略拉取是否失败。");
+  if (byId.getPolicy.count && !byId.step0.count) issues.push("已请求策略，但未进入 startStep0，沙箱初始化可能没有开始。");
+  if (byId.step2.count && !byId.step3.count) issues.push("已启动沙箱，但未发现 startStep3，可能卡在策略设置。");
+  if (byId.step3.count && !byId.desktop.count) issues.push("已设置策略，但未发现打开沙箱桌面，关注贴边小窗口或 UUSandBoxDll.runAppInSpace。");
+
+  let phase = "未识别";
+  if (byId.unload.count) phase = "客户端已退出";
+  else if (byId.exit.count) phase = "正在退出沙箱";
+  else if (byId.desktop.count) phase = "沙箱桌面已打开";
+  else if (byId.float.count) phase = "正在打开贴边小窗口";
+  else if (byId.step3.count) phase = "策略设置完成或进行中";
+  else if (byId.step2.count) phase = "沙箱已启动";
+  else if (byId.step0.count) phase = "沙箱初始化中";
+  else if (byId.afterLogin.count) phase = "登录后沙箱流程已开始";
+  else if (byId.hasAbility.count) phase = "沙箱能力已确认";
+  else if (byId.load.count) phase = "沙箱模块已加载";
+
+  return { matches, issues, phase, lineCount: lines.length };
+}
+
+function renderSandboxAnalysis(analysis) {
+  const completed = analysis.matches.filter((item) => item.count).length;
+  els.sandboxSummary.innerHTML = `
+    <div class="summary-card strong">
+      <span>当前阶段</span>
+      <strong>${escapeHtml(analysis.phase)}</strong>
+    </div>
+    <div class="summary-card">
+      <span>命中节点</span>
+      <strong>${completed}/${analysis.matches.length}</strong>
+    </div>
+    <div class="summary-card">
+      <span>日志行数</span>
+      <strong>${analysis.lineCount}</strong>
+    </div>
+    <div class="summary-card ${analysis.issues.length ? "warn" : "ok"}">
+      <span>诊断提示</span>
+      <strong>${analysis.issues.length || "正常"}</strong>
+    </div>
+    ${analysis.issues.map((issue) => `<div class="analysis-issue">${escapeHtml(issue)}</div>`).join("")}
+  `;
+  els.sandboxTimeline.innerHTML = analysis.matches
+    .map((item) => {
+      const sample = item.last?.line || "";
+      const meta = item.count ? `${item.count} 次${item.last?.time ? ` · ${item.last.time}` : ""} · 行 ${item.last?.index}` : "未命中";
+      return `
+        <article class="timeline-item ${item.count ? "hit" : "miss"}">
+          <div class="timeline-dot"></div>
+          <div>
+            <div class="timeline-title">${escapeHtml(item.title)}</div>
+            <div class="timeline-meta">${escapeHtml(meta)}</div>
+            <p>${escapeHtml(item.explain)}</p>
+            ${sample ? `<pre>${escapeHtml(sample.slice(0, 500))}</pre>` : ""}
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+function setupSandboxLogAutoRefresh() {
+  if (state.sandboxLog.timer) clearInterval(state.sandboxLog.timer);
+  state.sandboxLog.timer = setInterval(() => {
+    if (state.sandboxLog.autoRefresh && document.querySelector("#sandboxLogsView").classList.contains("active")) {
+      refreshSandboxLog();
+    }
+  }, 3000);
+}
+
+function extractLogTime(line) {
+  return (line.match(/\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?/) || [])[0] || "";
+}
+
+function formatBytes(value) {
+  const bytes = Number(value || 0);
+  if (bytes > 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  if (bytes > 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
+}
+
 function switchView(viewName) {
   document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
   document.querySelector(`#${viewName}View`).classList.add("active");
   document.querySelectorAll(".nav-item").forEach((item) => {
     item.classList.toggle("active", item.dataset.view === viewName);
   });
+  els.workspaceTopbar.classList.toggle("hidden", viewName !== "workspace");
+  if (viewName === "sandboxLogs") refreshSandboxLog();
 }
 
 function restoreLayout() {
@@ -754,6 +1238,47 @@ function closeHelp() {
   els.helpOverlay.setAttribute("aria-hidden", "true");
 }
 
+function openAboutDialog() {
+  renderAbout();
+  els.aboutOverlay.classList.add("active");
+  els.aboutOverlay.setAttribute("aria-hidden", "false");
+}
+
+function closeAboutDialog() {
+  els.aboutOverlay.classList.remove("active");
+  els.aboutOverlay.setAttribute("aria-hidden", "true");
+}
+
+function openLicenseDialog(message = "") {
+  renderLicense();
+  els.licenseMessage.textContent = message || "";
+  els.licenseOverlay.classList.add("active");
+  els.licenseOverlay.setAttribute("aria-hidden", "false");
+  setTimeout(() => els.licenseKeyInput?.focus(), 0);
+}
+
+function closeLicenseDialog() {
+  els.licenseOverlay.classList.remove("active");
+  els.licenseOverlay.setAttribute("aria-hidden", "true");
+}
+
+async function submitLicense() {
+  const result = await api.activateLicense(els.licenseKeyInput.value);
+  state.license = {
+    activated: Boolean(result.activated),
+    keyMasked: result.keyMasked || "",
+    activatedAt: result.activatedAt || ""
+  };
+  renderLicense();
+  applyLicenseGate();
+  els.licenseMessage.textContent = result.ok ? t("licenseActivated") : result.message || t("licenseInvalid");
+  if (result.ok) {
+    els.licenseKeyInput.value = "";
+    await loadWindows();
+    await refreshGeneratedCode();
+  }
+}
+
 function flattenElements(nodes) {
   return nodes.flatMap((node) => [node, ...flattenElements(node.children || [])]);
 }
@@ -824,8 +1349,13 @@ els.targetSelect.addEventListener("change", activeTargetFromSelect);
 els.elementFilter.addEventListener("input", renderTree);
 els.generateCode.addEventListener("click", refreshGeneratedCode);
 els.saveCode.addEventListener("click", async () => {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
   await refreshGeneratedCode();
-  await api.saveScript({ name: `${els.testName.value || "desktop_test"}.py`, code: state.code });
+  const result = await api.saveScript({ name: `${currentTestName()}.py`, code: state.code });
+  handleLicenseRequired(result);
 });
 els.copyCode.addEventListener("click", () => navigator.clipboard.writeText(els.codeOutput.value));
 els.clearActions.addEventListener("click", () => {
@@ -874,9 +1404,39 @@ els.exportLogs.addEventListener("click", async () => {
   const result = await api.exportLogs();
   if (result.ok) setStatus("ready", "logsExported", false);
 });
+els.refreshSandboxLog.addEventListener("click", () => refreshSandboxLog());
+els.selectSandboxLog.addEventListener("click", async () => {
+  const result = await api.selectSandboxLog();
+  if (handleLicenseRequired(result)) return;
+  renderSandboxLog(result);
+});
+els.useDefaultSandboxLog.addEventListener("click", () => refreshSandboxLog("__DEFAULT__"));
+els.toggleSandboxAutoRefresh.addEventListener("click", () => {
+  state.sandboxLog.autoRefresh = !state.sandboxLog.autoRefresh;
+  els.toggleSandboxAutoRefresh.classList.toggle("subtle", !state.sandboxLog.autoRefresh);
+  setStatus("ready", state.sandboxLog.autoRefresh ? "autoRefreshOn" : "autoRefreshOff", false);
+});
+els.browserGo.addEventListener("click", openBrowserUrl);
+els.browserUrl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") openBrowserUrl();
+});
+els.browserEngine.addEventListener("change", () => {
+  state.browser.engine = els.browserEngine.value;
+  renderPlaywrightSnippet();
+});
+els.browserBack.addEventListener("click", () => els.debugWebview.canGoBack() && els.debugWebview.goBack());
+els.browserForward.addEventListener("click", () => els.debugWebview.canGoForward() && els.debugWebview.goForward());
+els.browserReload.addEventListener("click", () => els.debugWebview.reload());
+els.browserDevTools.addEventListener("click", () => els.debugWebview.openDevTools());
+els.copyPlaywright.addEventListener("click", () => navigator.clipboard.writeText(els.playwrightSnippet.value));
 els.copyAgentPrompt.addEventListener("click", () => navigator.clipboard.writeText(els.agentPrompt.value));
-els.testName.addEventListener("input", refreshGeneratedCode);
 els.closeHelp.addEventListener("click", closeHelp);
+els.closeAbout.addEventListener("click", closeAboutDialog);
+els.closeLicense.addEventListener("click", closeLicenseDialog);
+els.activateLicense.addEventListener("click", submitLicense);
+els.licenseKeyInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") submitLicense();
+});
 els.helpStart.addEventListener("click", closeHelp);
 els.helpDoctor.addEventListener("click", () => {
   closeHelp();
@@ -885,11 +1445,23 @@ els.helpDoctor.addEventListener("click", () => {
 els.helpOverlay.addEventListener("click", (event) => {
   if (event.target === els.helpOverlay) closeHelp();
 });
+els.aboutOverlay.addEventListener("click", (event) => {
+  if (event.target === els.aboutOverlay) closeAboutDialog();
+});
+els.licenseOverlay.addEventListener("click", (event) => {
+  if (event.target === els.licenseOverlay) closeLicenseDialog();
+});
 document.querySelectorAll(".nav-item").forEach((item) => {
   item.addEventListener("click", () => switchView(item.dataset.view));
 });
 
 api.onLanguageChanged((language) => applyLanguage(language));
+api.onThemeChanged((theme) => applyTheme(theme));
+api.onLicenseChanged((license) => {
+  state.license = license || { activated: false, keyMasked: "", activatedAt: "" };
+  renderLicense();
+  applyLicenseGate();
+});
 api.onLogsUpdated(() => {
   if (document.querySelector("#logsView").classList.contains("active")) refreshLogs();
 });
@@ -901,6 +1473,18 @@ api.onOpenHelp((topic) => {
   if (topic === "logs") {
     switchView("logs");
     refreshLogs();
+    return;
+  }
+  if (topic === "sandboxLogs") {
+    switchView("sandboxLogs");
+    return;
+  }
+  if (topic === "about") {
+    openAboutDialog();
+    return;
+  }
+  if (topic === "license") {
+    openLicenseDialog();
     return;
   }
   openHelp(topic);
@@ -928,11 +1512,21 @@ api.onRecorderStopped(() => {
 
 async function bootstrap() {
   const current = await api.getSettings();
+  state.license = current.license || (await api.getLicense());
   applyLanguage(current.language || "zh");
+  applyTheme(current.theme || "system");
+  state.appInfo = await api.getAppInfo();
+  state.license = state.appInfo.license || state.license;
+  renderAbout();
+  renderLicense();
+  applyLicenseGate();
   restoreLayout();
   setupSplitters();
+  setupSandboxLogAutoRefresh();
   await loadWindows();
   await refreshGeneratedCode();
+  await refreshSandboxLog();
+  renderPlaywrightSnippet();
 }
 
 bootstrap();

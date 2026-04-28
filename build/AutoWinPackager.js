@@ -12,7 +12,7 @@ class AutoWinPackager {
     this.productName = options.productName || process.env.AUTOWIN_PRODUCT_NAME || "AutoWin Studio";
     this.appId = options.appId || process.env.AUTOWIN_APP_ID || "com.autowin.studio";
     this.version = options.version || process.env.AUTOWIN_VERSION || null;
-    this.icon = options.icon || process.env.AUTOWIN_ICON || "build/icon.ico";
+    this.icon = options.icon || process.env.AUTOWIN_ICON || "app-icon.ico";
     this.output = options.output || process.env.AUTOWIN_OUTPUT || "release";
     this.dir = Boolean(options.dir);
     this.skipPython = Boolean(options.skipPython || process.env.AUTOWIN_SKIP_PYTHON);
@@ -29,15 +29,26 @@ class AutoWinPackager {
 
   ensureIcon() {
     const iconPath = path.resolve(this.root, this.icon);
-    if (fs.existsSync(iconPath)) return;
-    fs.mkdirSync(path.dirname(iconPath), { recursive: true });
-    const script = path.join(__dirname, "generate_icon.py");
-    const result = spawnSync("python", [script, "--out", iconPath], {
-      cwd: this.root,
-      stdio: "inherit"
-    });
-    if (result.status !== 0) {
-      throw new Error(`Failed to generate icon at ${iconPath}`);
+    if (!fs.existsSync(iconPath)) {
+      fs.mkdirSync(path.dirname(iconPath), { recursive: true });
+      const script = path.join(__dirname, "generate_icon.py");
+      const result = spawnSync("python", [script, "--out", iconPath], {
+        cwd: this.root,
+        stdio: "inherit"
+      });
+      if (result.status !== 0) {
+        throw new Error(`Failed to generate icon at ${iconPath}`);
+      }
+    }
+    this.syncBuildIcon();
+  }
+
+  syncBuildIcon() {
+    const source = path.resolve(this.root, this.icon);
+    const buildIcon = path.join(this.root, "build", path.basename(this.icon));
+    fs.mkdirSync(path.dirname(buildIcon), { recursive: true });
+    if (path.resolve(source).toLowerCase() !== path.resolve(buildIcon).toLowerCase()) {
+      fs.copyFileSync(source, buildIcon);
     }
   }
 
@@ -129,6 +140,8 @@ class AutoWinPackager {
       "comtypes-1.4.16.dist-info",
       "pynput",
       "pynput-1.8.1.dist-info",
+      "PIL",
+      "pillow-*.dist-info",
       "pyperclip",
       "pyperclip-1.11.0.dist-info",
       "Pythonwin",
@@ -148,13 +161,21 @@ class AutoWinPackager {
       "six.py"
     ];
     for (const item of required) {
-      const src = path.join(source, item);
-      if (fs.existsSync(src)) {
-        this.copyTree(src, path.join(target, item));
+      const matches = item.includes("*") ? this.globNames(source, item) : [item];
+      if (matches.length) {
+        for (const name of matches) {
+          this.copyTree(path.join(source, name), path.join(target, name));
+        }
       } else {
         console.warn(`Optional Python package artifact not found: ${item}`);
       }
     }
+  }
+
+  globNames(root, pattern) {
+    if (!fs.existsSync(root)) return [];
+    const regex = new RegExp(`^${pattern.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i");
+    return fs.readdirSync(root).filter((name) => regex.test(name));
   }
 
   copyTree(source, target, options = {}) {
@@ -197,10 +218,8 @@ class AutoWinPackager {
     pkg.build.appId = this.appId;
     pkg.build.productName = this.productName;
     pkg.build.directories = { ...(pkg.build.directories || {}), output: this.output, buildResources: "build" };
-    pkg.build.extraResources = [
-      ...(pkg.build.extraResources || []).filter((item) => item?.to !== "icon.ico"),
-      { from: this.icon, to: "icon.ico" }
-    ];
+    pkg.build.files = [...new Set([...(pkg.build.files || []), this.icon])];
+    pkg.build.extraResources = [...(pkg.build.extraResources || []).filter((item) => item?.to !== "icon.ico"), { from: this.icon, to: "icon.ico" }];
     pkg.build.win = { ...(pkg.build.win || {}), icon: this.iconForBuilder(), signAndEditExecutable: false };
     pkg.build.nsis = {
       ...(pkg.build.nsis || {}),
@@ -248,8 +267,7 @@ class AutoWinPackager {
   }
 
   iconForBuilder() {
-    const normalized = this.icon.replaceAll("\\", "/");
-    return normalized.startsWith("build/") ? normalized.slice("build/".length) : this.icon;
+    return path.basename(this.icon);
   }
 }
 

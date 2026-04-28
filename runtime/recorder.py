@@ -108,7 +108,10 @@ def largest_window(windows):
     for win in windows:
         try:
             rect = win.rectangle()
-            area = max(0, int(rect.right) - int(rect.left)) * max(0, int(rect.bottom) - int(rect.top))
+            rect_list = [int(rect.left), int(rect.top), int(rect.right), int(rect.bottom)]
+            if not sane_rect(rect_list):
+                continue
+            area = rect_area(rect_list)
             if area > best_area:
                 best = win
                 best_area = area
@@ -126,6 +129,34 @@ def safe_call(fn):
 
 def safe_text(value):
     return str(value or "")
+
+
+def sane_rect(rect):
+    if len(rect) != 4 or rect[2] <= rect[0] or rect[3] <= rect[1]:
+        return False
+    screen = virtual_screen_rect()
+    return intersects(rect, screen) and rect_area(rect) <= max(rect_area(screen) * 2, 1)
+
+
+def rect_area(rect):
+    return max(0, rect[2] - rect[0]) * max(0, rect[3] - rect[1])
+
+
+def intersects(a, b):
+    return max(a[0], b[0]) < min(a[2], b[2]) and max(a[1], b[1]) < min(a[3], b[3])
+
+
+def virtual_screen_rect():
+    try:
+        import win32api
+
+        x = win32api.GetSystemMetrics(76)
+        y = win32api.GetSystemMetrics(77)
+        width = win32api.GetSystemMetrics(78)
+        height = win32api.GetSystemMetrics(79)
+        return [int(x), int(y), int(x + width), int(y + height)]
+    except Exception:
+        return [-10000, -10000, 10000, 10000]
 
 
 if __name__ == "__main__":
