@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoWin Studio 打包工具</title>
+  <style>
+    :root {
+      --bg: #1a1a2e;
+      --card: #16213e;
+      --border: #0f3460;
+      --accent: #e94560;
+      --text: #eaeaea;
+      --muted: #a0a0a0;
+      --success: #4ade80;
+      --error: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    .container { max-width: 800px; margin: 0 auto; }
+    h1 {
+      text-align: center;
+      font-size: 28px;
+      margin-bottom: 30px;
+      color: var(--accent);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: var(--text);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+    .form-group { margin-bottom: 16px; }
+    .form-group:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    input[type="text"], select, input[type="file"] {
+      width: 100%;
+      padding: 12px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    input[type="file"] {
+      padding: 10px;
+      cursor: pointer;
+    }
+    input[type="file"]::file-selector-button {
+      background: var(--accent);
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      color: white;
+      cursor: pointer;
+      margin-right: 12px;
+    }
+    .checkbox-group {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .checkbox-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+    }
+    .checkbox-item span { font-size: 14px; }
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 24px;
+    }
+    .btn {
+      padding: 14px 32px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: white;
+    }
+    .btn-primary:hover { background: #d63050; }
+    .btn-secondary {
+      background: var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #1a4a80; }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .output-log {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      font-family: 'Consolas', 'Monaco', monospace;
+      font-size: 13px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      max-height: 300px;
+      overflow-y: auto;
+      color: var(--muted);
+      display: none;
+    }
+    .output-log.active { display: block; }
+    .output-log.success { color: var(--success); }
+    .output-log.error { color: var(--error); }
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar.active { display: block; }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.3s;
+    }
+    .icon-preview {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .icon-preview img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: var(--bg);
+      padding: 4px;
+    }
+    .icon-preview span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .help-text {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    .version-row {
+      display: flex;
+      gap: 12px;
+    }
+    .version-row > div { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AutoWin Studio 打包工具</h1>
+
+    <div class="card">
+      <div class="card-title">基本信息</div>
+      <div class="form-group">
+        <label>产品名称</label>
+        <input type="text" id="productName" value="AutoWin Studio" placeholder="产品名称">
+        <div class="help-text">最终生成 exe 文件名会包含此名称</div>
+      </div>
+      <div class="form-group">
+        <label>应用 ID</label>
+        <input type="text" id="appId" value="com.autowin.studio" placeholder="应用标识符">
+      </div>
+      <div class="version-row">
+        <div class="form-group">
+          <label>版本号</label>
+          <input type="text" id="version" value="1.1.1" placeholder="如 1.1.1">
+        </div>
+        <div class="form-group">
+          <label>源分支</label>
+          <select id="branch">
+            <option value="">加载中...</option>
+          </select>
+          <div class="help-text">打包时会切换到此分支</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">图标设置</div>
+      <div class="form-group">
+        <label>应用图标 (.ico 文件)</label>
+        <input type="file" id="iconFile" accept=".ico">
+        <div class="icon-preview">
+          <img id="iconPreviewImg" src="" alt="">
+          <span id="iconPreviewText">当前使用: app-icon.ico</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">输出配置</div>
+      <div class="form-group">
+        <label>输出目录</label>
+        <input type="text" id="outputDir" value="release" placeholder="输出目录路径">
+        <div class="help-text">相对于项目根目录，如 release 或 dist</div>
+      </div>
+      <div class="form-group">
+        <label>输出产物</label>
+        <div class="checkbox-group">
+          <label class="checkbox-item">
+            <input type="checkbox" id="outputSetup" checked>
+            <span>安装包 (setup.exe)</span>
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" id="outputPortable" checked>
+            <span>便携包 (portable.exe)</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">高级选项</div>
+      <div class="checkbox-group">
+        <label class="checkbox-item">
+          <input type="checkbox" id="skipPython">
+          <span>跳过 Python 运行时准备</span>
+        </label>
+        <label class="checkbox-item">
+          <input type="checkbox" id="refreshPython">
+          <span>强制刷新 Python 运行时</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="output-log" id="outputLog"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btnPreview">预览配置</button>
+      <button class="btn btn-primary" id="btnBuild">开始打包</button>
+    </div>
+  </div>
+
+  <script>
+    const electron = require('electron');
+    const { ipcRenderer } = electron;
+    const path = require('path');
+    const fs = require('fs');
+
+    // 初始化
+    document.getElementById('iconPreviewImg').src = '../app-icon.ico';
+
+    // 加载分支列表
+    async function loadBranches() {
+      const select = document.getElementById('branch');
+      try {
+        const info = await ipcRenderer.invoke('get-branches');
+        select.innerHTML = '';
+        for (const branch of info.branches) {
+          const option = document.createElement('option');
+          option.value = branch;
+          option.textContent = branch === info.current ? `${branch} (当前)` : branch;
+          if (branch === info.current) option.selected = true;
+          select.appendChild(option);
+        }
+        if (info.hasChanges) {
+          const help = select.nextElementSibling;
+          if (help) help.textContent = '当前有未提交更改，切换分支打包前请先提交';
+        }
+      } catch (err) {
+        select.innerHTML = '<option value="main">main</option>';
+      }
+    }
+    loadBranches();
+
+    // 图标预览
+    document.getElementById('iconFile').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+          document.getElementById('iconPreviewImg').src = ev.target.result;
+          document.getElementById('iconPreviewText').textContent = file.name;
+        };
+        reader.readAsDataURL(file);
+      }
+    });
+
+    // 预览配置
+    document.getElementById('btnPreview').addEventListener('click', function() {
+      const config = getConfig();
+      const preview = [
+        '打包配置预览:',
+        `- 产品名称: ${config.productName}`,
+        `- 应用 ID: ${config.appId}`,
+        `- 版本号: ${config.version}`,
+        `- 源分支: ${config.branch}`,
+        `- 图标: ${config.icon}`,
+        `- 输出目录: ${config.output}`,
+        `- 输出产物: ${config.targets.join(', ')}`,
+        config.skipPython ? '- 跳过 Python 运行时' : '',
+        config.refreshPython ? '- 强制刷新 Python 运行时' : ''
+      ].filter(Boolean).join('\n');
+      showLog(preview, false);
+    });
+
+    // 开始打包
+    document.getElementById('btnBuild').addEventListener('click', async function() {
+      const btn = this;
+      btn.disabled = true;
+      document.getElementById('btnPreview').disabled = true;
+
+      const config = getConfig();
+      showProgress(true);
+      showLog('正在准备打包...\n', false);
+
+      try {
+        const result = await ipcRenderer.invoke('run-packager', config);
+        if (result.success) {
+          showLog(result.log, true);
+        } else {
+          showLog(result.error || result.log, false, true);
+        }
+      } catch (err) {
+        showLog('打包失败: ' + err.message, false, true);
+      }
+
+      showProgress(false);
+      btn.disabled = false;
+      document.getElementById('btnPreview').disabled = false;
+    });
+
+    function getConfig() {
+      const productName = document.getElementById('productName').value.trim();
+      const appId = document.getElementById('appId').value.trim();
+      const version = document.getElementById('version').value.trim();
+      const branch = document.getElementById('branch').value;
+      const iconFile = document.getElementById('iconFile').files[0];
+      const output = document.getElementById('outputDir').value.trim();
+      const outputSetup = document.getElementById('outputSetup').checked;
+      const outputPortable = document.getElementById('outputPortable').checked;
+      const skipPython = document.getElementById('skipPython').checked;
+      const refreshPython = document.getElementById('refreshPython').checked;
+
+      const targets = [];
+      if (outputSetup) targets.push('nsis');
+      if (outputPortable) targets.push('portable');
+
+      return {
+        productName,
+        appId,
+        version,
+        branch,
+        icon: iconFile ? iconFile.path : 'app-icon.ico',
+        output,
+        targets,
+        skipPython,
+        refreshPython
+      };
+    }
+
+    function showLog(text, success = false, error = false) {
+      const log = document.getElementById('outputLog');
+      log.textContent = text;
+      log.classList.add('active');
+      log.classList.remove('success', 'error');
+      if (success) log.classList.add('success');
+      if (error) log.classList.add('error');
+    }
+
+    function showProgress(show) {
+      const bar = document.getElementById('progressBar');
+      const fill = document.getElementById('progressFill');
+      if (show) {
+        bar.classList.add('active');
+        fill.style.width = '30%';
+        setTimeout(() => fill.style.width = '60%', 500);
+        setTimeout(() => fill.style.width = '90%', 1000);
+      } else {
+        fill.style.width = '100%';
+        setTimeout(() => bar.classList.remove('active'), 300);
+      }
+    }
+
+    // IPC 进度更新
+    ipcRenderer.on('packager-progress', (event, data) => {
+      const log = document.getElementById('outputLog');
+      log.textContent += data.message + '\n';
+      log.scrollTop = log.scrollHeight;
+    });
+  </script>
+</body>
+</html>

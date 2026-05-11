@@ -64,6 +64,24 @@ npm run license:generate -- --plan PRO --permanent
 
 ## 打包
 
+### GUI 打包工具
+
+推荐使用图形化打包工具，支持自定义配置：
+
+```powershell
+npm run packager
+```
+
+GUI 工具支持：
+- **版本与分支**：选择源分支、自定义版本号
+- **名称与图标**：自定义产品名称、应用 ID、上传 .ico 图标
+- **输出配置**：选择输出目录、选择安装包/便携包/两者
+- **高级选项**：跳过或强制刷新 Python 运行时
+
+### 命令行打包
+
+直接运行打包：
+
 ```powershell
 npm run dist
 ```

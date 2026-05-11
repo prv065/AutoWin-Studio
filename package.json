@@ -10,6 +10,7 @@
     "start": "electron .",
     "pack": "node build/package.js --dir",
     "dist": "node build/package.js",
+    "packager": "electron build/packager-gui.js",
     "runtime:prepare": "node build/package.js --prepare-only",
     "license:generate": "node build/generate-license.js",
     "python:check": "python runtime/doctor.py"
