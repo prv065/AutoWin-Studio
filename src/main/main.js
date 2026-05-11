@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const { spawn, spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { maskLicenseKey, normalizeLicenseKey, verifyLicenseKey } = require("../shared/license");
+const { decryptFile } = require("../shared/configDecryptor");
+const { registerNetToolsHandlers } = require("./nettools");
 
 const DEV_ROOT = path.resolve(__dirname, "..", "..");
 const APP_ID = "com.autowin.studio";
@@ -55,6 +57,13 @@ const I18N = {
     runDoctor: "运行环境检查",
     openLogs: "查看日志",
     openSandboxLogs: "Windows 沙箱日志分析",
+    openConfigDecrypt: "配置文件解密",
+    netToolsPro: "NetTools Pro",
+    openNetTools: "打开 NetTools Pro",
+    netToolsPing: "Ping 工具",
+    netToolsDns: "DNS 查询",
+    netToolsPorts: "端口扫描",
+    netToolsRfc: "RFC 文档库",
     registerLicense: "注册密钥",
     about: "关于 AutoWin Studio",
     aboutTitle: "关于",
@@ -107,6 +116,13 @@ const I18N = {
     runDoctor: "Runtime Check",
     openLogs: "Open Logs",
     openSandboxLogs: "Windows Sandbox Log Analysis",
+    openConfigDecrypt: "Config File Decryption",
+    netToolsPro: "NetTools Pro",
+    openNetTools: "Open NetTools Pro",
+    netToolsPing: "Ping Tool",
+    netToolsDns: "DNS Lookup",
+    netToolsPorts: "Port Scanner",
+    netToolsRfc: "RFC Library",
     registerLicense: "Register License",
     about: "About AutoWin Studio",
     aboutTitle: "About",
@@ -367,6 +383,7 @@ function createWindow() {
     title: tr("appName"),
     icon: getAppIconPath(),
     backgroundColor: "#f4f6f8",
+    autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, "preload.js"),
         contextIsolation: true,
@@ -376,6 +393,7 @@ function createWindow() {
     });
 
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
+  mainWindow.setMenuBarVisibility(false);
   mainWindow.webContents.on("did-finish-load", () => {
     mainWindow?.webContents.send("language:changed", settings.language);
   });
@@ -602,6 +620,28 @@ function getPythonEnv() {
 }
 
 function setApplicationMenu() {
+  const netToolsItems = [
+    ["dashboard", tr("openNetTools")],
+    ["ip-calc", "IP 子网计算器"],
+    ["subnet", "子网划分工具"],
+    ["mac", "MAC 地址查询"],
+    ["ping", tr("netToolsPing")],
+    ["traceroute", "Traceroute"],
+    ["dns", tr("netToolsDns")],
+    ["port-scan", tr("netToolsPorts")],
+    ["config", "配置生成器"],
+    ["monitor", "网络监控"],
+    ["speedtest", "测网速"],
+    ["ip-tools", "IP 计算器"],
+    ["rfc", tr("netToolsRfc")],
+    ["ports", "常用端口列表"],
+    ["http", "HTTP 状态码"],
+    ["regex", "正则表达式测试"]
+  ].map(([tool, label]) => ({
+    label,
+    click: () => mainWindow?.webContents.send("nettools:open", tool)
+  }));
+
   const template = [
     {
       label: tr("edit"),
@@ -669,6 +709,10 @@ function setApplicationMenu() {
       ]
     },
     {
+      label: tr("netToolsPro"),
+      submenu: [netToolsItems[0], { type: "separator" }, ...netToolsItems.slice(1)]
+    },
+    {
       label: tr("help"),
       submenu: [
         {
@@ -690,6 +734,10 @@ function setApplicationMenu() {
         {
           label: tr("openSandboxLogs"),
           click: () => mainWindow?.webContents.send("help:open", "sandboxLogs")
+        },
+        {
+          label: tr("openConfigDecrypt"),
+          click: () => mainWindow?.webContents.send("help:open", "configDecrypt")
         },
         {
           label: tr("registerLicense"),
@@ -897,6 +945,46 @@ ipcMain.handle("sandboxLog:select", async () => {
   return readSandboxLog(filePaths[0]);
 });
 
+ipcMain.handle("configDecrypt:select", async () => {
+  const locked = requireLicense();
+  if (locked) return locked;
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    title: tr("openConfigDecrypt"),
+    defaultPath: app.getPath("downloads"),
+    filters: [
+      { name: "Config / Log", extensions: ["json", "conf", "txt", "sdp", "log"] },
+      { name: "All Files", extensions: ["*"] }
+    ],
+    properties: ["openFile"]
+  });
+  if (canceled || !filePaths?.[0]) return { ok: false, canceled: true };
+  return decryptFile(filePaths[0]);
+});
+
+ipcMain.handle("configDecrypt:decrypt", async (_event, filePath) => {
+  const locked = requireLicense();
+  if (locked) return locked;
+  return decryptFile(filePath);
+});
+
+ipcMain.handle("configDecrypt:save", async (_event, payload = {}) => {
+  const locked = requireLicense();
+  if (locked) return locked;
+  const defaultName = payload.sourcePath ? `${path.basename(payload.sourcePath)}.decrypt.txt` : "config-decrypt-result.txt";
+  const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+    title: tr("openConfigDecrypt"),
+    defaultPath: defaultName,
+    filters: [
+      { name: "Text", extensions: ["txt"] },
+      { name: "JSON", extensions: ["json"] },
+      { name: "All Files", extensions: ["*"] }
+    ]
+  });
+  if (canceled || !filePath) return { ok: false, canceled: true };
+  fs.writeFileSync(filePath, payload.text || "", "utf8");
+  return { ok: true, path: filePath, url: pathToFileURL(filePath).toString() };
+});
+
 ipcMain.handle("language:set", async (_event, language) => {
   setLanguage(language);
   return settings;
@@ -944,6 +1032,12 @@ ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
   } catch (error) {
     return { ok: false, message: error.message };
   }
+});
+
+registerNetToolsHandlers({
+  ipcMain,
+  shell,
+  getMainWindow: () => mainWindow
 });
 
 app.setName("AutoWin Studio");

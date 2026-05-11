@@ -1,0 +1,857 @@
+const crypto = require("node:crypto");
+const dns = require("node:dns").promises;
+const http = require("node:http");
+const https = require("node:https");
+const net = require("node:net");
+const os = require("node:os");
+const { spawn, spawnSync } = require("node:child_process");
+
+const COMMON_PORTS = [
+  20, 21, 22, 23, 25, 53, 67, 68, 69, 80, 110, 123, 135, 137, 138, 139, 143, 161,
+  162, 389, 443, 445, 465, 514, 587, 636, 993, 995, 1433, 1521, 3306, 3389, 5432,
+  5900, 6379, 8080
+];
+
+const DNS_TYPES = ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "PTR"];
+
+const SPEEDTEST_DOWNLOAD_URLS = [
+  "https://www.speedtest.cn/js/app.js?id=b8f3418ba08a4b65ce4a",
+  "https://www.speedtest.cn/js/vendor.js?id=647f2f9621f73f1ecb7a",
+  "https://www.speedtest.cn/js/chunk/66.js?id=14b142ac62f9ba76efd9"
+];
+
+const SPEEDTEST_UPLOAD_URLS = [
+  "https://speed.cloudflare.com/__up",
+  "https://httpbin.org/status/204",
+  "https://postman-echo.com/post",
+  "https://httpbin.org/post"
+];
+
+const pingProcesses = new Map();
+
+function clampNumber(value, min, max, fallback) {
+  const number = Number.parseInt(value, 10);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, number));
+}
+
+function safeTarget(value) {
+  return String(value || "").trim().slice(0, 255);
+}
+
+function normalizeHostTarget(value) {
+  const raw = safeTarget(value);
+  if (!raw) return "";
+  try {
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+      return new URL(raw).hostname;
+    }
+  } catch {
+    // Fall back to the conservative cleanup below.
+  }
+  const withoutPath = raw.split(/[/?#]/)[0];
+  if (/^\[[^\]]+\](?::\d+)?$/.test(withoutPath)) return withoutPath.replace(/^\[|\](?::\d+)?$/g, "");
+  if ((withoutPath.match(/:/g) || []).length === 1) return withoutPath.replace(/:\d+$/, "");
+  return withoutPath;
+}
+
+function send(getMainWindow, channel, payload) {
+  getMainWindow()?.webContents.send(channel, payload);
+}
+
+function isPowerShellNoise(line) {
+  const text = String(line || "").trim();
+  return !text || text === "#< CLIXML" || text.startsWith("<Objs ") || text.startsWith("</Objs>");
+}
+
+function encodePowerShell(script) {
+  return Buffer.from(script, "utf16le").toString("base64");
+}
+
+function startPing(_event, payload = {}, getMainWindow) {
+  const target = normalizeHostTarget(payload.target);
+  const count = clampNumber(payload.count, 1, 100, 4);
+  if (!target) return { ok: false, message: "Target is required." };
+
+  const sessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const script = `
+$utf8 = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = $utf8
+[Console]::OutputEncoding = $utf8
+$OutputEncoding = $utf8
+$ProgressPreference = "SilentlyContinue"
+$InformationPreference = "SilentlyContinue"
+$Target = [Environment]::GetEnvironmentVariable("NETTOOLS_PING_TARGET")
+$Count = [int]([Environment]::GetEnvironmentVariable("NETTOOLS_PING_COUNT"))
+$sent = 0
+$received = 0
+$times = @()
+for ($i = 1; $i -le $Count; $i++) {
+  $sent += 1
+  try {
+    $reply = Test-Connection -ComputerName $Target -Count 1 -ErrorAction Stop
+    if ($reply -is [array]) { $reply = $reply[0] }
+    $status = $reply.StatusCode
+    if ($null -ne $status -and [int]$status -ne 0) {
+      throw "ICMP status $status"
+    }
+    $address = $reply.ProtocolAddress
+    if (-not $address) { $address = $reply.Address }
+    if (-not $address -and $reply.IPV4Address) { $address = $reply.IPV4Address.IPAddressToString }
+    $latency = $reply.ResponseTime
+    if ($null -eq $latency) { $latency = $reply.Latency }
+    if ($null -eq $latency) { $latency = 0 }
+    $latency = [int]$latency
+    $received += 1
+    $times += $latency
+    $obj = @{
+      type = "reply"
+      seq = $i
+      address = [string]$address
+      timeMs = $latency
+      ttl = $reply.ResponseTimeToLive
+      line = ("来自 {0} 的回复: 字节=32 时间={1}ms TTL={2}" -f $address, $latency, $reply.ResponseTimeToLive)
+    }
+  } catch {
+    $obj = @{
+      type = "timeout"
+      seq = $i
+      line = ("请求超时: {0}" -f $_.Exception.Message)
+    }
+  }
+  $loss = 0
+  if ($sent -gt 0) { $loss = [math]::Round((($sent - $received) * 100.0) / $sent, 2) }
+  $min = $null
+  $max = $null
+  $avg = $null
+  if ($times.Count -gt 0) {
+    $min = ($times | Measure-Object -Minimum).Minimum
+    $max = ($times | Measure-Object -Maximum).Maximum
+    $avg = [math]::Round(($times | Measure-Object -Average).Average, 2)
+  }
+  $obj["stats"] = @{ sent = $sent; received = $received; lost = ($sent - $received); lossRate = $loss; min = $min; max = $max; avg = $avg }
+  $obj | ConvertTo-Json -Compress -Depth 5
+  if ($i -lt $Count) { Start-Sleep -Milliseconds 700 }
+}
+`;
+
+  const child = spawn(
+    "powershell.exe",
+    ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encodePowerShell(script)],
+    {
+      windowsHide: true,
+      env: {
+        ...process.env,
+        NETTOOLS_PING_TARGET: target,
+        NETTOOLS_PING_COUNT: String(count)
+      }
+    }
+  );
+  pingProcesses.set(sessionId, child);
+  send(getMainWindow, "nettools:ping:event", { sessionId, type: "started", target, count });
+
+  let stdout = "";
+  child.stdout.on("data", (chunk) => {
+    stdout += chunk.toString("utf8");
+    const lines = stdout.split(/\r?\n/);
+    stdout = lines.pop() || "";
+    for (const line of lines.map((item) => item.trim()).filter(Boolean)) {
+      if (isPowerShellNoise(line)) continue;
+      try {
+        send(getMainWindow, "nettools:ping:event", { sessionId, ...JSON.parse(line) });
+      } catch {
+        send(getMainWindow, "nettools:ping:event", { sessionId, type: "line", line });
+      }
+    }
+  });
+
+  child.stderr.on("data", (chunk) => {
+    const line = chunk.toString("utf8").trim();
+    if (line && !isPowerShellNoise(line)) send(getMainWindow, "nettools:ping:event", { sessionId, type: "line", line });
+  });
+
+  child.on("error", (error) => {
+    pingProcesses.delete(sessionId);
+    send(getMainWindow, "nettools:ping:event", { sessionId, type: "error", message: error.message });
+  });
+
+  child.on("close", (code) => {
+    pingProcesses.delete(sessionId);
+    send(getMainWindow, "nettools:ping:event", { sessionId, type: "done", code });
+  });
+
+  return { ok: true, sessionId, target, count };
+}
+
+function stopPing(_event, sessionId) {
+  const child = pingProcesses.get(sessionId);
+  if (!child) return { ok: true, alreadyStopped: true };
+  child.kill();
+  pingProcesses.delete(sessionId);
+  return { ok: true };
+}
+
+function dnsRecordToRows(type, records, resolverServer = "") {
+  if (!Array.isArray(records)) records = records ? [records] : [];
+  return records.map((record, index) => {
+    if (typeof record === "string") {
+      return { id: index + 1, type, name: type, value: record, ttl: "", resolver: resolverServer };
+    }
+    if (Array.isArray(record)) {
+      return { id: index + 1, type, name: type, value: record.join(" "), ttl: "", resolver: resolverServer };
+    }
+    return {
+      id: index + 1,
+      type,
+      name: record.exchange || record.nsname || record.host || record.name || type,
+      value: Object.entries(record)
+        .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(" ") : value}`)
+        .join(", "),
+      ttl: record.ttl || "",
+      resolver: resolverServer
+    };
+  });
+}
+
+async function resolveDnsRecords(resolver, type, domain) {
+  if (type === "A") return resolver.resolve4(domain);
+  if (type === "AAAA") return resolver.resolve6(domain);
+  if (type === "CNAME") return resolver.resolveCname(domain);
+  if (type === "MX") return resolver.resolveMx(domain);
+  if (type === "TXT") return resolver.resolveTxt(domain);
+  if (type === "NS") return resolver.resolveNs(domain);
+  if (type === "SOA") return resolver.resolveSoa(domain);
+  if (type === "PTR") return resolver.resolvePtr(domain);
+  throw new Error(`Unsupported DNS type: ${type}`);
+}
+
+async function resolveDns(_event, payload = {}) {
+  const domain = safeTarget(payload.domain);
+  const type = String(payload.type || "A").toUpperCase();
+  if (!domain) return { ok: false, rows: [], message: "Domain is required." };
+  const resolverServers = dns.getServers();
+  const configuredResolvers = resolverServers.length ? resolverServers : ["系统默认DNS"];
+  try {
+    if (!DNS_TYPES.includes(type)) return { ok: false, rows: [], message: `Unsupported DNS type: ${type}`, resolverServers: configuredResolvers };
+    const attempts = resolverServers.length
+      ? resolverServers.map(async (server) => {
+          const resolver = new dns.Resolver();
+          resolver.setServers([server]);
+          try {
+            const records = await resolveDnsRecords(resolver, type, domain);
+            return { records, server };
+          } catch (error) {
+            if (["ENODATA", "ENOTFOUND", "ENODOMAIN"].includes(error.code)) return { records: [], server };
+            throw error;
+          }
+        })
+      : [
+          (async () => {
+            const records = await resolveDnsRecords(dns, type, domain);
+            return { records, server: "系统默认DNS" };
+          })()
+        ];
+    const resolved = await Promise.any(attempts);
+    return {
+      ok: true,
+      domain,
+      type,
+      resolverServer: resolved.server,
+      resolverServers: configuredResolvers,
+      rows: dnsRecordToRows(type, resolved.records, resolved.server),
+      message: `域名 ${domain} 由 DNS ${resolved.server} 解析`
+    };
+  } catch (error) {
+    if (["ENODATA", "ENOTFOUND", "ENODOMAIN"].includes(error.code)) {
+      return { ok: true, domain, type, rows: [], resolverServers: configuredResolvers, message: `未找到记录，已查询 DNS：${configuredResolvers.join(", ")}` };
+    }
+    if (error instanceof AggregateError) {
+      return { ok: false, domain, type, rows: [], resolverServers: configuredResolvers, message: `DNS查询失败，已尝试：${configuredResolvers.join(", ")}` };
+    }
+    return { ok: false, domain, type, rows: [], resolverServers: configuredResolvers, message: error.message };
+  }
+}
+
+function scanSinglePort(host, port, timeoutMs) {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    const startedAt = Date.now();
+    let settled = false;
+    const finish = (status, error = "") => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve({ port, protocol: "TCP", status, latency: Date.now() - startedAt, error });
+    };
+
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => finish("open"));
+    socket.once("timeout", () => finish("filtered", "timeout"));
+    socket.once("error", (error) => {
+      finish(error.code === "ECONNREFUSED" ? "closed" : "filtered", error.code || error.message);
+    });
+    socket.connect(port, host);
+  });
+}
+
+async function scanPorts(_event, payload = {}) {
+  const host = safeTarget(payload.host);
+  const timeoutMs = clampNumber(payload.timeoutMs, 200, 5000, 900);
+  const requestedPorts = Array.isArray(payload.ports) ? payload.ports : COMMON_PORTS;
+  const ports = [...new Set(requestedPorts.map((port) => clampNumber(port, 1, 65535, 0)).filter(Boolean))].slice(0, 1024);
+  if (!host) return { ok: false, results: [], summary: {}, message: "Host is required." };
+  if (!ports.length) return { ok: false, results: [], summary: {}, message: "No ports to scan." };
+
+  const results = [];
+  let cursor = 0;
+  const concurrency = Math.min(80, ports.length);
+  async function worker() {
+    while (cursor < ports.length) {
+      const port = ports[cursor];
+      cursor += 1;
+      results.push(await scanSinglePort(host, port, timeoutMs));
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  results.sort((a, b) => a.port - b.port);
+  const summary = {
+    open: results.filter((item) => item.status === "open").length,
+    closed: results.filter((item) => item.status === "closed").length,
+    filtered: results.filter((item) => item.status === "filtered").length,
+    total: results.length
+  };
+  return { ok: true, host, results, summary };
+}
+
+function parseTraceroute(output) {
+  return output
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd())
+    .filter(Boolean)
+    .map((line) => {
+      const hopMatch = line.match(/^\s*(\d+)\s+(.+)$/);
+      if (!hopMatch) return null;
+      const hop = Number.parseInt(hopMatch[1], 10);
+      const body = hopMatch[2];
+      const rtts = [...body.matchAll(/<?\s*(\d+)\s*ms/gi)].map((match) => Number.parseInt(match[1], 10));
+      const ips = [...body.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map((match) => match[0]);
+      const ip = ips[ips.length - 1] || "";
+      const timeout = body.includes("*") && !ip;
+      return {
+        hop,
+        ip: ip || "*",
+        host: ip || (timeout ? "Request timed out" : body.replace(/\s+/g, " ").trim()),
+        rtt: rtts.length ? Math.round(rtts.reduce((sum, value) => sum + value, 0) / rtts.length) : null,
+        samples: rtts,
+        status: timeout ? "timeout" : "ok",
+        raw: line
+      };
+    })
+    .filter(Boolean);
+}
+
+async function traceRoute(_event, payload = {}) {
+  const target = normalizeHostTarget(payload.target);
+  const maxHops = clampNumber(payload.maxHops, 1, 64, 30);
+  if (!target) return { ok: false, hops: [], raw: "", message: "Target is required." };
+
+  const isWindows = process.platform === "win32";
+  const command = isWindows ? "tracert" : "traceroute";
+  const args = isWindows ? ["-d", "-h", String(maxHops), target] : ["-n", "-m", String(maxHops), target];
+
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { windowsHide: true });
+    let output = "";
+    let errorOutput = "";
+    const timer = setTimeout(() => child.kill(), 65000);
+    child.stdout.on("data", (chunk) => {
+      output += chunk.toString("utf8");
+    });
+    child.stderr.on("data", (chunk) => {
+      errorOutput += chunk.toString("utf8");
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      resolve({ ok: false, target, hops: [], raw: output, message: error.message });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const hops = parseTraceroute(output);
+      resolve({
+        ok: code === 0 || hops.length > 0,
+        target,
+        hops,
+        raw: output || errorOutput,
+        message: hops.length ? "" : errorOutput || "Traceroute did not return route data."
+      });
+    });
+  });
+}
+
+function getInterfaceAddressMap() {
+  const map = new Map();
+  for (const [name, addresses] of Object.entries(os.networkInterfaces())) {
+    const visible = (addresses || [])
+      .filter((item) => !item.internal)
+      .map((item) => item.address);
+    map.set(name, visible.join(", "));
+  }
+  return map;
+}
+
+function pingDevice(ip) {
+  if (!ip) return { online: false, latency: null };
+  const result = spawnSync("ping.exe", ["-n", "1", "-w", "800", ip], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 1600
+  });
+  const output = `${result.stdout || ""}\n${result.stderr || ""}`;
+  const match = output.match(/(?:=|<)\s*(\d+)\s*ms/i);
+  return {
+    online: result.status === 0,
+    latency: match ? Number(match[1]) : result.status === 0 ? 1 : null
+  };
+}
+
+function getWindowsNetworkDevices() {
+  if (process.platform !== "win32") return [];
+  const command = [
+    "$items = Get-NetIPConfiguration | ForEach-Object {",
+    "[PSCustomObject]@{",
+    "InterfaceAlias=$_.InterfaceAlias;",
+    "IPv4Address=(@($_.IPv4Address | ForEach-Object { $_.IPAddress }) -join ', ');",
+    "Gateways=(@($_.IPv4DefaultGateway | ForEach-Object { $_.NextHop }) -join ',');",
+    "DnsServers=(@($_.DNSServer.ServerAddresses | Where-Object { $_ -match '^\\d+\\.' }) -join ',')",
+    "}",
+    "};",
+    "$items | ConvertTo-Json -Compress -Depth 4"
+  ].join(" ");
+  const result = spawnSync("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 6000
+  });
+  if (result.status !== 0 || !result.stdout.trim()) return [];
+
+  let configs = [];
+  try {
+    const parsed = JSON.parse(result.stdout);
+    configs = Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    return [];
+  }
+
+  const devices = [];
+  const localIp = configs.map((item) => item.IPv4Address).find(Boolean) || "";
+  devices.push({
+    name: os.hostname(),
+    type: "本机",
+    ip: localIp,
+    interfaceName: "",
+    online: true,
+    latency: 0
+  });
+
+  const seen = new Set();
+  for (const item of configs) {
+    const interfaceName = item.InterfaceAlias || "";
+    const addTarget = (ip, type) => {
+      const value = String(ip || "").trim();
+      if (!value || seen.has(`${type}:${value}`) || devices.length >= 9) return;
+      seen.add(`${type}:${value}`);
+      const probe = pingDevice(value);
+      devices.push({
+        name: type === "默认网关" ? `${interfaceName || "网络"} 网关` : `${type} ${value}`,
+        type,
+        ip: value,
+        interfaceName,
+        ...probe
+      });
+    };
+    String(item.Gateways || "")
+      .split(",")
+      .forEach((ip) => addTarget(ip, "默认网关"));
+    String(item.DnsServers || "")
+      .split(",")
+      .forEach((ip) => addTarget(ip, "DNS服务器"));
+  }
+  return devices;
+}
+
+function getNetworkStats() {
+  const addressMap = getInterfaceAddressMap();
+  if (process.platform === "win32") {
+    const command = [
+      "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;",
+      "Get-NetAdapterStatistics |",
+      "Select-Object Name,ReceivedBytes,SentBytes,ReceivedUnicastPackets,SentUnicastPackets |",
+      "ConvertTo-Json -Compress -Depth 2"
+    ].join(" ");
+    const result = spawnSync("powershell.exe", ["-NoProfile", "-Command", command], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 6000
+    });
+    if (result.status === 0 && result.stdout.trim()) {
+      const parsed = JSON.parse(result.stdout);
+      const adapters = (Array.isArray(parsed) ? parsed : [parsed]).map((item) => ({
+        name: item.Name,
+        addresses: addressMap.get(item.Name) || "",
+        receivedBytes: Number(item.ReceivedBytes || 0),
+        sentBytes: Number(item.SentBytes || 0),
+        receivedPackets: Number(item.ReceivedUnicastPackets || 0),
+        sentPackets: Number(item.SentUnicastPackets || 0),
+        online: Number(item.ReceivedBytes || 0) + Number(item.SentBytes || 0) > 0
+      }));
+      return { ok: true, sampledAt: Date.now(), adapters, devices: getWindowsNetworkDevices() };
+    }
+  }
+
+  const adapters = Object.entries(os.networkInterfaces()).map(([name, addresses]) => ({
+    name,
+    addresses: (addresses || []).map((item) => item.address).join(", "),
+    receivedBytes: 0,
+    sentBytes: 0,
+    receivedPackets: 0,
+    sentPackets: 0,
+    online: (addresses || []).some((item) => !item.internal)
+  }));
+  return {
+    ok: true,
+    sampledAt: Date.now(),
+    adapters,
+    devices: [
+      {
+        name: os.hostname(),
+        type: "本机",
+        ip: adapters.flatMap((adapter) => adapter.addresses.split(/,\s*/)).find(Boolean) || "",
+        interfaceName: "",
+        online: true,
+        latency: 0
+      }
+    ],
+    fallback: true
+  };
+}
+
+function httpsJson(url, timeoutMs = 8000) {
+  return new Promise((resolve, reject) => {
+    const request = https.get(
+      url,
+      {
+        timeout: timeoutMs,
+        headers: {
+          "User-Agent": "AutoWin-Studio-NetTools-Pro/1.0"
+        }
+      },
+      (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => {
+          body += chunk;
+        });
+        response.on("end", () => {
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            reject(new Error(`HTTP ${response.statusCode}`));
+            return;
+          }
+          try {
+            resolve(JSON.parse(body));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      }
+    );
+    request.on("timeout", () => {
+      request.destroy(new Error("Request timed out."));
+    });
+    request.on("error", reject);
+  });
+}
+
+function httpRequestBytes(url, options = {}) {
+  const {
+    method = "GET",
+    headers = {},
+    body = null,
+    timeoutMs = 12000,
+    redirects = 2
+  } = options;
+  return new Promise((resolve, reject) => {
+    const startedAt = Date.now();
+    let settled = false;
+    const parsed = new URL(url);
+    const client = parsed.protocol === "http:" ? http : https;
+    const request = client.request(
+      parsed,
+      {
+        method,
+        headers: {
+          "User-Agent": "AutoWin-Studio-NetTools-Pro/1.0",
+          ...headers
+        },
+        timeout: timeoutMs
+      },
+      (response) => {
+        const statusCode = response.statusCode || 0;
+        const location = response.headers.location;
+        if ([301, 302, 303, 307, 308].includes(statusCode) && location && redirects > 0) {
+          response.resume();
+          resolve(httpRequestBytes(new URL(location, parsed).toString(), { ...options, redirects: redirects - 1 }));
+          return;
+        }
+        if (statusCode < 200 || statusCode >= 300) {
+          response.resume();
+          reject(new Error(`HTTP ${statusCode}`));
+          return;
+        }
+        let receivedBytes = 0;
+        response.on("data", (chunk) => {
+          receivedBytes += chunk.length;
+        });
+        response.on("end", () => {
+          if (settled) return;
+          settled = true;
+          resolve({
+            statusCode,
+            receivedBytes,
+            sentBytes: body ? body.length : 0,
+            durationMs: Math.max(1, Date.now() - startedAt)
+          });
+        });
+      }
+    );
+    request.on("timeout", () => {
+      request.destroy(new Error("Request timed out."));
+    });
+    request.on("error", (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    });
+    if (body) request.write(body);
+    request.end();
+  });
+}
+
+function speedFromBytes(bytes, durationMs) {
+  const seconds = Math.max(0.001, Number(durationMs || 1) / 1000);
+  const bytesPerSecond = Number(bytes || 0) / seconds;
+  return {
+    bytes: Number(bytes || 0),
+    durationMs: Math.max(1, Number(durationMs || 1)),
+    bytesPerSecond,
+    MBps: bytesPerSecond / 1024 / 1024,
+    mbps: (bytesPerSecond * 8) / 1024 / 1024
+  };
+}
+
+function getPrimaryLanIp() {
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    const hit = (addresses || []).find((item) => item.family === "IPv4" && !item.internal);
+    if (hit) return hit.address;
+  }
+  return "";
+}
+
+async function getSpeedTestIpInfo() {
+  const sources = [
+    ["https://nodes-api.speedtest.cn/ip", "speedtest.cn"],
+    ["https://api-v3.speedtest.cn/ip", "speedtest.cn"],
+    ["https://ipapi.co/json/", "ipapi.co"]
+  ];
+  for (const [url, source] of sources) {
+    try {
+      const response = await httpsJson(url, 8000);
+      const data = response.data || response;
+      return {
+        ok: true,
+        source,
+        ip: data.ip || data.query || "",
+        operator: data.operator || data.isp || data.org || "",
+        isp: data.isp || data.operator || data.org || "",
+        location: [data.country || data.country_name, data.province || data.region, data.city].filter(Boolean).join(" ")
+      };
+    } catch {
+      // Try the next endpoint.
+    }
+  }
+  return {
+    ok: false,
+    source: "local",
+    ip: "",
+    operator: "",
+    isp: "",
+    location: ""
+  };
+}
+
+async function measureDownloadSpeed() {
+  const startedAt = Date.now();
+  const runs = SPEEDTEST_DOWNLOAD_URLS.map((url, index) => {
+    const separator = url.includes("?") ? "&" : "?";
+    return httpRequestBytes(`${url}${separator}nt=${Date.now()}-${index}`, { timeoutMs: 18000 });
+  });
+  const results = await Promise.allSettled(runs);
+  const successful = results
+    .filter((item) => item.status === "fulfilled")
+    .map((item) => item.value);
+  const bytes = successful.reduce((sum, item) => sum + item.receivedBytes, 0);
+  if (!bytes) {
+    const reason = results.find((item) => item.status === "rejected")?.reason;
+    throw new Error(reason?.message || "Download test failed.");
+  }
+  return speedFromBytes(bytes, Date.now() - startedAt);
+}
+
+async function measureUploadSpeed() {
+  const payload = crypto.randomBytes(2 * 1024 * 1024);
+  let lastError = null;
+  for (const url of SPEEDTEST_UPLOAD_URLS) {
+    try {
+      const result = await httpRequestBytes(url, {
+        method: "POST",
+        timeoutMs: 20000,
+        headers: {
+          "Content-Type": "application/octet-stream",
+          "Content-Length": String(payload.length)
+        },
+        body: payload
+      });
+      return speedFromBytes(result.sentBytes, result.durationMs);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw new Error(lastError?.message || "Upload test failed.");
+}
+
+async function runSpeedTest() {
+  const startedAt = Date.now();
+  const lanIp = getPrimaryLanIp();
+  const ipInfo = await getSpeedTestIpInfo();
+  const [downloadResult, uploadResult] = await Promise.allSettled([
+    measureDownloadSpeed(),
+    measureUploadSpeed()
+  ]);
+  const download = downloadResult.status === "fulfilled" ? downloadResult.value : null;
+  const upload = uploadResult.status === "fulfilled" ? uploadResult.value : null;
+  const messages = [];
+  if (downloadResult.status === "rejected") messages.push(`下载测速失败: ${downloadResult.reason.message}`);
+  if (uploadResult.status === "rejected") messages.push(`上传测速失败: ${uploadResult.reason.message}`);
+
+  return {
+    ok: Boolean(download || upload),
+    localIp: ipInfo.ip || lanIp || "-",
+    lanIp,
+    isp: ipInfo.operator || ipInfo.isp || "-",
+    location: ipInfo.location || "",
+    bandwidthMBps: download?.MBps || 0,
+    bandwidthMbps: download?.mbps || 0,
+    downloadMBps: download?.MBps || 0,
+    downloadMbps: download?.mbps || 0,
+    uploadMBps: upload?.MBps || 0,
+    uploadMbps: upload?.mbps || 0,
+    downloadedBytes: download?.bytes || 0,
+    uploadedBytes: upload?.bytes || 0,
+    durationMs: Date.now() - startedAt,
+    sampledAt: new Date().toISOString(),
+    source: `IP: ${ipInfo.source}; 下载: speedtest.cn CDN; 上传: HTTPS upload endpoint`,
+    message: messages.join("；")
+  };
+}
+
+function weatherText(code) {
+  const map = {
+    0: "晴",
+    1: "晴间多云",
+    2: "局部多云",
+    3: "阴",
+    45: "雾",
+    48: "雾凇",
+    51: "小毛毛雨",
+    53: "毛毛雨",
+    55: "大毛毛雨",
+    61: "小雨",
+    63: "中雨",
+    65: "大雨",
+    71: "小雪",
+    73: "中雪",
+    75: "大雪",
+    80: "阵雨",
+    81: "强阵雨",
+    82: "暴雨",
+    95: "雷暴"
+  };
+  return map[code] || "实时天气";
+}
+
+async function getWeather() {
+  try {
+    const location = await httpsJson("https://ipapi.co/json/");
+    const latitude = Number(location.latitude);
+    const longitude = Number(location.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Error("Location unavailable.");
+    const forecast = await httpsJson(
+      `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`
+    );
+    const current = forecast.current || {};
+    return {
+      ok: true,
+      city: location.city || location.region || "当前位置",
+      country: location.country_name || "",
+      latitude,
+      longitude,
+      temperature: current.temperature_2m,
+      humidity: current.relative_humidity_2m,
+      windSpeed: current.wind_speed_10m,
+      weatherCode: current.weather_code,
+      summary: weatherText(current.weather_code),
+      updatedAt: current.time || new Date().toISOString()
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      city: "自动定位",
+      summary: "天气不可用",
+      temperature: "",
+      message: error.message
+    };
+  }
+}
+
+function registerNetToolsHandlers({ ipcMain, shell, getMainWindow }) {
+  ipcMain.handle("nettools:ping:start", (event, payload) => startPing(event, payload, getMainWindow));
+  ipcMain.handle("nettools:ping:stop", stopPing);
+  ipcMain.handle("nettools:dns", resolveDns);
+  ipcMain.handle("nettools:ports", scanPorts);
+  ipcMain.handle("nettools:traceroute", traceRoute);
+  ipcMain.handle("nettools:networkStats", async () => {
+    try {
+      return getNetworkStats();
+    } catch (error) {
+      return { ok: false, sampledAt: Date.now(), adapters: [], message: error.message };
+    }
+  });
+  ipcMain.handle("nettools:speedtest", async () => {
+    try {
+      return runSpeedTest();
+    } catch (error) {
+      return { ok: false, localIp: "-", isp: "-", bandwidthMBps: 0, downloadMBps: 0, uploadMBps: 0, message: error.message };
+    }
+  });
+  ipcMain.handle("nettools:weather", async () => getWeather());
+  ipcMain.handle("nettools:openLink", async (_event, url) => {
+    const value = String(url || "");
+    if (!/^https?:\/\//i.test(value)) return { ok: false, message: "Only HTTP(S) links are allowed." };
+    await shell.openExternal(value);
+    return { ok: true };
+  });
+}
+
+module.exports = {
+  COMMON_PORTS,
+  registerNetToolsHandlers
+};

@@ -1,6 +1,6 @@
 # AutoWin Studio 功能介绍
 
-版本：1.0.0
+版本：1.1.1
 
 AutoWin Studio 是面向 Windows PC 端应用的自动化测试 IDE，目标是把 Playwright 式的定位、录制、代码生成体验带到桌面应用测试中。
 
@@ -17,6 +17,7 @@ AutoWin Studio 是面向 Windows PC 端应用的自动化测试 IDE，目标是�
 - Agent 提示词导出。
 - 浏览器调试与 Playwright 片段生成。
 - Windows 沙箱 `main.log` 实时分析。
+- 配置文件解密，支持按钮选择和拖拽上传，支持 local.conf、*.json、*.txt、*.sdp 和普通日志文本。
 - 内置 Python 运行时。
 - 安装包和便携版打包。
 - 离线注册密钥激活。
@@ -34,6 +35,6 @@ AutoWin Studio 是面向 Windows PC 端应用的自动化测试 IDE，目标是�
 
 ## 首版边界
 
-- 图像识别和 OCR 已预留扩展方向，但不是 1.0.0 的主要能力。
+- 图像识别和 OCR 已预留扩展方向，但不是 1.1.1 的主要能力。
 - IE / Firefox 不内嵌到当前窗口，只通过外部浏览器启动。
 - 注册密钥为离线校验模式，适合内部分发和测试；商业化可升级为机器码绑定或服务端激活。

@@ -1,13 +1,13 @@
 # AutoWin Studio 用户使用手册
 
-版本：1.0.0
+版本：1.1.1
 
 ## 1. 安装与启动
 
 推荐使用安装包：
 
-- `AutoWin Studio-1.0.0-x64-setup.exe`：适合正式安装。
-- `AutoWin Studio-1.0.0-x64-portable.exe`：免安装便携版，双击即可运行。
+- `AutoWin Studio-1.1.1-x64-setup.exe`：适合正式安装。
+- `AutoWin Studio-1.1.1-x64-portable.exe`：免安装便携版，双击即可运行。
 
 正式包已内置 Python 运行时，普通使用不需要额外安装 Node.js、Python 或自动化依赖。
 
@@ -18,7 +18,7 @@
 1. 打开顶部菜单 `帮助 > 注册密钥`。
 2. 输入密钥。
 3. 点击 `激活`。
-4. 激活成功后，窗口识别、元素拾取、录制、代码生成、浏览器调试、沙箱日志分析等功能会解锁。
+4. 激活成功后，窗口识别、元素拾取、录制、代码生成、浏览器调试、沙箱日志分析、配置文件解密等功能会解锁。
 
 内部测试密钥：
 
@@ -80,12 +80,32 @@ npm run license:generate -- --plan PRO --days 365
 - `选择 main.log`：手动选择日志文件。
 - `实时刷新`：持续读取日志变化。
 
-## 8. 日志与排查
+## 8. 配置文件解密
+
+`配置文件解密` 页面集成了 `njzzy-toolbox` 的配置/缓存文件解密能力。
+
+支持类型：
+
+- `%APPDATA%\SafetyWork\local.conf`
+- `%APPDATA%\SafetyWork\logs\SpaceData\沙箱名称\*.json`
+- `%PUBLIC%\SafetyWork\run\*.txt`
+- `%PUBLIC%\SafetyWork\SpaceInfo.json`
+- `%PUBLIC%\SafetyWork\tunnel\*.sdp`
+- 普通 `.log` 文本
+
+支持两种上传方式：
+
+1. 点击 `选择文件`，通过系统文件选择框上传。
+2. 将文件拖拽到页面左侧的拖拽区域，松开后自动解析。
+
+上传后会自动识别算法并展示明文结果，支持复制和另存。
+
+## 9. 日志与排查
 
 `日志` 页面可以查看、复制、清空、导出诊断日志。
 
-如果遇到目标窗口无法识别、元素为空、运行失败等情况，优先导出日志用于排查。
+如果遇到目标窗口无法识别、元素为空、运行失败、配置解密失败等情况，优先导出日志或保留原文件路径用于排查。
 
-## 9. Agent 协作
+## 10. Agent 协作
 
 `Agent 助手` 页面会把当前目标窗口、操作步骤和生成的 Python 代码整理成提示词，便于交给 Claude Code 等代码 agent 继续完善脚本。

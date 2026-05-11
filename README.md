@@ -44,11 +44,14 @@ npm run license:generate -- --plan PRO --permanent
 
 ## 近期能力
 
-- 支持透明遮罩“拾取元素”模式：类似开发者工具的元素选择器，点击目标控件只获取元素信息，不触发目标应用点击，也不加入操作步骤。
-- 拾取到的元素会进入独立的“拾取结果”页，不再混入元素树。
+- **NetTools Pro 网络工具箱**：集成 Ping（流式实时输出）、DNS 8 类记录查询、端口扫描、Traceroute、IP 子网计算器、子网划分、MAC 地址 OUI 查询、配置生成器（Cisco/Huawei/H3C）、网络监控（接口流量 + 设备状态）、RFC 文档库、常用端口列表、HTTP 状态码参考、正则表达式测试、IP 计算器（十进制/十六进制/二进制/反向解析）。
+- 支持透明遮罩”拾取元素”模式：类似开发者工具的元素选择器，点击目标控件只获取元素信息，不触发目标应用点击，也不加入操作步骤。拾取同时自动生成图像模板用于视觉定位回放。
+- 拾取到的元素会进入独立的”拾取结果”页，不再混入元素树。
 - 工作台三栏宽度可拖拽调整，布局会自动保存。
 - 录制文本输入时会把连续字符合并为一条输入动作，避免密码、账号等内容被拆成多个单字符步骤。
 - 支持 MFC/传统 Win32 应用：元素检查会在 UIA 失败时回退到 Win32 后端；录制点击会记录目标窗口内相对坐标，生成脚本时先定位窗口，再在窗口内部执行点击。
+- **配置文件解密**：支持按钮选择和拖拽上传，自动识别 XOR / Base64 / AES-256-CBC / 3DES-CBC / SM4-CBC 算法，兼容 local.conf、*.json、*.txt、*.sdp 和普通日志文本。
+- **顶部菜单栏重构**：语言、主题、NetTools Pro、帮助改为 HTML 内嵌菜单，暗色模式顶部菜单自动隐藏。
 
 ## 排查日志
 
@@ -67,13 +70,13 @@ npm run dist
 
 产物会输出到 `release/`，包括：
 
-- `AutoWin Studio-1.0.0-x64-setup.exe`：安装包。
-- `AutoWin Studio-1.0.0-x64-portable.exe`：免安装便携版。
+- `AutoWin Studio-1.1.1-x64-setup.exe`：安装包。
+- `AutoWin Studio-1.1.1-x64-portable.exe`：免安装便携版。
 
 打包功能封装在 `build/AutoWinPackager.js`，可以通过参数自定义名称、包名、版本、图标和输出目录：
 
 ```powershell
-node build/package.js --product-name "AutoWin Studio" --app-id "com.autowin.studio" --version "1.0.0" --icon "app-icon.ico"
+node build/package.js --product-name "AutoWin Studio" --app-id "com.autowin.studio" --version "1.1.1" --icon "app-icon.ico"
 ```
 
 只准备内置 Python 运行时：

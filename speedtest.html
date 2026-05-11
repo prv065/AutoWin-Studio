@@ -1,0 +1,216 @@
+
+<script type="text/javascript" src="//cpro.baidustatic.com/cpro/ui/cm.js" async="async" defer="defer"></script>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-transform"/>
+<meta name="theme-color" content="#1D2133">
+<meta name="csrf-token" content="">
+<meta name="Description" content="测速网（SpeedTest.cn）提供网速测试，网络质量测试，宽带测速，Wi-Fi测速，5G测速，IPv6测速，带宽检测，路由器测速，网关测速，宽带提速，宽带升级，网络加速，内网测速，专网测速，视频测试，游戏测速，直播测速，网络诊断，蹭网检测，物联网监测，网站监测，API监测，Ping测试，路由测试等专业服务，拥有国内外大量高性能测试点，覆盖电信，移动，联通，网通，广电，长城宽带，鹏博士等运营商,Wi-Fi 7,Wi-Fi 6,FTTR,全屋Wi-Fi。">
+<meta name="Keywords" content="测速,测网速,网速,网络质量,5G网速,5G测速,5G网络,在线测速,网速测试,宽带测速,视频测试,Wi-Fi测速,联通,电信,移动,长城宽带,广电,鹏博士,网速诊断,网络诊断,蹭网检测,路由测试,上网速度,网页打开速度,游戏测速,直播测速,提高网速,宽带提速,网络加速,速度测试,带宽检测,宽带测试,千兆宽带,双千兆,三千兆,光纤,ping,speedtest,speed,test,adsl,ftth,iot,internet,tracert,traceroute,IPv6,6G,网维助手,Wi-Fi 7,Wi-Fi 6,FTTR,全屋Wi-Fi">
+<meta http-equiv="x-dns-prefetch-control" content="on">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<title>测速网 - 专业测网速, 网速测试, 宽带提速, 游戏测速, 直播测速, 5G测速, 物联网监测,Wi-Fi 7,Wi-Fi 6,FTTR,全屋Wi-Fi - SpeedTest.cn</title>
+<link rel="stylesheet" href="https://file2.speedtest.cn/element-ui/2.15.13/lib/theme-chalk/index.css">
+<link href="/css/app.css?id=33a2ff831a4beccb51e6" rel="stylesheet">
+<link rel="dns-prefetch" href="//forge.speedtest.cn">
+<link rel="dns-prefetch" href="//plugin.speedtest.cn">
+<link rel="dns-prefetch" href="//api-v3.speedtest.cn">
+<link rel="dns-prefetch" href="//nodes-api.speedtest.cn">
+<link rel="dns-prefetch" href="//tisu-api.speedtest.cn">
+<link rel="dns-prefetch" href="//tisu-api-v3.speedtest.cn">
+<link rel="dns-prefetch" href="//file2.speedtest.cn">
+<link rel="dns-prefetch" href="//api-v3-ipv6.speedtest.cn">
+<link rel="dns-prefetch" href="//vdata.amap.com">
+<link rel="dns-prefetch" href="//cdn.jsdelivr.net">
+<link rel="dns-prefetch" href="//cdn.bootcss.com">
+<link rel="dns-prefetch" href="//unpkg.com">
+<link rel="dns-prefetch" href="//code.jquery.com">
+<link rel="dns-prefetch" href="//webapi.amap.com">
+<link rel="shortcut icon" type="image/x-icon" href="/images/icon/favicon.ico"/>
+<link rel="apple-touch-icon-precomposed" href="/images/icon/apple-touch-icon-precomposed.png">
+<link rel="shortcut icon" href="/images/icon/favicon.png">
+<link rel="stylesheet" href="https://file2.speedtest.cn/fonts/NotoSansSC/fonts.css">
+<script src="https://turing.captcha.qcloud.com/TJCaptcha.js"></script>
+<meta name="360-site-verification" content="2ec83708e480ab5d7ad82f49b292be5d"/>
+<meta name="sogou_site_verification" content="xuFzYGO0JN"/>
+<script src="https://file2.speedtest.cn/js/vue@2.6.14.min.js"></script>
+<script src="https://file2.speedtest.cn/js/element-ui@2.15.6.index.js"></script>
+<script src="https://file2.speedtest.cn/js/jquery-3.4.1.min.js"></script>
+<script src="https://file2.speedtest.cn/js/axios.min.js"></script>
+<script src="https://file2.speedtest.cn/js/bootstrap.bundle.min.js"></script>
+<script src="https://file2.speedtest.cn/js/MD5.js"></script>
+<script>window.ip ='';window.forge_url ='https://forge.speedtest.cn';window.portal_url ='https://portal.speedtest.cn';window.tisu_url ='https://tisu-api.speedtest.cn';window.mall_url ='http://mall-api-test.speedtest.cn';window.mall_page_url ='https://mall.speedtest.cn';window.wechat_url ='https://wechat-api.speedtest.cn';window.plugin_url ='https://plugin.speedtest.cn';window.fiveG_img ='5g-alert-ad';window.nodes_url ='https://nodes-api.speedtest.cn';window.tisu_plugin_url ='https://tisu-plugin.speedtest.cn';window.basev3_url ='https://api-v3.speedtest.cn';window.bigdata_url ='https://forge-bigdata.speedtest.cn';window.app_url ='https://www.speedtest.cn';window.app_api_url ='https://app-api.speedtest.cn';window.pro_m_url ='https://pro-m.speedtest.cn';window.curve_url =window.location.href.indexOf('5g.speedtest.cn') ===-1 ?'https://www.speedtest.cn' :'';window.tisu_url_v3 ='https://tisu-api-v3.speedtest.cn';window.to_b_url ='https://b.speedtest.cn';window.bigdata_real_url ='https://bigdata-gateway.speedtest.cn';window.bigdata_web_url ='https://bigdata.speedtest.cn';window.new_nodes_url ='https://nodes-api.speedtest.cn';window.new_tisu_forge_url ='https://tisu-api.speedtest.cn';window.new_tisu_v3_url ='https://tisu-api-v3.speedtest.cn';window.community_url ='https://speedtest-community.speedtest.cn';if ('production' ==='production') {console.log =() =>{};console.info =() =>{};}
+</script>
+</head>
+<body class="web-body">
+<iframe id="iframe" sandbox="allow-same-origin" style="display:none;"></iframe>
+<main id="app">
+<index-header login_label="登录" login_out_label="退出" history_speed_label="测速记录" user_center_label="账户管理" forge_url="https://forge.speedtest.cn" app_url="https://www.speedtest.cn" url_5g="https://5g.speedtest.cn" bigdata_url="https://bigdata.speedtest.cn" tob_url="https://b.speedtest.cn" portal_url="https://portal.speedtest.cn"></index-header>
+<section class="contentMinHeight section_wrap">
+<div class="speed-home-warp">
+<div class="speed-activity481-wrap speed-activity481-wrap-index">
+<div style="width: 34.375rem; height: 6.25rem;">
+<pub-ad position="index_top_left" tencentid="u6368884" all-type="1">
+<div style="max-width: 1110px;width: 100%; height: 100%;margin: 0 auto;z-index: 9;text-align: center">
+<div>
+<ins class="adsbygoogle" style="display:inline-block;width:100%;height:100%" data-ad-client="ca-pub-3179016792556792" data-ad-slot="1041011558"></ins>
+</div>
+</div>
+</pub-ad>
+</div>
+<div style="width: 34.375rem; height: 6.25rem;">
+<pub-ad position="index_top_right" tencentid="u6368885" all-type="1">
+<div style="max-width: 1110px;
+            width:100%;height:100%;margin: 0 auto;z-index: 9;text-align: center">
+<div>
+<ins class="adsbygoogle" style="display:inline-block;width:100%;height:100%" data-ad-client="ca-pub-3179016792556792" data-ad-slot="7414848215"></ins>
+</div>
+</div>
+</pub-ad>
+</div>
+</div>
+<div class="speed-home-content">
+<div class="vertisingSpace index-speedtest-content-box vertisingSpace-left">
+<pub-ad-left>
+</pub-ad-left>
+</div>
+<index-top-notice v-if="!$root.progressStatus"></index-top-notice>
+<speedtest></speedtest>
+<div class="vertisingSpace index-aavertising index-speedtest-content-box vertisingSpace-right">
+<pub-ad-right>
+</pub-ad-right>
+</div>
+</div>
+<alert-5g-ad>
+</alert-5g-ad>
+</div>
+<div class="wg" style="margin-top: -7.2rem;">
+<speedtest-data></speedtest-data>
+<pub-ad-bottom>
+</pub-ad-bottom>
+<web-network-connect v-if='$root.progressStatus!==6'></web-network-connect>
+<speed-app app-type="1"></speed-app>
+<to-b-introduce></to-b-introduce>
+<ad-neighbors v-if='$root.progressStatus===6' :position="'index_nearby_speed'" :googleDataAdClient="'ca-pub-3179016792556792'" :googleDataAdSlot="'9297749715'" :baiduAdContainer="'u6911435'">
+</ad-neighbors>
+<div class="toolbox" v-if='$root.progressStatus===6'>
+<tools :isindex="true" :only="false" :advertising=false></tools>
+</div>
+<div class="network-module" v-if='$root.progressStatus!==6'>
+<konw-ledge-link></konw-ledge-link>
+<network-knowledge-swiper></network-knowledge-swiper>
+<div class="toolbox">
+<tools :isindex="true" :only="false" :advertising=false></tools>
+</div>
+<index-discoveries></index-discoveries>
+<index-vote></index-vote>
+</div>
+<video-player></video-player>
+</div>
+<div class="container">
+<insight-com v-if='$root.progressStatus!==6'></insight-com>
+</div>
+<div class="speed-twoads-wrap" style="margin-bottom:50px;">
+<pub-ad portconfig="false" tencentid="u6368899">
+<div style="max-width: 1110px;
+width: 550px; height: 90px;margin: 0 auto;z-index: 9;text-align: center">
+<ins class="adsbygoogle" style="display:inline-block;width:550px;height:90px" data-ad-client="ca-pub-3179016792556792" data-ad-slot="2150110911"></ins>
+</div>
+</pub-ad>
+<pub-ad portconfig="false" tencentid="u6368901">
+<div style="max-width: 1110px;
+width: 550px; height: 90px;margin: 0 auto;z-index: 9;text-align: center">
+<ins class="adsbygoogle" style="display:inline-block;width:550px;height:90px" data-ad-client="ca-pub-3179016792556792" data-ad-slot="6246296263"></ins>
+</div>
+</pub-ad>
+</div>
+</section>
+<pub-footer>
+</pub-footer>
+<Login v-if="loginShow"></Login>
+<download-app-speed v-if="downloadApp"></download-app-speed>
+<download-app-v2 v-if="$root.showAppDownloadv2"></download-app-v2>
+<action-rank v-if="actionShow"></action-rank>
+<suspension-window></suspension-window>
+<accelerate-loading v-if="$root.accelerateLoadingSwitch||$root.keepAccelerateLoadingSwitch"></accelerate-loading>
+<speed-activity-alert v-if="$root.showActivityAlert"></speed-activity-alert>
+<download-app></download-app>
+<tips-download-other v-if="$root.tipsDownload"></tips-download-other>
+<chu-zhou-pop v-if="$root.isChuZhouPopShow"></chu-zhou-pop>
+<wu-xi-pop v-if="$root.isShowWuXiPop"></wu-xi-pop>
+<new-people-pop v-if="$root.isShowNewPeoplePop"></new-people-pop>
+<renewal-coupon-pop v-if="$root.isShowRenewalCoupon"></renewal-coupon-pop>
+<speedup-activity-pop v-if="$root.isShowBroadbandUpPop"></speedup-activity-pop>
+<cate2-pop v-if="$root.isShowCate2Common"></cate2-pop>
+<isp-satisfaction-pop v-if="$root.isShowIspSatisfactionActivity"></isp-satisfaction-pop>
+<video-collection v-if="$root.showVideoCollection"></video-collection>
+<div class="right-bottom-pop" style="display: none;">
+<img src="/images/icon/close.png" alt="" class='close-right-bottom-pop'>
+<a href="javascript:void(0)" target="_blank">
+<img src="" id="pop-img" style="display: none;">
+</a>
+</div>
+</main>
+<script src="/js/manifest.js?id=691c68053dee9541dec9"></script>
+<script src="/js/vendor.js?id=647f2f9621f73f1ecb7a"></script>
+<script src="/js/app.js?id=b8f3418ba08a4b65ce4a"></script>
+<script>$(function () {let date ='2026-05-11';$(".close-right-bottom-pop").click(function () {$(".right-bottom-pop").css({"bottom":"-370px"
+});sessionStorage.setItem('right-bottom-pop',date);return false;});});</script>
+<script>function speedHeight() {var h =window.innerHeight;var speedHeight =document.getElementsByClassName("contentMinHeight")[0];if (document.getElementsByClassName("footer-container")[0]) {var footerHeight =document.getElementsByClassName("footer-container")[0].clientHeight;speedHeight.style.minHeight =h - footerHeight - 80 + "px";}
+}
+(function () {speedHeight();window.onresize =function () {speedHeight();};})();</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Swiper/4.5.1/js/swiper.min.js"></script>
+<script>if (history.scrollRestoration) {history.scrollRestoration ='manual';}
+var videoClickX =0;function getAbsLeft(obj) {var left =obj.offsetLeft;while (obj =obj.offsetParent) {left +=obj.offsetLeft;}
+return left;}
+function playVideo(url,id) {app.$root.videoSrc =url;app.$root.playing =true;setTimeout(function () {var itemWidth =document.getElementsByClassName('vimg')[0].clientWidth;var left =getAbsLeft(document.getElementsByClassName('video-5g-swiper-container-wrap')[0]);var gap =(document.getElementsByClassName('video-5g-swiper-container-wrap')[0].clientWidth - itemWidth *3) / 2;let videoIndex;if (videoClickX - left <=itemWidth) {videoIndex =1;} else if (videoClickX - left <=itemWidth *2 + gap) {videoIndex =2;} else {videoIndex =3;}
+api.buriedPointV3({source:'www',sourceId:id,position:'index-video-click-' + videoIndex
+})
+},300)
+}
+ function isPC() {var userAgentInfo =navigator.userAgent;var Agents =["Android","iPhone","SymbianOS","Windows Phone","mobile","iPad","iPod"];var flag =true;for (var v =0;v < Agents.length;v++) {if (userAgentInfo.indexOf(Agents[v]) >0) {flag =false;break;}
+}
+return flag;}
+var mySwiperV =new Swiper('.swiper-container-v',{loop:true,slidesPerView:3,slidesPerGroup:3,spaceBetween:15,edgeSwipeThreshold:50,autoplay:{delay:3000,disableOnInteraction:false
+},pagination:{el:'.swiper-pagination',clickable:true,},navigation:{nextEl:'.swiper-button-next',prevEl:'.swiper-button-prev',},on:{click:function (e) {videoClickX =e.x;}
+}
+})
+function changeWindow() {var h =document.documentElement.clientHeight;var speedHeight =document.getElementsByClassName("speed-index")[0];if (h < 900) {document.getElementsByClassName("index-speedtest-content-box")[0].style.transform ="translateY(-10%) translateX(-10%)  scale(.8)";document.getElementsByClassName("index-speedtest-content-box")[1].style.transform ="translateY(-10%) translateX(-10%)  scale(.8)";if (document.getElementsByClassName("index-speedtest")[0]) {document.getElementsByClassName("index-speedtest")[0].style.transform ="scale(0.9)";}
+} else {document.getElementsByClassName("index-speedtest-content-box")[0].style.transform ="scale(1)";document.getElementsByClassName("index-speedtest-content-box")[1].style.transform ="scale(1)";if (document.getElementsByClassName("index-speedtest")[0]) {document.getElementsByClassName("index-speedtest")[0].style.transform ="scale(1)";}
+}
+}
+$(function () {changeWindow();if (!isPC()) {location.href ='http://m.speedtest.cn/'
+}
+});window.onresize =function () {changeWindow()
+};var mySwiper =new Swiper('.swiper-container',{autoplay:{delay:3000,disableOnInteraction:false
+},loop:true,directionNav:true,pagination:{el:'.swiper-pagination',},});if (mySwiper.el) {mySwiper.el.onmouseover =function () {mySwiper.autoplay.stop();};mySwiper.el.onmouseleave =function () {mySwiper.autoplay.start();}
+}
+function goToLink(url) {let link =url + '/ranks'
+window.open(link)
+}
+</script>
+<script type="text/javascript" src="//cpro.baidustatic.com/cpro/ui/cm.js" async="async" defer="defer"></script>
+<script async>
+        window.onload = function () {
+            setTimeout(function () {
+                let script = document.createElement("script");
+                script.setAttribute("async", "");
+                script.src = "//pagead2.googlesyndication.com/pagead/js/adsbygoogle.js";
+                document.body.appendChild(script);
+            }, 2e3);
+        }
+    </script>
+<script>(adsbygoogle =window.adsbygoogle ||[]).push({google_ad_client:"ca-pub-3179016792556792",enable_page_level_ads:true
+});</script>
+<script>var _hmt =_hmt ||[];(function () {var hm =document.createElement("script");hm.src ="https://hm.baidu.com/hm.js?8decfd249e4c816635a72c825e27da1a";var s =document.getElementsByTagName("script")[0];s.parentNode.insertBefore(hm,s);})();function is_weixin() {var ua =navigator.userAgent.toLowerCase();return !!(ua.match(/MicroMessenger/i) =="micromessenger" ||ua.match(/QQ\/[0-9]/i));}
+function isMobile() {var mobile_flag =false;var userAgentInfo =navigator.userAgent;var mobileAgents =["Android","iPhone","SymbianOS","Windows Phone","iPad","iPod"];for (var v =0;v < mobileAgents.length;v++) {if (userAgentInfo.indexOf(mobileAgents[v]) >0) {mobile_flag =true;break;}
+}
+var screen_width =window.screen.width;var screen_height =window.screen.height;if (screen_width < 500 &&screen_height < 800) {mobile_flag =true;}
+return mobile_flag;}
+</script>
+</body>
+</html>

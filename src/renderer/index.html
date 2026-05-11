@@ -5,8 +5,54 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AutoWin Studio</title>
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./nettools.css" />
   </head>
   <body>
+    <header class="app-menubar" id="appMenuBar">
+      <div class="app-menu-brand">
+        <span class="app-menu-mark">AW</span>
+        <strong>AutoWin Studio</strong>
+      </div>
+      <nav class="app-menu" aria-label="Application menu">
+        <div class="app-menu-group">
+          <button class="app-menu-title" data-menu-toggle="language">语言</button>
+          <div class="app-menu-popover" data-menu-panel="language">
+            <button data-menu-action="language" data-value="zh">简体中文</button>
+            <button data-menu-action="language" data-value="en">English</button>
+          </div>
+        </div>
+        <div class="app-menu-group">
+          <button class="app-menu-title" data-menu-toggle="theme">主题</button>
+          <div class="app-menu-popover" data-menu-panel="theme">
+            <button data-menu-action="theme" data-value="system">跟随系统</button>
+            <button data-menu-action="theme" data-value="light">浅色</button>
+            <button data-menu-action="theme" data-value="dark">深色</button>
+          </div>
+        </div>
+        <div class="app-menu-group">
+          <button class="app-menu-title" data-menu-toggle="nettools">NetTools Pro</button>
+          <div class="app-menu-popover wide" data-menu-panel="nettools">
+            <button data-menu-action="nettools" data-value="dashboard">打开 NetTools Pro</button>
+            <button data-menu-action="nettools" data-value="ping">Ping 工具</button>
+            <button data-menu-action="nettools" data-value="dns">DNS 查询</button>
+            <button data-menu-action="nettools" data-value="speedtest">测网速</button>
+            <button data-menu-action="nettools" data-value="monitor">网络监控</button>
+            <button data-menu-action="nettools" data-value="port-scan">端口扫描</button>
+          </div>
+        </div>
+        <div class="app-menu-group">
+          <button class="app-menu-title" data-menu-toggle="help">帮助</button>
+          <div class="app-menu-popover" data-menu-panel="help">
+            <button data-menu-action="help" data-value="guide">快速指南</button>
+            <button data-menu-action="help" data-value="features">功能指南</button>
+            <button data-menu-action="help" data-value="doctor">运行环境检查</button>
+            <button data-menu-action="help" data-value="logs">查看日志</button>
+            <button data-menu-action="help" data-value="license">注册密钥</button>
+            <button data-menu-action="help" data-value="about">关于</button>
+          </div>
+        </div>
+      </nav>
+    </header>
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand">
@@ -23,6 +69,8 @@
           <button class="nav-item" data-view="doctor" data-i18n="navRuntime">运行环境</button>
           <button class="nav-item" data-view="logs" data-i18n="navLogs">日志</button>
           <button class="nav-item" data-view="sandboxLogs" data-i18n="navSandboxLogs">沙箱日志分析</button>
+          <button class="nav-item" data-view="configDecrypt" data-i18n="navConfigDecrypt">配置文件解密</button>
+          <button class="nav-item" data-view="nettools">NetTools Pro</button>
           <button class="nav-item" data-view="browser" data-i18n="navBrowser">浏览器调试</button>
           <button class="nav-item" data-view="agent" data-i18n="navAgent">Agent 助手</button>
         </nav>
@@ -184,6 +232,46 @@
           </section>
         </section>
 
+        <section id="configDecryptView" class="view">
+          <section class="panel full-panel">
+            <div class="panel-header">
+              <div>
+                <h2 data-i18n="configDecryptTitle">配置文件解密</h2>
+                <p id="configDecryptPath" class="panel-subtitle" data-i18n="configDecryptHint">支持 local.conf、*.json、*.txt、*.sdp 和普通日志文本。</p>
+              </div>
+              <div class="button-row">
+                <button id="selectConfigDecryptFile" class="primary" data-i18n="selectDecryptFile">选择文件</button>
+                <button id="copyConfigDecryptResult" class="secondary compact" data-i18n="copy">复制</button>
+                <button id="saveConfigDecryptResult" class="secondary compact" data-i18n="saveDecryptResult">另存结果</button>
+                <button id="clearConfigDecryptResult" class="secondary compact" data-i18n="clear">清空</button>
+              </div>
+            </div>
+            <div class="decrypt-workbench">
+              <aside class="decrypt-side">
+                <h3 data-i18n="supportedDecryptFiles">支持类型</h3>
+                <div class="decrypt-note">
+                  <strong>Windows 客户端</strong>
+                  <span>%APPDATA%\SafetyWork\local.conf</span>
+                  <span>%APPDATA%\SafetyWork\logs\SpaceData\沙箱名称\*.json</span>
+                  <span>%PUBLIC%\SafetyWork\run\*.txt</span>
+                  <span>%PUBLIC%\SafetyWork\SpaceInfo.json</span>
+                  <span>%PUBLIC%\SafetyWork\tunnel\*.sdp</span>
+                </div>
+                <div class="decrypt-note">
+                  <strong data-i18n="decryptAlgorithm">自动算法</strong>
+                  <span>XOR / Base64 / AES-256-CBC / 3DES-CBC / SM4-CBC</span>
+                </div>
+                <div id="configDecryptDropZone" class="decrypt-drop-zone">
+                  <strong data-i18n="dropDecryptFile">拖拽文件到这里</strong>
+                  <span data-i18n="dropDecryptFileHint">松开后自动解密解析，也可以使用上方“选择文件”。</span>
+                </div>
+                <div id="configDecryptMeta" class="decrypt-meta"></div>
+              </aside>
+              <textarea id="configDecryptOutput" spellcheck="false"></textarea>
+            </div>
+          </section>
+        </section>
+
         <section id="browserView" class="view">
           <section class="panel full-panel">
             <div class="panel-header browser-header">
@@ -216,6 +304,10 @@
               </aside>
             </div>
           </section>
+        </section>
+
+        <section id="nettoolsView" class="view">
+          <div id="nettoolsApp" class="nettools-shell"></div>
         </section>
       </main>
     </div>
@@ -300,5 +392,6 @@
     </div>
 
     <script src="./renderer.js"></script>
+    <script src="./nettools.js"></script>
   </body>
 </html>

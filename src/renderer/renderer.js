@@ -9,6 +9,7 @@ const i18n = {
     navRuntime: "运行环境",
     navLogs: "日志",
     navSandboxLogs: "沙箱日志分析",
+    navConfigDecrypt: "配置文件解密",
     navBrowser: "浏览器调试",
     navAgent: "Agent 助手",
     themeSetting: "主题",
@@ -53,6 +54,20 @@ const i18n = {
     autoRefreshOff: "已暂停刷新",
     sandboxLogLoaded: "沙箱日志已读取",
     sandboxLogMissing: "未找到沙箱 main.log",
+    configDecryptTitle: "配置文件解密",
+    configDecryptHint: "支持 local.conf、*.json、*.txt、*.sdp 和普通日志文本。",
+    selectDecryptFile: "选择文件",
+    saveDecryptResult: "另存结果",
+    dropDecryptFile: "拖拽文件到这里",
+    dropDecryptFileHint: "松开后自动解密解析，也可以使用上方“选择文件”。",
+    supportedDecryptFiles: "支持类型",
+    decryptAlgorithm: "自动算法",
+    decryptReady: "配置文件解密就绪",
+    decryptDone: "解密完成",
+    decryptFailed: "解密失败",
+    decryptEmpty: "请选择需要解密的配置、缓存或日志文件。",
+    decryptNoPath: "无法读取拖拽文件路径，请使用“选择文件”。",
+    fileSize: "文件大小",
     browserLab: "浏览器调试",
     browserLabSubtitle: "内嵌 Chromium 调试网页，外部启动 IE/Chrome/Firefox 用于内核兼容验证。",
     engineChromium: "Chromium 内嵌",
@@ -180,6 +195,7 @@ const i18n = {
     navRuntime: "Runtime",
     navLogs: "Logs",
     navSandboxLogs: "Sandbox Logs",
+    navConfigDecrypt: "Config Decryption",
     navBrowser: "Browser Lab",
     navAgent: "Agent Kit",
     themeSetting: "Theme",
@@ -224,6 +240,20 @@ const i18n = {
     autoRefreshOff: "Live refresh paused",
     sandboxLogLoaded: "Sandbox log loaded",
     sandboxLogMissing: "Sandbox main.log not found",
+    configDecryptTitle: "Config File Decryption",
+    configDecryptHint: "Supports local.conf, *.json, *.txt, *.sdp, and plain log text.",
+    selectDecryptFile: "Choose File",
+    saveDecryptResult: "Save Result",
+    dropDecryptFile: "Drop file here",
+    dropDecryptFileHint: "Release to decrypt automatically, or use Choose File above.",
+    supportedDecryptFiles: "Supported Types",
+    decryptAlgorithm: "Auto Algorithms",
+    decryptReady: "Config decryption ready",
+    decryptDone: "Decryption complete",
+    decryptFailed: "Decryption failed",
+    decryptEmpty: "Choose a config, cache, or log file to decrypt.",
+    decryptNoPath: "Unable to read the dropped file path. Use Choose File instead.",
+    fileSize: "File Size",
     browserLab: "Browser Lab",
     browserLabSubtitle: "Debug pages in embedded Chromium and launch IE/Chrome/Firefox externally for engine checks.",
     engineChromium: "Embedded Chromium",
@@ -360,6 +390,7 @@ const state = {
   picking: false,
   license: { activated: false, keyMasked: "", activatedAt: "" },
   sandboxLog: { path: "", text: "", autoRefresh: true, timer: null, lastModifiedAt: "" },
+  configDecrypt: { path: "", text: "", algorithm: "", size: 0 },
   browser: { url: "https://example.com", engine: "chromium" },
   statusKey: { title: "idle", text: "ready" }
 };
@@ -407,6 +438,14 @@ const els = {
   selectSandboxLog: document.querySelector("#selectSandboxLog"),
   useDefaultSandboxLog: document.querySelector("#useDefaultSandboxLog"),
   toggleSandboxAutoRefresh: document.querySelector("#toggleSandboxAutoRefresh"),
+  selectConfigDecryptFile: document.querySelector("#selectConfigDecryptFile"),
+  copyConfigDecryptResult: document.querySelector("#copyConfigDecryptResult"),
+  saveConfigDecryptResult: document.querySelector("#saveConfigDecryptResult"),
+  clearConfigDecryptResult: document.querySelector("#clearConfigDecryptResult"),
+  configDecryptDropZone: document.querySelector("#configDecryptDropZone"),
+  configDecryptPath: document.querySelector("#configDecryptPath"),
+  configDecryptMeta: document.querySelector("#configDecryptMeta"),
+  configDecryptOutput: document.querySelector("#configDecryptOutput"),
   browserEngine: document.querySelector("#browserEngine"),
   browserUrl: document.querySelector("#browserUrl"),
   browserGo: document.querySelector("#browserGo"),
@@ -478,6 +517,52 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = state.theme;
 }
 
+function closeAppMenus() {
+  document.querySelectorAll(".app-menu-popover.open").forEach((panel) => panel.classList.remove("open"));
+  document.querySelectorAll(".app-menu-title.active").forEach((button) => button.classList.remove("active"));
+}
+
+function openNetToolsFromMenu(toolId = "dashboard") {
+  switchView("nettools");
+  window.dispatchEvent(new CustomEvent("autowin:open-nettools", { detail: toolId }));
+}
+
+async function handleAppMenuAction(action, value) {
+  if (action === "language") {
+    await api.setLanguage(value);
+    return;
+  }
+  if (action === "theme") {
+    await api.setTheme(value);
+    return;
+  }
+  if (action === "nettools") {
+    openNetToolsFromMenu(value || "dashboard");
+    return;
+  }
+  if (action === "help") {
+    if (value === "doctor") {
+      switchView("doctor");
+      runDoctor();
+      return;
+    }
+    if (value === "logs") {
+      switchView("logs");
+      refreshLogs();
+      return;
+    }
+    if (value === "about") {
+      openAboutDialog();
+      return;
+    }
+    if (value === "license") {
+      openLicenseDialog();
+      return;
+    }
+    openHelp(value || "guide");
+  }
+}
+
 function currentTestName() {
   const title = state.target?.title || "autowin_test";
   return title
@@ -528,6 +613,10 @@ function applyLicenseGate() {
     els.selectSandboxLog,
     els.useDefaultSandboxLog,
     els.toggleSandboxAutoRefresh,
+    els.selectConfigDecryptFile,
+    els.copyConfigDecryptResult,
+    els.saveConfigDecryptResult,
+    els.clearConfigDecryptResult,
     els.browserGo,
     els.browserBack,
     els.browserForward,
@@ -1055,6 +1144,85 @@ function renderSandboxLog(result) {
   renderSandboxAnalysis(analyzeSandboxLog(result.text || "", result));
 }
 
+async function selectConfigDecryptFile() {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
+  const result = await api.selectConfigDecryptFile();
+  if (handleLicenseRequired(result)) return;
+  renderConfigDecryptResult(result);
+}
+
+async function decryptConfigFilePath(filePath) {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
+  if (!filePath) {
+    renderConfigDecryptResult({ ok: false, error: t("decryptNoPath") });
+    return;
+  }
+  setStatus("checking", "decryptReady", false);
+  const result = await api.decryptConfigFile(filePath);
+  if (handleLicenseRequired(result)) return;
+  renderConfigDecryptResult(result);
+}
+
+async function handleConfigDecryptDrop(event) {
+  event.preventDefault();
+  els.configDecryptDropZone.classList.remove("dragging");
+  const file = event.dataTransfer?.files?.[0];
+  const filePath = file ? api.getPathForFile(file) : "";
+  await decryptConfigFilePath(filePath);
+}
+
+function handleConfigDecryptDrag(event) {
+  event.preventDefault();
+  els.configDecryptDropZone.classList.add("dragging");
+}
+
+function renderConfigDecryptResult(result = {}) {
+  if (!els.configDecryptOutput) return;
+  if (result.canceled) return;
+  if (!result.ok) {
+    state.configDecrypt = { path: result.path || "", text: "", algorithm: "", size: 0 };
+    els.configDecryptPath.textContent = result.path || t("configDecryptHint");
+    els.configDecryptOutput.value = result.error || t("decryptFailed");
+    els.configDecryptMeta.innerHTML = `<div class="analysis-issue">${escapeHtml(result.error || t("decryptFailed"))}</div>`;
+    setStatus("ready", "decryptFailed", false);
+    return;
+  }
+
+  state.configDecrypt = {
+    path: result.path || "",
+    text: result.text || "",
+    algorithm: result.algorithm || "",
+    size: result.size || 0
+  };
+  els.configDecryptPath.textContent = result.path || "";
+  els.configDecryptOutput.value = result.text || "";
+  els.configDecryptMeta.innerHTML = `
+    <div class="summary-card strong">
+      <span>${escapeHtml(t("decryptAlgorithm"))}</span>
+      <strong>${escapeHtml(result.algorithm || "-")}</strong>
+    </div>
+    <div class="summary-card">
+      <span>${escapeHtml(t("fileSize"))}</span>
+      <strong>${escapeHtml(formatBytes(result.size || 0))}</strong>
+    </div>
+  `;
+  setStatus("ready", "decryptDone", false);
+}
+
+function clearConfigDecryptResult() {
+  state.configDecrypt = { path: "", text: "", algorithm: "", size: 0 };
+  els.configDecryptPath.textContent = t("configDecryptHint");
+  els.configDecryptOutput.value = t("decryptEmpty");
+  els.configDecryptMeta.innerHTML = "";
+  setStatus("ready", "decryptReady", false);
+}
+
 function analyzeSandboxLog(text, result = {}) {
   const lines = text.split(/\r?\n/);
   const matches = sandboxLogRules.map((rule) => {
@@ -1416,6 +1584,21 @@ els.toggleSandboxAutoRefresh.addEventListener("click", () => {
   els.toggleSandboxAutoRefresh.classList.toggle("subtle", !state.sandboxLog.autoRefresh);
   setStatus("ready", state.sandboxLog.autoRefresh ? "autoRefreshOn" : "autoRefreshOff", false);
 });
+els.selectConfigDecryptFile.addEventListener("click", selectConfigDecryptFile);
+els.configDecryptDropZone.addEventListener("dragenter", handleConfigDecryptDrag);
+els.configDecryptDropZone.addEventListener("dragover", handleConfigDecryptDrag);
+els.configDecryptDropZone.addEventListener("dragleave", () => els.configDecryptDropZone.classList.remove("dragging"));
+els.configDecryptDropZone.addEventListener("drop", handleConfigDecryptDrop);
+els.copyConfigDecryptResult.addEventListener("click", () => navigator.clipboard.writeText(els.configDecryptOutput.value));
+els.saveConfigDecryptResult.addEventListener("click", async () => {
+  if (!state.configDecrypt.text) return;
+  const result = await api.saveConfigDecryptResult({
+    sourcePath: state.configDecrypt.path,
+    text: state.configDecrypt.text
+  });
+  handleLicenseRequired(result);
+});
+els.clearConfigDecryptResult.addEventListener("click", clearConfigDecryptResult);
 els.browserGo.addEventListener("click", openBrowserUrl);
 els.browserUrl.addEventListener("keydown", (event) => {
   if (event.key === "Enter") openBrowserUrl();
@@ -1454,6 +1637,30 @@ els.licenseOverlay.addEventListener("click", (event) => {
 document.querySelectorAll(".nav-item").forEach((item) => {
   item.addEventListener("click", () => switchView(item.dataset.view));
 });
+document.querySelector("#appMenuBar")?.addEventListener("click", async (event) => {
+  const toggle = event.target.closest("[data-menu-toggle]");
+  if (toggle) {
+    const panel = document.querySelector(`[data-menu-panel="${toggle.dataset.menuToggle}"]`);
+    const wasOpen = panel?.classList.contains("open");
+    closeAppMenus();
+    if (panel && !wasOpen) {
+      panel.classList.add("open");
+      toggle.classList.add("active");
+    }
+    return;
+  }
+  const item = event.target.closest("[data-menu-action]");
+  if (item) {
+    closeAppMenus();
+    await handleAppMenuAction(item.dataset.menuAction, item.dataset.value);
+  }
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.closest("#appMenuBar")) closeAppMenus();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeAppMenus();
+});
 
 api.onLanguageChanged((language) => applyLanguage(language));
 api.onThemeChanged((theme) => applyTheme(theme));
@@ -1477,6 +1684,10 @@ api.onOpenHelp((topic) => {
   }
   if (topic === "sandboxLogs") {
     switchView("sandboxLogs");
+    return;
+  }
+  if (topic === "configDecrypt") {
+    switchView("configDecrypt");
     return;
   }
   if (topic === "about") {
@@ -1523,6 +1734,7 @@ async function bootstrap() {
   restoreLayout();
   setupSplitters();
   setupSandboxLogAutoRefresh();
+  clearConfigDecryptResult();
   await loadWindows();
   await refreshGeneratedCode();
   await refreshSandboxLog();

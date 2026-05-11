@@ -1,0 +1,1596 @@
+(() => {
+  const api = window.desktopAutopilot;
+  const root = document.querySelector("#nettoolsApp");
+  if (!api || !root) return;
+
+  const tools = [
+    { id: "ip-calc", title: "IP子网计算器", group: "基础工具", icon: "IP", tag: "基础工具", desc: "计算IP地址、子网掩码、广播地址等网络参数" },
+    { id: "subnet", title: "子网划分工具", group: "基础工具", icon: "SUB", tag: "基础工具", desc: "快速划分子网，生成子网分配表" },
+    { id: "mac", title: "MAC查询", group: "基础工具", icon: "MAC", tag: "基础工具", desc: "查询MAC地址厂商信息和OUI数据库" },
+    { id: "ping", title: "Ping工具", group: "诊断工具", icon: "PING", tag: "诊断调试", desc: "测试网络连通性和延迟，实时流式输出" },
+    { id: "traceroute", title: "Traceroute", group: "诊断工具", icon: "TR", tag: "诊断调试", desc: "可视化追踪数据包路由路径" },
+    { id: "dns", title: "DNS查询", group: "诊断工具", icon: "DNS", tag: "诊断调试", desc: "查询A、AAAA、CNAME、MX等8种记录类型" },
+    { id: "port-scan", title: "端口扫描", group: "诊断工具", icon: "SCAN", tag: "诊断调试", desc: "扫描开放端口和运行中的服务" },
+    { id: "config", title: "配置生成器", group: "配置工具", icon: "CFG", tag: "配置工具", desc: "生成路由器、交换机常用配置模板" },
+    { id: "monitor", title: "网络监控", group: "监控工具", icon: "MON", tag: "监控工具", desc: "实时监控网络状态和流量" },
+    { id: "speedtest", title: "测网速", group: "监控工具", icon: "SPD", tag: "测速工具", desc: "检测本地IP、运营商、带宽和上传下载速度" },
+    { id: "ip-tools", title: "IP计算器", group: "快速参考", icon: "CALC", tag: "计算工具", desc: "换算IP整数、二进制、反向解析和地址类型" },
+    { id: "rfc", title: "RFC文档库", group: "快速参考", icon: "RFC", tag: "参考手册", desc: "15个常用网络RFC文档速查" },
+    { id: "ports", title: "常用端口列表", group: "快速参考", icon: "PORT", tag: "参考手册", desc: "36个常用网络端口速查" },
+    { id: "http", title: "HTTP状态码", group: "快速参考", icon: "HTTP", tag: "参考手册", desc: "HTTP响应状态码完整参考手册" },
+    { id: "regex", title: "正则表达式测试", group: "快速参考", icon: "REG", tag: "测试工具", desc: "实时匹配测试，内置常用模板" }
+  ];
+
+  const toolMap = Object.fromEntries(tools.map((tool) => [tool.id, tool]));
+  const groups = ["基础工具", "诊断工具", "配置工具", "监控工具", "快速参考"];
+  const dnsTypes = ["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "PTR"];
+
+  const commonPorts = [
+    [20, "TCP", "FTP-DATA", "文件传输协议（数据）", "文件传输"],
+    [21, "TCP", "FTP", "文件传输协议（控制）", "文件传输"],
+    [22, "TCP", "SSH", "安全外壳协议，远程登录", "远程管理"],
+    [23, "TCP", "Telnet", "远程登录协议（不安全）", "远程管理"],
+    [25, "TCP", "SMTP", "简单邮件传输协议", "邮件服务"],
+    [53, "TCP/UDP", "DNS", "域名系统", "网络基础"],
+    [67, "UDP", "DHCP Server", "动态主机配置服务端", "网络基础"],
+    [68, "UDP", "DHCP Client", "动态主机配置客户端", "网络基础"],
+    [69, "UDP", "TFTP", "简单文件传输协议", "文件传输"],
+    [80, "TCP", "HTTP", "超文本传输协议", "Web服务"],
+    [110, "TCP", "POP3", "邮件接收协议", "邮件服务"],
+    [123, "UDP", "NTP", "网络时间协议", "网络基础"],
+    [135, "TCP", "RPC", "Windows RPC端点映射", "Windows服务"],
+    [137, "UDP", "NetBIOS-NS", "NetBIOS名称服务", "Windows服务"],
+    [138, "UDP", "NetBIOS-DGM", "NetBIOS数据报服务", "Windows服务"],
+    [139, "TCP", "NetBIOS-SSN", "NetBIOS会话服务", "Windows服务"],
+    [143, "TCP", "IMAP", "邮件访问协议", "邮件服务"],
+    [161, "UDP", "SNMP", "网络管理协议", "网络管理"],
+    [162, "UDP", "SNMP Trap", "SNMP告警接收", "网络管理"],
+    [389, "TCP/UDP", "LDAP", "目录访问协议", "目录服务"],
+    [443, "TCP", "HTTPS", "安全HTTP服务", "Web服务"],
+    [445, "TCP", "SMB", "Windows文件共享", "Windows服务"],
+    [465, "TCP", "SMTPS", "SMTP over SSL", "邮件服务"],
+    [514, "UDP", "Syslog", "系统日志", "网络管理"],
+    [587, "TCP", "SMTP Submit", "邮件提交服务", "邮件服务"],
+    [636, "TCP", "LDAPS", "LDAP over SSL", "目录服务"],
+    [993, "TCP", "IMAPS", "IMAP over SSL", "邮件服务"],
+    [995, "TCP", "POP3S", "POP3 over SSL", "邮件服务"],
+    [1433, "TCP", "MSSQL", "Microsoft SQL Server", "数据库"],
+    [1521, "TCP", "Oracle", "Oracle数据库监听", "数据库"],
+    [3306, "TCP", "MySQL", "MySQL数据库", "数据库"],
+    [3389, "TCP", "RDP", "Windows远程桌面", "远程管理"],
+    [5432, "TCP", "PostgreSQL", "PostgreSQL数据库", "数据库"],
+    [5900, "TCP", "VNC", "虚拟网络控制", "远程管理"],
+    [6379, "TCP", "Redis", "Redis数据库", "数据库"],
+    [8080, "TCP", "HTTP-ALT", "备用HTTP/代理服务", "Web服务"]
+  ].map(([port, protocol, service, desc, category]) => ({ port, protocol, service, desc, category }));
+
+  const ouiDb = [
+    ["005056", "VMware, Inc.", "US"],
+    ["000C29", "VMware, Inc.", "US"],
+    ["000569", "VMware, Inc.", "US"],
+    ["001C14", "VMware, Inc.", "US"],
+    ["00155D", "Microsoft Corporation", "US"],
+    ["7C1E52", "Microsoft Corporation", "US"],
+    ["3C0754", "Apple, Inc.", "US"],
+    ["F0D1A9", "Apple, Inc.", "US"],
+    ["A4C361", "Apple, Inc.", "US"],
+    ["B827EB", "Raspberry Pi Foundation", "GB"],
+    ["DCA632", "Raspberry Pi Trading Ltd.", "GB"],
+    ["00163E", "Xensource, Inc.", "US"],
+    ["525400", "QEMU Virtual NIC", "Virtual"],
+    ["080027", "PCS Systemtechnik GmbH (VirtualBox)", "DE"],
+    ["001B21", "Intel Corporate", "US"],
+    ["001E67", "Intel Corporate", "US"],
+    ["3C970E", "Intel Corporate", "US"],
+    ["D8BBC1", "Intel Corporate", "US"],
+    ["001A2B", "Cisco Systems, Inc.", "US"],
+    ["00000C", "Cisco Systems, Inc.", "US"],
+    ["001BD4", "Cisco Systems, Inc.", "US"],
+    ["F4CFE2", "Cisco Systems, Inc.", "US"],
+    ["001E49", "HUAWEI TECHNOLOGIES CO.,LTD", "CN"],
+    ["00E0FC", "HUAWEI TECHNOLOGIES CO.,LTD", "CN"],
+    ["A0F3C1", "TP-LINK Technologies Co., Ltd.", "CN"],
+    ["F4EC38", "TP-LINK Technologies Co., Ltd.", "CN"],
+    ["C46E1F", "TP-LINK Technologies Co., Ltd.", "CN"],
+    ["0019E0", "TP-LINK Technologies Co., Ltd.", "CN"],
+    ["E8DE27", "TP-LINK Technologies Co., Ltd.", "CN"],
+    ["001B63", "Apple, Inc.", "US"],
+    ["001D0F", "Dell Inc.", "US"],
+    ["F8B156", "Dell Inc.", "US"],
+    ["B083FE", "Dell Inc.", "US"],
+    ["001A4B", "Hewlett Packard", "US"],
+    ["3CD92B", "Hewlett Packard Enterprise", "US"],
+    ["D8D385", "Hewlett Packard Enterprise", "US"],
+    ["001D7E", "H3C Technologies Co., Limited", "CN"],
+    ["5866BA", "H3C Technologies Co., Limited", "CN"],
+    ["001882", "Huawei-3Com Technologies Co., Ltd.", "CN"],
+    ["B0C090", "Samsung Electronics Co.,Ltd", "KR"],
+    ["E8508B", "Samsung Electronics Co.,Ltd", "KR"],
+    ["ACDE48", "Private", "Local"]
+  ].map(([prefix, vendor, country]) => ({ prefix, vendor, country }));
+
+  const rfcDocs = [
+    ["RFC 768", "UDP", "User Datagram Protocol", "传输层", "https://www.rfc-editor.org/rfc/rfc768"],
+    ["RFC 791", "IPv4", "Internet Protocol", "网络层", "https://www.rfc-editor.org/rfc/rfc791"],
+    ["RFC 792", "ICMP", "Internet Control Message Protocol", "网络层", "https://www.rfc-editor.org/rfc/rfc792"],
+    ["RFC 793", "TCP", "Transmission Control Protocol", "传输层", "https://www.rfc-editor.org/rfc/rfc793"],
+    ["RFC 826", "ARP", "Address Resolution Protocol", "网络层", "https://www.rfc-editor.org/rfc/rfc826"],
+    ["RFC 1034", "DNS Concepts", "Domain names concepts and facilities", "应用层", "https://www.rfc-editor.org/rfc/rfc1034"],
+    ["RFC 1035", "DNS Implementation", "Domain names implementation and specification", "应用层", "https://www.rfc-editor.org/rfc/rfc1035"],
+    ["RFC 1918", "Private Address", "Address Allocation for Private Internets", "网络层", "https://www.rfc-editor.org/rfc/rfc1918"],
+    ["RFC 2328", "OSPFv2", "OSPF Version 2", "路由协议", "https://www.rfc-editor.org/rfc/rfc2328"],
+    ["RFC 4251", "SSH", "The Secure Shell Protocol Architecture", "安全协议", "https://www.rfc-editor.org/rfc/rfc4251"],
+    ["RFC 4271", "BGP-4", "Border Gateway Protocol 4", "路由协议", "https://www.rfc-editor.org/rfc/rfc4271"],
+    ["RFC 4291", "IPv6 Addressing", "IPv6 Addressing Architecture", "网络层", "https://www.rfc-editor.org/rfc/rfc4291"],
+    ["RFC 4861", "IPv6 ND", "Neighbor Discovery for IPv6", "网络层", "https://www.rfc-editor.org/rfc/rfc4861"],
+    ["RFC 8200", "IPv6", "Internet Protocol Version 6", "网络层", "https://www.rfc-editor.org/rfc/rfc8200"],
+    ["RFC 8446", "TLS 1.3", "The Transport Layer Security Protocol Version 1.3", "安全协议", "https://www.rfc-editor.org/rfc/rfc8446"]
+  ].map(([number, title, desc, category, url]) => ({ number, title, desc, category, url }));
+
+  const httpStatuses = [
+    [100, "Continue", "1xx 信息响应", "服务器已收到请求头，客户端应继续发送请求体。", "大文件上传前的预确认。"],
+    [101, "Switching Protocols", "1xx 信息响应", "服务器同意切换协议。", "HTTP升级到WebSocket。"],
+    [102, "Processing", "1xx 信息响应", "服务器正在处理请求，但暂无响应可用。", "WebDAV长耗时操作。"],
+    [103, "Early Hints", "1xx 信息响应", "服务器提前返回资源提示。", "预加载CSS或字体资源。"],
+    [200, "OK", "2xx 成功响应", "请求成功。", "页面、API或资源正常返回。"],
+    [201, "Created", "2xx 成功响应", "请求成功并创建了新的资源。", "创建用户、工单或对象。"],
+    [202, "Accepted", "2xx 成功响应", "请求已接受，但尚未处理完成。", "异步任务入队。"],
+    [203, "Non-Authoritative Information", "2xx 成功响应", "返回来自代理转换后的信息。", "代理服务改写元数据。"],
+    [204, "No Content", "2xx 成功响应", "请求成功，但响应体为空。", "删除资源或保存设置。"],
+    [205, "Reset Content", "2xx 成功响应", "请求成功，客户端应重置视图。", "表单提交后清空表单。"],
+    [206, "Partial Content", "2xx 成功响应", "返回部分资源内容。", "断点续传、视频拖动。"],
+    [207, "Multi-Status", "2xx 成功响应", "返回多个资源的状态。", "WebDAV批量操作。"],
+    [208, "Already Reported", "2xx 成功响应", "成员已在前面枚举过。", "WebDAV集合遍历。"],
+    [226, "IM Used", "2xx 成功响应", "返回增量编码结果。", "HTTP差异传输。"],
+    [300, "Multiple Choices", "3xx 重定向", "请求有多个可选响应。", "多语言或多格式资源选择。"],
+    [301, "Moved Permanently", "3xx 重定向", "资源永久移动。", "站点迁移到新域名。"],
+    [302, "Found", "3xx 重定向", "资源临时移动。", "登录后临时跳转。"],
+    [303, "See Other", "3xx 重定向", "客户端应使用GET访问另一个URI。", "POST提交后查看结果页。"],
+    [304, "Not Modified", "3xx 重定向", "资源未修改，可使用缓存。", "浏览器缓存命中。"],
+    [305, "Use Proxy", "3xx 重定向", "必须通过代理访问。", "已弃用，历史兼容。"],
+    [307, "Temporary Redirect", "3xx 重定向", "临时重定向，保持请求方法。", "API临时切流。"],
+    [308, "Permanent Redirect", "3xx 重定向", "永久重定向，保持请求方法。", "REST接口迁移。"],
+    [400, "Bad Request", "4xx 客户端错误", "请求语法或参数错误。", "JSON格式不合法。"],
+    [401, "Unauthorized", "4xx 客户端错误", "未认证或认证失败。", "Token缺失或过期。"],
+    [402, "Payment Required", "4xx 客户端错误", "保留状态码。", "计费接口扩展。"],
+    [403, "Forbidden", "4xx 客户端错误", "服务器拒绝访问。", "账号无权限。"],
+    [404, "Not Found", "4xx 客户端错误", "资源不存在。", "URL错误或对象已删除。"],
+    [405, "Method Not Allowed", "4xx 客户端错误", "请求方法不被允许。", "对只读资源发送POST。"],
+    [406, "Not Acceptable", "4xx 客户端错误", "无法按Accept头返回内容。", "客户端只接受不支持的格式。"],
+    [407, "Proxy Authentication Required", "4xx 客户端错误", "需要代理认证。", "企业代理登录。"],
+    [408, "Request Timeout", "4xx 客户端错误", "服务器等待请求超时。", "网络慢或请求体未发完。"],
+    [409, "Conflict", "4xx 客户端错误", "请求与当前资源状态冲突。", "版本冲突、重复提交。"],
+    [410, "Gone", "4xx 客户端错误", "资源已永久删除。", "过期活动页面。"],
+    [411, "Length Required", "4xx 客户端错误", "缺少Content-Length。", "上传接口要求长度。"],
+    [412, "Precondition Failed", "4xx 客户端错误", "请求前置条件失败。", "If-Match校验失败。"],
+    [413, "Payload Too Large", "4xx 客户端错误", "请求体过大。", "上传文件超过限制。"],
+    [414, "URI Too Long", "4xx 客户端错误", "请求URI过长。", "GET参数过多。"],
+    [415, "Unsupported Media Type", "4xx 客户端错误", "媒体类型不支持。", "接口要求JSON却上传XML。"],
+    [416, "Range Not Satisfiable", "4xx 客户端错误", "Range范围无效。", "断点续传范围越界。"],
+    [417, "Expectation Failed", "4xx 客户端错误", "Expect请求头无法满足。", "100-continue协商失败。"],
+    [418, "I'm a teapot", "4xx 客户端错误", "彩蛋状态码。", "调试或幽默响应。"],
+    [421, "Misdirected Request", "4xx 客户端错误", "请求被发送到无法响应的服务器。", "HTTP/2连接复用异常。"],
+    [422, "Unprocessable Content", "4xx 客户端错误", "语义正确但无法处理。", "表单校验失败。"],
+    [423, "Locked", "4xx 客户端错误", "资源被锁定。", "WebDAV锁定文件。"],
+    [424, "Failed Dependency", "4xx 客户端错误", "依赖操作失败。", "批量操作前置步骤失败。"],
+    [425, "Too Early", "4xx 客户端错误", "服务器不愿处理可能重放的请求。", "TLS 0-RTT保护。"],
+    [426, "Upgrade Required", "4xx 客户端错误", "客户端需要升级协议。", "要求TLS或HTTP/2。"],
+    [428, "Precondition Required", "4xx 客户端错误", "请求必须带条件头。", "防止丢失更新。"],
+    [429, "Too Many Requests", "4xx 客户端错误", "请求过于频繁。", "限流。"],
+    [431, "Request Header Fields Too Large", "4xx 客户端错误", "请求头过大。", "Cookie过大。"],
+    [451, "Unavailable For Legal Reasons", "4xx 客户端错误", "因法律原因不可用。", "区域合规限制。"],
+    [500, "Internal Server Error", "5xx 服务器错误", "服务器内部错误。", "未捕获异常。"],
+    [501, "Not Implemented", "5xx 服务器错误", "服务器不支持请求功能。", "接口未实现。"],
+    [502, "Bad Gateway", "5xx 服务器错误", "网关从上游收到无效响应。", "反向代理上游异常。"],
+    [503, "Service Unavailable", "5xx 服务器错误", "服务暂不可用。", "维护、过载或熔断。"],
+    [504, "Gateway Timeout", "5xx 服务器错误", "网关等待上游超时。", "后端响应过慢。"],
+    [505, "HTTP Version Not Supported", "5xx 服务器错误", "不支持HTTP版本。", "旧协议兼容问题。"],
+    [506, "Variant Also Negotiates", "5xx 服务器错误", "内容协商配置错误。", "服务器内部配置循环。"],
+    [507, "Insufficient Storage", "5xx 服务器错误", "服务器存储不足。", "WebDAV写入失败。"],
+    [508, "Loop Detected", "5xx 服务器错误", "检测到无限循环。", "WebDAV引用循环。"],
+    [510, "Not Extended", "5xx 服务器错误", "请求需要进一步扩展。", "扩展协议协商。"],
+    [511, "Network Authentication Required", "5xx 服务器错误", "需要网络认证。", "酒店或公共Wi-Fi认证门户。"]
+  ].map(([code, name, category, desc, example]) => ({ code, name, category, desc, example }));
+
+  const regexTemplates = [
+    ["邮箱地址", String.raw`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$`, "test@example.com"],
+    ["手机号（中国）", String.raw`^1[3-9]\d{9}$`, "13800138000"],
+    ["IP 地址（IPv4）", String.raw`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b`, "192.168.1.1 and 10.0.0.8"],
+    ["URL", String.raw`https?:\/\/[\w.-]+(?:\/[\w\-._~:/?#[\]@!$&'()*+,;=]*)?`, "https://www.example.com/docs"],
+    ["身份证号", String.raw`^\d{17}[\dXx]$`, "11010519491231002X"],
+    ["日期（YYYY-MM-DD）", String.raw`\b\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])\b`, "2026-05-11"],
+    ["中文字符", String.raw`[\u4e00-\u9fa5]+`, "网络工具箱 NetTools"],
+    ["数字", String.raw`-?\d+(?:\.\d+)?`, "latency 10.5ms loss 0"]
+  ].map(([name, pattern, sample]) => ({ name, pattern, sample }));
+
+  const state = {
+    activeTool: "dashboard",
+    globalSearch: "",
+    weather: null,
+    ping: { running: false, sessionId: "", lines: [], stats: null },
+    ipCalc: { ip: "192.168.1.1", prefix: 24, result: null, error: "" },
+    subnet: { ip: "192.168.1.0", prefix: 24, bits: 2, rows: [], error: "" },
+    mac: { value: "00:50:56:00:00:01", result: null, error: "" },
+    dns: { domain: "www.example.com", type: "A", rows: [], message: "", resolverServer: "", resolverServers: [], loading: false },
+    ports: { host: "127.0.0.1", portText: "", result: null, loading: false },
+    traceroute: { target: "www.example.com", result: null, loading: false },
+    config: { vendor: "Huawei", device: "router", type: "basic", hostname: "Router-01", vlanId: "10", vlanName: "OFFICE", iface: "GigabitEthernet0/0", ip: "192.168.1.1", mask: "255.255.255.0", area: "0", output: "" },
+    monitor: { timer: null, samples: [], previous: null, latest: null },
+    speedtest: { loading: false, result: null, message: "" },
+    filters: { rfc: "全部", ports: "全部", http: "全部", search: "" },
+    regex: { pattern: "", text: "", flags: "g", error: "", matches: [] }
+  };
+
+  const inputRenderTimers = new Map();
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
+  function attr(value) {
+    return escapeHtml(value).replaceAll("'", "&#39;");
+  }
+
+  function unique(values) {
+    return [...new Set(values)];
+  }
+
+  function toolIcon(tool) {
+    return `<div class="nt-tool-icon">${escapeHtml(tool.icon)}</div>`;
+  }
+
+  function renderShell() {
+    root.innerHTML = `
+      <aside class="nt-sidebar">
+        <div class="nt-brand">
+          <div class="nt-mark">NT</div>
+          <div>
+            <strong>NetTools Pro</strong>
+            <span>网络工程师工具箱</span>
+          </div>
+        </div>
+        <div class="nt-nav">
+          <button class="nt-nav-btn" data-nt-tool="dashboard"><span>GRID</span> 仪表盘</button>
+          ${groups
+            .map(
+              (group) => `
+                <div class="nt-nav-title">${group}</div>
+                ${tools
+                  .filter((tool) => tool.group === group)
+                  .map((tool) => `<button class="nt-nav-btn" data-nt-tool="${tool.id}"><span>${escapeHtml(tool.icon)}</span> ${escapeHtml(tool.title)}</button>`)
+                  .join("")}
+              `
+            )
+            .join("")}
+        </div>
+        <div class="nt-status">
+          <div class="nt-status-dot">N</div>
+          <div>
+            <strong>系统状态</strong>
+            <span>服务正常运行</span>
+          </div>
+        </div>
+      </aside>
+      <main class="nt-main">
+        <header class="nt-topbar">
+          <div class="nt-search-wrap">
+            <input id="ntGlobalSearch" class="nt-search" placeholder="搜索工具..." value="${attr(state.globalSearch)}" />
+          </div>
+          <button class="nt-pill" data-nt-action="weather-refresh" id="ntWeatherPill">天气定位中</button>
+          <span class="nt-pill nt-clock" id="ntClock">--:--:--</span>
+        </header>
+        <div class="nt-content" id="ntContent"></div>
+      </main>
+    `;
+    syncThemeClass();
+    updateWeatherPill();
+    updateActiveNav();
+  }
+
+  function renderContent() {
+    const content = root.querySelector("#ntContent");
+    if (!content) return;
+    if (state.activeTool === "dashboard") content.innerHTML = renderDashboard();
+    else if (state.activeTool === "ip-calc") content.innerHTML = renderIpCalc();
+    else if (state.activeTool === "subnet") content.innerHTML = renderSubnet();
+    else if (state.activeTool === "mac") content.innerHTML = renderMac();
+    else if (state.activeTool === "ping") content.innerHTML = renderPing();
+    else if (state.activeTool === "dns") content.innerHTML = renderDns();
+    else if (state.activeTool === "port-scan") content.innerHTML = renderPortScan();
+    else if (state.activeTool === "traceroute") content.innerHTML = renderTraceroute();
+    else if (state.activeTool === "config") content.innerHTML = renderConfig();
+    else if (state.activeTool === "monitor") content.innerHTML = renderMonitor();
+    else if (state.activeTool === "speedtest") content.innerHTML = renderSpeedTest();
+    else if (state.activeTool === "ip-tools") content.innerHTML = renderIpTools();
+    else if (state.activeTool === "rfc") content.innerHTML = renderRfc();
+    else if (state.activeTool === "ports") content.innerHTML = renderPorts();
+    else if (state.activeTool === "http") content.innerHTML = renderHttp();
+    else if (state.activeTool === "regex") content.innerHTML = renderRegex();
+    if (state.activeTool === "monitor") {
+      startMonitor();
+      updateMonitorDom();
+    } else {
+      stopMonitor();
+    }
+  }
+
+  function renderHeading(toolId) {
+    const tool = toolMap[toolId];
+    return `
+      <div class="nt-heading">
+        ${toolIcon(tool)}
+        <div>
+          <h2>${escapeHtml(tool.title)}</h2>
+          <p>${escapeHtml(tool.desc)}</p>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDashboard() {
+    const query = state.globalSearch.trim().toLowerCase();
+    const visibleTools = tools.filter((tool) => !query || `${tool.title} ${tool.desc} ${tool.group}`.toLowerCase().includes(query));
+    return `
+      <div class="nt-container nt-dashboard">
+        <section class="nt-hero">
+          <div class="nt-hero-title">
+            <div class="nt-mark">NT</div>
+            <div>
+              <h1>NetTools Pro</h1>
+              <p>专业网络工程师的在线工具箱</p>
+            </div>
+          </div>
+          <div class="nt-hero-stats">
+            <div class="nt-hero-stat"><span>工具数量</span><strong>${tools.length}+</strong></div>
+            <div class="nt-hero-stat"><span>安全检测</span><strong>实时</strong></div>
+            <div class="nt-hero-stat"><span>响应速度</span><strong>&lt;10ms</strong></div>
+          </div>
+        </section>
+        <div class="nt-dashboard-grid">
+          <section>
+            <div class="nt-section-title">
+              <h3>常用工具</h3>
+              <span>共 ${visibleTools.length} 个工具</span>
+            </div>
+            <div class="nt-tool-grid">
+              ${visibleTools
+                .map(
+                  (tool) => `
+                    <article class="nt-tool-card">
+                      <div class="nt-card-top">
+                        ${toolIcon(tool)}
+                        <span class="nt-tag">${escapeHtml(tool.tag)}</span>
+                      </div>
+                      <div>
+                        <h4>${escapeHtml(tool.title)}</h4>
+                        <p>${escapeHtml(tool.desc)}</p>
+                      </div>
+                      <button class="nt-launch" data-nt-tool="${tool.id}">启动工具 →</button>
+                    </article>
+                  `
+                )
+                .join("")}
+            </div>
+          </section>
+          <aside class="nt-side-stack">
+            <section class="nt-card">
+              <h3>快速链接</h3>
+              <ul class="nt-quick-list">
+                <li><button data-nt-tool="rfc">RFC文档库</button></li>
+                <li><button data-nt-tool="ports">常用端口列表</button></li>
+                <li><button data-nt-tool="http">HTTP状态码</button></li>
+                <li><button data-nt-tool="regex">正则表达式测试</button></li>
+              </ul>
+            </section>
+            <section class="nt-card">
+              <h3>阶段一需求</h3>
+              <p class="nt-empty">Ping流式输出、DNS 8类记录、端口扫描、MAC OUI、Traceroute、CIDR、配置模板、RFC/端口/HTTP参考、正则测试、流量监控、主题和天气已接入。</p>
+            </section>
+          </aside>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderIpCalc() {
+    const result = state.ipCalc.result || calculateSubnet(state.ipCalc.ip, state.ipCalc.prefix);
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("ip-calc")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-4"><label>IP地址</label><input id="ntIpAddress" class="nt-input" value="${attr(state.ipCalc.ip)}" /></div>
+            <div class="nt-field nt-col-4"><label>CIDR前缀</label><select id="ntIpPrefix" class="nt-select">${prefixOptions(state.ipCalc.prefix)}</select></div>
+            <button class="nt-btn nt-col-4" data-nt-action="ip-calc">计算</button>
+          </div>
+        </section>
+        ${state.ipCalc.error ? `<div class="nt-error">${escapeHtml(state.ipCalc.error)}</div>` : ""}
+        ${renderSubnetResult(result)}
+      </div>
+    `;
+  }
+
+  function renderSubnetResult(result) {
+    if (!result) return "";
+    return `
+      <section class="nt-table-card">
+        <div class="nt-table-header"><h3>计算结果</h3><button class="nt-btn secondary" data-nt-copy="${attr(JSON.stringify(result, null, 2))}">复制</button></div>
+        <div class="nt-card">
+          <div class="nt-results-grid">
+            ${resultBox("网络地址", result.network)}
+            ${resultBox("广播地址", result.broadcast)}
+            ${resultBox("首个可用IP", result.firstUsable)}
+            ${resultBox("末个可用IP", result.lastUsable)}
+            ${resultBox("子网掩码", result.mask)}
+            ${resultBox("通配符掩码", result.wildcard)}
+            ${resultBox("总主机数", result.totalHosts)}
+            ${resultBox("可用主机数", result.usableHosts)}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function resultBox(label, value, accent = false) {
+    return `<div class="nt-result-box"><span>${escapeHtml(label)}</span><strong class="${accent ? "accent" : ""}">${escapeHtml(value)}</strong></div>`;
+  }
+
+  function renderSubnet() {
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("subnet")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-3"><label>网络地址</label><input id="ntSubnetIp" class="nt-input" value="${attr(state.subnet.ip)}" /></div>
+            <div class="nt-field nt-col-3"><label>原CIDR</label><select id="ntSubnetPrefix" class="nt-select">${prefixOptions(state.subnet.prefix)}</select></div>
+            <div class="nt-field nt-col-3"><label>子网位数</label><select id="ntSubnetBits" class="nt-select">${Array.from({ length: 8 }, (_, i) => i + 1).map((bit) => `<option value="${bit}" ${bit === state.subnet.bits ? "selected" : ""}>${bit} 位 (${2 ** bit} 个子网)</option>`).join("")}</select></div>
+            <button class="nt-btn nt-col-3" data-nt-action="subnet-calc">计算</button>
+          </div>
+        </section>
+        ${state.subnet.error ? `<div class="nt-error">${escapeHtml(state.subnet.error)}</div>` : ""}
+        <section class="nt-table-card">
+          <div class="nt-table-header"><h3>子网列表 <span>(${state.subnet.rows.length || 0} 个子网)</span></h3></div>
+          ${renderSubnetTable(state.subnet.rows)}
+        </section>
+      </div>
+    `;
+  }
+
+  function renderSubnetTable(rows) {
+    if (!rows.length) return `<div class="nt-empty">点击计算生成子网分配表。</div>`;
+    return `
+      <div class="nt-table-wrap">
+        <table class="nt-table">
+          <thead><tr><th>#</th><th>网络地址</th><th>广播地址</th><th>可用范围</th><th>主机数</th><th>操作</th></tr></thead>
+          <tbody>
+            ${rows
+              .map(
+                (row, index) => `
+                  <tr>
+                    <td>${index + 1}</td>
+                    <td class="nt-code">${escapeHtml(row.cidr)}</td>
+                    <td>${escapeHtml(row.broadcast)}</td>
+                    <td>${escapeHtml(row.range)}</td>
+                    <td><strong>${escapeHtml(row.usableHosts)}</strong></td>
+                    <td><button class="nt-icon-btn" data-nt-copy="${attr(row.cidr)}">⧉</button></td>
+                  </tr>
+                `
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderMac() {
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("mac")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-10"><label>MAC地址</label><input id="ntMacValue" class="nt-input" value="${attr(state.mac.value)}" placeholder="00:50:56:00:00:01" /></div>
+            <button class="nt-btn nt-col-2" data-nt-action="mac-lookup">查询</button>
+            <div class="nt-col-12"><span class="nt-muted">支持格式：00:50:56:00:00:01 / 00-50-56-00-00-01 / 005056000001</span></div>
+          </div>
+        </section>
+        ${state.mac.error ? `<div class="nt-error">${escapeHtml(state.mac.error)}</div>` : ""}
+        ${renderMacResult()}
+      </div>
+    `;
+  }
+
+  function renderMacResult() {
+    const result = state.mac.result || lookupMac(state.mac.value);
+    if (!result) return "";
+    return `
+      <section class="nt-table-card">
+        <div class="nt-table-header"><h3>查询结果</h3><button class="nt-btn secondary" data-nt-copy="${attr(result.formatted)}">复制MAC</button></div>
+        <div class="nt-card">
+          <div class="nt-results-grid">
+            ${resultBox("MAC地址", result.formatted, true)}
+            ${resultBox("OUI", result.oui)}
+            ${resultBox("厂商", result.vendor, true)}
+            ${resultBox("国家/地区", result.country)}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderPing() {
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("ping")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-7"><label>目标主机</label><input id="ntPingTarget" class="nt-input" value="${attr(state.ping.target || "www.example.com")}" /></div>
+            <div class="nt-field nt-col-2"><label>次数</label><input id="ntPingCount" class="nt-input" type="number" min="1" max="100" value="${attr(state.ping.count || 10)}" /></div>
+            <button class="nt-btn nt-col-3" data-nt-action="${state.ping.running ? "ping-stop" : "ping-start"}">${state.ping.running ? "停止" : "开始"}</button>
+          </div>
+        </section>
+        <div class="nt-stat-grid" id="ntPingStats">${renderPingStats()}</div>
+        <section class="nt-terminal">
+          <div class="nt-terminal-head"><span>终端输出</span><span>SSE/IPC 实时流</span></div>
+          <div class="nt-terminal-body" id="ntPingLines">${renderPingLines()}</div>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderPingStats() {
+    const stats = state.ping.stats || { sent: 0, received: 0, lost: 0, lossRate: 0, min: "-", max: "-", avg: "-" };
+    return `
+      <div class="nt-stat-card"><span>已发送</span><strong>${stats.sent ?? 0}</strong></div>
+      <div class="nt-stat-card"><span>已接收</span><strong>${stats.received ?? 0}</strong></div>
+      <div class="nt-stat-card"><span>丢包数</span><strong>${stats.lost ?? 0}</strong></div>
+      <div class="nt-stat-card"><span>丢包率</span><strong>${stats.lossRate ?? 0}%</strong></div>
+      <div class="nt-stat-card"><span>最小延迟</span><strong>${stats.min ?? "-"} ms</strong></div>
+      <div class="nt-stat-card"><span>平均延迟</span><strong>${stats.avg ?? "-"} ms</strong></div>
+      <div class="nt-stat-card"><span>最大延迟</span><strong>${stats.max ?? "-"} ms</strong></div>
+    `;
+  }
+
+  function renderPingLines() {
+    if (!state.ping.lines.length) return `<div class="nt-terminal-line muted">等待开始 Ping...</div>`;
+    return state.ping.lines
+      .map((line) => `<div class="nt-terminal-line ${line.type === "error" ? "error" : line.type === "done" ? "muted" : ""}">${escapeHtml(line.text)}</div>`)
+      .join("");
+  }
+
+  function renderDns() {
+    const resolverText = state.dns.resolverServer
+      ? `当前域名由 ${state.dns.resolverServer} 解析`
+      : state.dns.resolverServers.length
+        ? `系统DNS：${state.dns.resolverServers.join(", ")}`
+        : "查询后显示解析服务器";
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("dns")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-6"><label>域名</label><input id="ntDnsDomain" class="nt-input" value="${attr(state.dns.domain)}" /></div>
+            <div class="nt-field nt-col-3"><label>记录类型</label><select id="ntDnsType" class="nt-select">${dnsTypes.map((type) => `<option value="${type}" ${type === state.dns.type ? "selected" : ""}>${type}</option>`).join("")}</select></div>
+            <button class="nt-btn nt-col-3" data-nt-action="dns-query">${state.dns.loading ? "查询中..." : "查询"}</button>
+          </div>
+        </section>
+        <section class="nt-card nt-dns-resolver">
+          <span>DNS服务器</span>
+          <strong>${escapeHtml(resolverText)}</strong>
+        </section>
+        <section class="nt-table-card">
+          <div class="nt-table-header"><h3>查询结果 <span>(${state.dns.rows.length} 条记录)</span></h3><p>${escapeHtml(state.dns.message || "")}</p></div>
+          ${renderDnsRows()}
+        </section>
+      </div>
+    `;
+  }
+
+  function renderDnsRows() {
+    if (!state.dns.rows.length) return `<div class="nt-empty">输入域名并选择记录类型后开始查询。</div>`;
+    return `
+      <div class="nt-table-wrap">
+        <table class="nt-table">
+          <thead><tr><th>类型</th><th>名称</th><th>值</th><th>DNS服务器</th><th>TTL</th></tr></thead>
+          <tbody>${state.dns.rows.map((row) => `<tr><td><span class="nt-tag">${escapeHtml(row.type)}</span></td><td>${escapeHtml(row.name)}</td><td class="nt-code">${escapeHtml(row.value)}</td><td class="nt-code">${escapeHtml(row.resolver || state.dns.resolverServer || "-")}</td><td>${escapeHtml(row.ttl || "-")}</td></tr>`).join("")}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderPortScan() {
+    const summary = state.ports.result?.summary || { open: 0, closed: 0, filtered: 0 };
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("port-scan")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-6"><label>目标主机</label><input id="ntPortHost" class="nt-input" value="${attr(state.ports.host)}" /></div>
+            <div class="nt-field nt-col-4"><label>端口范围</label><input id="ntPortText" class="nt-input" placeholder="留空使用内置常用端口库，或输入 22,80,443,8000-8010" value="${attr(state.ports.portText)}" /></div>
+            <button class="nt-btn nt-col-2" data-nt-action="port-scan">${state.ports.loading ? "扫描中..." : "开始扫描"}</button>
+          </div>
+        </section>
+        <div class="nt-stat-grid">
+          <div class="nt-stat-card"><span>开放端口</span><strong>${summary.open}</strong></div>
+          <div class="nt-stat-card"><span>关闭端口</span><strong>${summary.closed}</strong></div>
+          <div class="nt-stat-card"><span>过滤端口</span><strong>${summary.filtered}</strong></div>
+        </div>
+        <section class="nt-table-card">
+          <div class="nt-table-header"><h3>扫描结果 <span>(${state.ports.result?.results?.length || 0} 个端口)</span></h3></div>
+          ${renderPortScanRows()}
+        </section>
+      </div>
+    `;
+  }
+
+  function renderPortScanRows() {
+    const rows = state.ports.result?.results || [];
+    if (!rows.length) return `<div class="nt-empty">默认扫描内置36个常用端口，也支持自定义端口范围。</div>`;
+    return `
+      <div class="nt-table-wrap">
+        <table class="nt-table">
+          <thead><tr><th>端口</th><th>协议</th><th>状态</th><th>服务</th><th>延迟</th></tr></thead>
+          <tbody>${rows
+            .map((row) => {
+              const meta = commonPorts.find((item) => item.port === row.port);
+              return `<tr><td class="nt-code">${row.port}</td><td>TCP</td><td><span class="nt-tag">${statusLabel(row.status)}</span></td><td>${escapeHtml(meta?.service || "-")}</td><td>${escapeHtml(row.latency)}ms</td></tr>`;
+            })
+            .join("")}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderTraceroute() {
+    const result = state.traceroute.result;
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("traceroute")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-9"><label>目标主机</label><input id="ntTraceTarget" class="nt-input" value="${attr(state.traceroute.target)}" /></div>
+            <button class="nt-btn nt-col-3" data-nt-action="traceroute">${state.traceroute.loading ? "追踪中..." : "开始追踪"}</button>
+          </div>
+        </section>
+        ${result?.message ? `<div class="nt-error">${escapeHtml(result.message)}</div>` : ""}
+        <section class="nt-table-card">
+          <div class="nt-table-header"><h3>可视化路由路径 <span>(${result?.hops?.length || 0} 跳)</span></h3></div>
+          <div class="nt-card"><div class="nt-map">${renderTraceHops(result?.hops || [])}</div></div>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderTraceHops(hops) {
+    if (!hops.length) return `<div class="nt-empty">输入目标主机后开始追踪路由路径。</div>`;
+    return hops
+      .map(
+        (hop) => `
+          <div class="nt-hop">
+            <div class="nt-hop-index">#${hop.hop}</div>
+            <div>
+              <span>${escapeHtml(hop.ip)}</span>
+              <small>${escapeHtml(hop.raw)}</small>
+            </div>
+            <div class="nt-hop-latency">${hop.rtt == null ? "*" : `${hop.rtt}ms`}</div>
+          </div>
+        `
+      )
+      .join("");
+  }
+
+  function renderConfig() {
+    if (!state.config.output) state.config.output = generateConfig();
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("config")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-4"><label>设备厂商</label><select id="ntConfigVendor" class="nt-select">${["Cisco", "Huawei", "H3C"].map((item) => `<option ${item === state.config.vendor ? "selected" : ""}>${item}</option>`).join("")}</select></div>
+            <div class="nt-field nt-col-4"><label>设备类型</label><select id="ntConfigDevice" class="nt-select"><option value="router" ${state.config.device === "router" ? "selected" : ""}>路由器</option><option value="switch" ${state.config.device === "switch" ? "selected" : ""}>交换机</option></select></div>
+            <div class="nt-field nt-col-4"><label>配置类型</label><select id="ntConfigType" class="nt-select"><option value="basic" ${state.config.type === "basic" ? "selected" : ""}>基础配置</option><option value="vlan" ${state.config.type === "vlan" ? "selected" : ""}>VLAN配置</option><option value="ospf" ${state.config.type === "ospf" ? "selected" : ""}>OSPF配置</option></select></div>
+            <div class="nt-field nt-col-4"><label>主机名</label><input id="ntConfigHostname" class="nt-input" value="${attr(state.config.hostname)}" /></div>
+            <div class="nt-field nt-col-2"><label>VLAN ID</label><input id="ntConfigVlan" class="nt-input" value="${attr(state.config.vlanId)}" /></div>
+            <div class="nt-field nt-col-3"><label>VLAN名称</label><input id="ntConfigVlanName" class="nt-input" value="${attr(state.config.vlanName)}" /></div>
+            <div class="nt-field nt-col-3"><label>接口</label><input id="ntConfigIface" class="nt-input" value="${attr(state.config.iface)}" /></div>
+            <div class="nt-field nt-col-3"><label>接口IP</label><input id="ntConfigIp" class="nt-input" value="${attr(state.config.ip)}" /></div>
+            <div class="nt-field nt-col-3"><label>掩码</label><input id="ntConfigMask" class="nt-input" value="${attr(state.config.mask)}" /></div>
+            <div class="nt-field nt-col-3"><label>OSPF Area</label><input id="ntConfigArea" class="nt-input" value="${attr(state.config.area)}" /></div>
+            <button class="nt-btn nt-col-12" data-nt-action="config-generate">生成配置</button>
+          </div>
+        </section>
+        <section class="nt-table-card">
+          <div class="nt-table-header">
+            <h3>生成的配置</h3>
+            <div class="nt-actions">
+              <button class="nt-btn secondary" data-nt-action="copy-config">复制</button>
+              <button class="nt-btn secondary" data-nt-action="download-config">下载</button>
+            </div>
+          </div>
+          <textarea class="nt-textarea nt-config-output" id="ntConfigOutput" spellcheck="false">${escapeHtml(state.config.output)}</textarea>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderMonitor() {
+    const latest = state.monitor.latest;
+    const adapters = latest?.adapters || [];
+    const devices = latest?.devices || [];
+    const onlineDevices = devices.filter((item) => item.online).length;
+    const activeAdapters = adapters.filter((item) => item.online).length;
+    const speed = state.monitor.samples[state.monitor.samples.length - 1] || 0;
+    return `
+      <div class="nt-container nt-dashboard nt-stack">
+        ${renderHeading("monitor")}
+        <div class="nt-stat-grid" id="ntMonitorStats">
+          ${renderMonitorStats(devices, adapters, speed)}
+        </div>
+        <section class="nt-table-card nt-monitor-chart">
+          <div class="nt-table-header"><h3>实时流量</h3><p>每5秒刷新</p></div>
+          <div id="ntTrafficChart">${renderTrafficChart()}</div>
+        </section>
+        <section class="nt-table-card">
+          <div class="nt-table-header"><h3>设备状态</h3><span>${onlineDevices}/${devices.length || 0} 在线</span></div>
+          <div id="ntDeviceTable">${renderDeviceTable(devices)}</div>
+        </section>
+        <section class="nt-table-card">
+          <div class="nt-table-header"><h3>接口状态</h3><span>${activeAdapters}/${adapters.length || 0} 活跃</span></div>
+          <div id="ntMonitorTable">${renderMonitorTable(adapters)}</div>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderMonitorStats(devices, adapters, speed) {
+    const onlineDevices = devices.filter((item) => item.online).length;
+    const activeAdapters = adapters.filter((item) => item.online).length;
+    return `
+      <div class="nt-stat-card"><span>在线设备</span><strong>${onlineDevices}/${devices.length || 0}</strong></div>
+      <div class="nt-stat-card"><span>活跃接口</span><strong>${activeAdapters}/${adapters.length || 0}</strong></div>
+      <div class="nt-stat-card"><span>实时流量</span><strong>${formatBytes(speed)}/s</strong></div>
+    `;
+  }
+
+  function speedText(value, unit = "MB/s") {
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? `${number.toFixed(2)} ${unit}` : "--";
+  }
+
+  function renderSpeedTest() {
+    const result = state.speedtest.result || {};
+    const finishedAt = result.sampledAt ? new Date(result.sampledAt).toLocaleTimeString("zh-CN", { hour12: false }) : "";
+    const statusText = state.speedtest.loading ? "测速中..." : finishedAt ? `完成于 ${finishedAt}` : "待测速";
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("speedtest")}
+        <section class="nt-card nt-speed-panel">
+          <div>
+            <h3>实时网速测试</h3>
+            <p>${escapeHtml(statusText)}</p>
+          </div>
+          <button class="nt-btn" data-nt-action="speedtest-start" ${state.speedtest.loading ? "disabled" : ""}>${state.speedtest.loading ? "测速中..." : "开始测速"}</button>
+        </section>
+        <div class="nt-stat-grid nt-speed-grid">
+          <div class="nt-stat-card"><span>本地IP</span><strong>${escapeHtml(result.localIp || "--")}</strong></div>
+          <div class="nt-stat-card"><span>运营商</span><strong>${escapeHtml(result.isp || "--")}</strong></div>
+          <div class="nt-stat-card"><span>带宽</span><strong>${speedText(result.bandwidthMBps)}</strong></div>
+          <div class="nt-stat-card"><span>下载速度</span><strong>${speedText(result.downloadMBps)}</strong></div>
+          <div class="nt-stat-card"><span>上传速度</span><strong>${speedText(result.uploadMBps)}</strong></div>
+        </div>
+        ${state.speedtest.message || result.message ? `<div class="${result.ok === false ? "nt-error" : "nt-empty"}">${escapeHtml(state.speedtest.message || result.message)}</div>` : ""}
+        <section class="nt-table-card">
+          <div class="nt-table-header"><h3>测速详情</h3><p>${escapeHtml(result.source || "speedtest.cn")}</p></div>
+          <div class="nt-card">
+            <div class="nt-results-grid">
+              ${resultBox("公网/本地IP", result.localIp || "--", true)}
+              ${resultBox("内网IP", result.lanIp || "--")}
+              ${resultBox("下载速率", speedText(result.downloadMBps), true)}
+              ${resultBox("上传速率", speedText(result.uploadMBps), true)}
+              ${resultBox("带宽换算", speedText(result.bandwidthMbps, "Mbps"))}
+              ${resultBox("测试耗时", result.durationMs ? `${(result.durationMs / 1000).toFixed(1)} s` : "--")}
+            </div>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderTrafficChart() {
+    const samples = state.monitor.samples.length ? state.monitor.samples : [0, 0, 0, 0, 0, 0, 0, 0];
+    const width = 800;
+    const height = 190;
+    const max = Math.max(...samples, 1);
+    const step = samples.length > 1 ? width / (samples.length - 1) : width;
+    const points = samples.map((value, index) => [index * step, height - (value / max) * (height - 22) - 10]);
+    const line = points.map(([x, y], index) => `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+    const area = `${line} L ${width} ${height} L 0 ${height} Z`;
+    return `<svg class="nt-svg-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path class="area" d="${area}"></path><path class="line" d="${line}"></path></svg>`;
+  }
+
+  function renderMonitorTable(adapters) {
+    if (!adapters.length) return `<div class="nt-empty">正在读取本机网卡统计。</div>`;
+    return `
+      <div class="nt-table-wrap">
+        <table class="nt-table">
+          <thead><tr><th>接口</th><th>状态</th><th>接收</th><th>发送</th><th>地址</th></tr></thead>
+          <tbody>${adapters.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td><span class="nt-tag">${item.online ? "在线" : "离线"}</span></td><td>${formatBytes(item.receivedBytes)}</td><td>${formatBytes(item.sentBytes)}</td><td>${escapeHtml(item.addresses || "-")}</td></tr>`).join("")}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderDeviceTable(devices) {
+    if (!devices.length) return `<div class="nt-empty">正在发现本机、默认网关和DNS服务器。</div>`;
+    return `
+      <div class="nt-table-wrap">
+        <table class="nt-table">
+          <thead><tr><th>设备</th><th>类型</th><th>IP地址</th><th>状态</th><th>延迟</th></tr></thead>
+          <tbody>${devices.map((item) => `<tr><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.type || "-")}</td><td class="nt-code">${escapeHtml(item.ip || "-")}</td><td><span class="nt-tag ${item.online ? "ok" : "danger"}">${item.online ? "在线" : "离线"}</span></td><td>${item.latency == null ? "-" : `${item.latency}ms`}</td></tr>`).join("")}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderIpTools() {
+    let result = null;
+    let error = "";
+    try {
+      result = ipDetails(state.ipCalc.ip);
+    } catch (err) {
+      error = err.message;
+    }
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("ip-tools")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-9"><label>IP地址</label><input id="ntIpAddress" class="nt-input" value="${attr(state.ipCalc.ip)}" /></div>
+            <button class="nt-btn nt-col-3" data-nt-action="ip-calc">计算</button>
+          </div>
+        </section>
+        ${error ? `<div class="nt-error">${escapeHtml(error)}</div>` : ""}
+        ${result ? `<section class="nt-card"><div class="nt-results-grid">${resultBox("十进制整数", result.integer)}${resultBox("十六进制", result.hex)}${resultBox("二进制", result.binary)}${resultBox("地址类别", result.className)}${resultBox("私有地址", result.private ? "是" : "否")}${resultBox("反向解析", result.reverse)}</div></section>` : ""}
+      </div>
+    `;
+  }
+
+  function renderRfc() {
+    const categories = ["全部", ...unique(rfcDocs.map((item) => item.category))];
+    const query = state.filters.search.toLowerCase();
+    const docs = rfcDocs.filter((item) => (state.filters.rfc === "全部" || item.category === state.filters.rfc) && (!query || `${item.number} ${item.title} ${item.desc}`.toLowerCase().includes(query)));
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("rfc")}
+        ${renderFilterBar("rfc", categories, "搜索RFC编号、标题或关键词...")}
+        <div class="nt-doc-grid">${docs.map((doc) => `<article class="nt-doc-card"><span class="nt-code">${doc.number}</span><h4>${escapeHtml(doc.title)}</h4><p>${escapeHtml(doc.desc)}</p><span class="nt-tag">${escapeHtml(doc.category)}</span><button class="nt-btn secondary" data-nt-action="open-link" data-url="${attr(doc.url)}">查看原文</button></article>`).join("") || `<div class="nt-empty">未找到匹配的RFC文档。</div>`}</div>
+      </div>
+    `;
+  }
+
+  function renderPorts() {
+    const categories = ["全部", ...unique(commonPorts.map((item) => item.category))];
+    const query = state.filters.search.toLowerCase();
+    const rows = commonPorts.filter((item) => (state.filters.ports === "全部" || item.category === state.filters.ports) && (!query || `${item.port} ${item.service} ${item.protocol} ${item.desc}`.toLowerCase().includes(query)));
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("ports")}
+        ${renderFilterBar("ports", categories, "搜索端口号、服务或协议...")}
+        <section class="nt-table-card">
+          <div class="nt-table-wrap">
+            <table class="nt-table">
+              <thead><tr><th>端口</th><th>协议</th><th>服务</th><th>描述</th><th>分类</th><th>操作</th></tr></thead>
+              <tbody>${rows.map((row) => `<tr><td class="nt-code">${row.port}</td><td><span class="nt-tag">${row.protocol}</span></td><td><strong>${escapeHtml(row.service)}</strong></td><td>${escapeHtml(row.desc)}</td><td><span class="nt-tag">${escapeHtml(row.category)}</span></td><td><button class="nt-icon-btn" data-nt-copy="${row.port}">⧉</button></td></tr>`).join("")}</tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function renderHttp() {
+    const categories = ["全部", ...unique(httpStatuses.map((item) => item.category))];
+    const query = state.filters.search.toLowerCase();
+    const rows = httpStatuses.filter((item) => (state.filters.http === "全部" || item.category === state.filters.http) && (!query || `${item.code} ${item.name} ${item.desc}`.toLowerCase().includes(query)));
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("http")}
+        ${renderFilterBar("http", categories, "搜索状态码或名称...")}
+        <div class="nt-status-grid">${rows.map((item) => `<article class="nt-status-card-item"><div><span class="nt-status-code">${item.code}</span> <strong>${escapeHtml(item.name)}</strong> <span class="nt-tag">${escapeHtml(item.category)}</span></div><p>${escapeHtml(item.desc)}</p><details><summary>典型场景</summary><p>${escapeHtml(item.example)}</p></details></article>`).join("")}</div>
+      </div>
+    `;
+  }
+
+  function renderFilterBar(scope, categories, placeholder) {
+    return `
+      <section class="nt-card nt-stack">
+        <input class="nt-input" data-nt-filter-search value="${attr(state.filters.search)}" placeholder="${attr(placeholder)}" />
+        <div class="nt-chip-row">
+          ${categories.map((cat) => `<button class="nt-chip ${state.filters[scope] === cat ? "active" : ""}" data-nt-filter="${scope}" data-value="${attr(cat)}">${escapeHtml(cat)}</button>`).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function renderRegex() {
+    const output = regexOutput();
+    return `
+      <div class="nt-container nt-dashboard nt-stack">
+        ${renderHeading("regex")}
+        <div class="nt-regex-grid">
+          <section class="nt-card nt-stack nt-regex-card">
+            <div class="nt-field">
+              <label>正则表达式</label>
+              <div class="nt-regex-expression-row">
+                <span class="nt-regex-slash">/</span>
+                <input id="ntRegexPattern" class="nt-input" value="${attr(state.regex.pattern)}" placeholder="输入正则表达式..." />
+                <input id="ntRegexFlags" class="nt-input nt-regex-flag-input" value="${attr(state.regex.flags)}" />
+              </div>
+            </div>
+            <div class="nt-chip-row nt-regex-flags">${["g", "i", "m", "s", "u"].map((flag) => `<button type="button" class="nt-chip ${state.regex.flags.includes(flag) ? "active" : ""}" data-nt-action="regex-flag" data-flag="${flag}">${flag}</button>`).join("")}</div>
+            <div class="nt-field"><label>测试文本</label><textarea id="ntRegexText" class="nt-textarea" placeholder="测试用例...">${escapeHtml(state.regex.text)}</textarea></div>
+            <div id="ntRegexMessage" class="${state.regex.error ? "nt-error" : "nt-empty"}">${state.regex.error ? escapeHtml(state.regex.error) : `匹配数量：${state.regex.matches.length}`}</div>
+            <div class="nt-regex-output" id="ntRegexOutput">${output}</div>
+          </section>
+          <aside class="nt-side-stack">
+            <section class="nt-card">
+              <h3>常用正则模板</h3>
+              <div class="nt-stack">
+                ${regexTemplates.map((tpl, index) => `<article class="nt-template-card"><h4>${escapeHtml(tpl.name)}</h4><p>${escapeHtml(tpl.pattern)}</p><button type="button" class="nt-btn secondary" data-nt-action="regex-template" data-index="${index}">使用模板</button></article>`).join("")}
+              </div>
+            </section>
+          </aside>
+        </div>
+      </div>
+    `;
+  }
+
+  function regexOutput() {
+    if (!state.regex.text) return "等待输入测试文本...";
+    if (state.regex.error || !state.regex.pattern) return escapeHtml(state.regex.text);
+    try {
+      const flags = state.regex.flags.includes("g") ? state.regex.flags : `${state.regex.flags}g`;
+      const re = new RegExp(state.regex.pattern, unique(flags.split("")).join(""));
+      const pieces = [];
+      let lastIndex = 0;
+      let match;
+      let guard = 0;
+      while ((match = re.exec(state.regex.text)) && guard < 1000) {
+        guard += 1;
+        pieces.push(escapeHtml(state.regex.text.slice(lastIndex, match.index)));
+        pieces.push(`<mark>${escapeHtml(match[0])}</mark>`);
+        lastIndex = match.index + match[0].length;
+        if (match[0].length === 0) re.lastIndex += 1;
+      }
+      pieces.push(escapeHtml(state.regex.text.slice(lastIndex)));
+      return pieces.join("");
+    } catch {
+      return escapeHtml(state.regex.text);
+    }
+  }
+
+  function prefixOptions(selected) {
+    return Array.from({ length: 33 }, (_, prefix) => `<option value="${prefix}" ${Number(selected) === prefix ? "selected" : ""}>/${prefix}</option>`).join("");
+  }
+
+  function statusLabel(status) {
+    return { open: "开放", closed: "关闭", filtered: "过滤" }[status] || status;
+  }
+
+  function parseIpv4(value) {
+    const parts = String(value || "").trim().split(".");
+    if (parts.length !== 4) throw new Error("请输入合法IPv4地址。");
+    return parts.reduce((acc, part) => {
+      if (!/^\d+$/.test(part)) throw new Error("请输入合法IPv4地址。");
+      const number = Number(part);
+      if (number < 0 || number > 255) throw new Error("请输入合法IPv4地址。");
+      return ((acc << 8) + number) >>> 0;
+    }, 0);
+  }
+
+  function intToIp(value) {
+    const number = Number(value) >>> 0;
+    return [24, 16, 8, 0].map((shift) => (number >>> shift) & 255).join(".");
+  }
+
+  function maskFromPrefix(prefix) {
+    const p = Number(prefix);
+    if (p < 0 || p > 32) throw new Error("CIDR前缀必须在0-32之间。");
+    return p === 0 ? 0 : (0xffffffff << (32 - p)) >>> 0;
+  }
+
+  function calculateSubnet(ipValue, prefixValue) {
+    const prefix = Number(prefixValue);
+    const ip = parseIpv4(ipValue);
+    const mask = maskFromPrefix(prefix);
+    const wildcard = (~mask) >>> 0;
+    const network = (ip & mask) >>> 0;
+    const broadcast = (network | wildcard) >>> 0;
+    const totalHosts = 2 ** (32 - prefix);
+    const usableHosts = prefix >= 31 ? totalHosts : Math.max(0, totalHosts - 2);
+    const first = prefix >= 31 ? network : Math.min(broadcast, network + 1);
+    const last = prefix >= 31 ? broadcast : Math.max(network, broadcast - 1);
+    return {
+      ip: intToIp(ip),
+      prefix,
+      cidr: `${intToIp(network)}/${prefix}`,
+      network: intToIp(network),
+      broadcast: intToIp(broadcast),
+      firstUsable: intToIp(first),
+      lastUsable: intToIp(last),
+      mask: intToIp(mask),
+      wildcard: intToIp(wildcard),
+      totalHosts: totalHosts.toLocaleString(),
+      usableHosts: usableHosts.toLocaleString()
+    };
+  }
+
+  function subdivide(ipValue, prefix, bits) {
+    const base = calculateSubnet(ipValue, prefix);
+    const newPrefix = Number(prefix) + Number(bits);
+    if (newPrefix > 32) throw new Error("子网位数过大，CIDR不能超过/32。");
+    const count = 2 ** Number(bits);
+    if (count > 512) throw new Error("一次最多生成512个子网。");
+    const networkInt = parseIpv4(base.network);
+    const blockSize = 2 ** (32 - newPrefix);
+    return Array.from({ length: count }, (_, index) => {
+      const netAddress = (networkInt + index * blockSize) >>> 0;
+      const item = calculateSubnet(intToIp(netAddress), newPrefix);
+      return {
+        cidr: item.cidr,
+        broadcast: item.broadcast,
+        range: `${item.firstUsable} - ${item.lastUsable}`,
+        usableHosts: item.usableHosts
+      };
+    });
+  }
+
+  function ipDetails(value) {
+    const ip = parseIpv4(value);
+    const first = (ip >>> 24) & 255;
+    const className = first < 128 ? "A类" : first < 192 ? "B类" : first < 224 ? "C类" : first < 240 ? "D类（组播）" : "E类（保留）";
+    const privateIp =
+      first === 10 ||
+      (first === 172 && ((ip >>> 16) & 255) >= 16 && ((ip >>> 16) & 255) <= 31) ||
+      (first === 192 && ((ip >>> 16) & 255) === 168);
+    return {
+      integer: String(ip),
+      hex: `0x${ip.toString(16).padStart(8, "0").toUpperCase()}`,
+      binary: [24, 16, 8, 0].map((shift) => String((ip >>> shift) & 255).padStart(8, "0")).join("."),
+      className,
+      private: privateIp,
+      reverse: `${String(ip & 255)}.${String((ip >>> 8) & 255)}.${String((ip >>> 16) & 255)}.${String((ip >>> 24) & 255)}.in-addr.arpa`
+    };
+  }
+
+  function normalizeMac(value) {
+    const hex = String(value || "").replace(/[^0-9a-f]/gi, "").toUpperCase();
+    if (hex.length !== 12) throw new Error("请输入12位十六进制MAC地址。");
+    return hex;
+  }
+
+  function lookupMac(value) {
+    const hex = normalizeMac(value);
+    const oui = hex.slice(0, 6);
+    const hit = ouiDb.find((item) => item.prefix === oui);
+    return {
+      formatted: hex.match(/.{2}/g).join(":"),
+      oui: oui.match(/.{2}/g).join(":"),
+      vendor: hit?.vendor || "未知厂商",
+      country: hit?.country || "-"
+    };
+  }
+
+  function parsePorts(text) {
+    const trimmed = String(text || "").trim();
+    if (!trimmed) return commonPorts.map((item) => item.port);
+    const ports = [];
+    for (const token of trimmed.split(/[,\s]+/).filter(Boolean)) {
+      if (/^\d+-\d+$/.test(token)) {
+        const [start, end] = token.split("-").map(Number);
+        for (let port = Math.min(start, end); port <= Math.max(start, end); port += 1) ports.push(port);
+      } else if (/^\d+$/.test(token)) {
+        ports.push(Number(token));
+      }
+    }
+    return unique(ports.filter((port) => port >= 1 && port <= 65535));
+  }
+
+  function updateActiveNav() {
+    root.querySelectorAll("[data-nt-tool]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.ntTool === state.activeTool);
+    });
+  }
+
+  function setTool(toolId) {
+    const nextTool = toolMap[toolId] || toolId === "dashboard" ? toolId : "dashboard";
+    if (nextTool !== state.activeTool) {
+      state.filters.search = "";
+      inputRenderTimers.forEach((timer) => clearTimeout(timer));
+      inputRenderTimers.clear();
+    }
+    state.activeTool = nextTool;
+    updateActiveNav();
+    renderContent();
+  }
+
+  function showNetTools(toolId = "dashboard") {
+    document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
+    document.querySelector("#nettoolsView")?.classList.add("active");
+    document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === "nettools"));
+    document.querySelector("#workspaceTopbar")?.classList.add("hidden");
+    setTool(toolId || "dashboard");
+  }
+
+  function syncThemeClass() {
+    const theme = document.documentElement.dataset.theme || "system";
+    const systemLight = window.matchMedia?.("(prefers-color-scheme: light)")?.matches;
+    root.classList.toggle("nt-light", theme === "light" || (theme === "system" && systemLight));
+  }
+
+  function updateWeatherPill() {
+    const pill = root.querySelector("#ntWeatherPill");
+    if (!pill) return;
+    const weather = state.weather;
+    if (!weather) {
+      pill.textContent = "天气定位中";
+      return;
+    }
+    const temp = Number(weather.temperature);
+    pill.textContent = weather.ok && Number.isFinite(temp) ? `${weather.city} ${Math.round(temp)}°C ${weather.summary}` : `${weather.city} ${weather.summary}`;
+    pill.title = weather.message || "点击刷新天气";
+  }
+
+  function startClock() {
+    const tick = () => {
+      const clock = root.querySelector("#ntClock");
+      if (clock) clock.textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    };
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  async function loadWeather() {
+    state.weather = await api.getNetToolsWeather();
+    updateWeatherPill();
+  }
+
+  function updatePingDom() {
+    const stats = root.querySelector("#ntPingStats");
+    const lines = root.querySelector("#ntPingLines");
+    if (stats) stats.innerHTML = renderPingStats();
+    if (lines) {
+      lines.innerHTML = renderPingLines();
+      lines.scrollTop = lines.scrollHeight;
+    }
+  }
+
+  async function startMonitor() {
+    if (state.monitor.timer) return;
+    await pollMonitor();
+    state.monitor.timer = setInterval(pollMonitor, 5000);
+  }
+
+  function stopMonitor() {
+    if (!state.monitor.timer) return;
+    clearInterval(state.monitor.timer);
+    state.monitor.timer = null;
+  }
+
+  async function pollMonitor() {
+    const latest = await api.getNetToolsNetworkStats();
+    const previous = state.monitor.latest;
+    state.monitor.latest = latest;
+    const totalBytes = (latest.adapters || []).reduce((sum, item) => sum + Number(item.receivedBytes || 0) + Number(item.sentBytes || 0), 0);
+    const previousBytes = (previous?.adapters || []).reduce((sum, item) => sum + Number(item.receivedBytes || 0) + Number(item.sentBytes || 0), 0);
+    const seconds = previous ? Math.max(1, (latest.sampledAt - previous.sampledAt) / 1000) : 1;
+    const speed = previous ? Math.max(0, (totalBytes - previousBytes) / seconds) : 0;
+    state.monitor.samples.push(speed);
+    state.monitor.samples = state.monitor.samples.slice(-36);
+    updateMonitorDom();
+  }
+
+  function updateMonitorDom() {
+    if (state.activeTool !== "monitor") return;
+    const stats = root.querySelector("#ntMonitorStats");
+    const chart = root.querySelector("#ntTrafficChart");
+    const deviceTable = root.querySelector("#ntDeviceTable");
+    const table = root.querySelector("#ntMonitorTable");
+    const devices = state.monitor.latest?.devices || [];
+    const adapters = state.monitor.latest?.adapters || [];
+    const onlineDevices = devices.filter((item) => item.online).length;
+    const activeAdapters = adapters.filter((item) => item.online).length;
+    const speed = state.monitor.samples[state.monitor.samples.length - 1] || 0;
+    if (stats) {
+      stats.innerHTML = `
+        <div class="nt-stat-card"><span>在线设备</span><strong>${onlineDevices}/${devices.length || 0}</strong></div>
+        <div class="nt-stat-card"><span>活跃接口</span><strong>${activeAdapters}/${adapters.length || 0}</strong></div>
+        <div class="nt-stat-card"><span>实时流量</span><strong>${formatBytes(speed)}/s</strong></div>
+      `;
+    }
+    if (chart) chart.innerHTML = renderTrafficChart();
+    if (deviceTable) deviceTable.innerHTML = renderDeviceTable(devices);
+    if (table) table.innerHTML = renderMonitorTable(adapters);
+  }
+
+  function formatBytes(value) {
+    const bytes = Number(value || 0);
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+    if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(2)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(2)} KB`;
+    return `${bytes.toFixed(0)} B`;
+  }
+
+  function generateConfig() {
+    const c = state.config;
+    const vendor = c.vendor;
+    if (vendor === "Cisco") return generateCisco(c);
+    if (vendor === "H3C") return generateH3c(c);
+    return generateHuawei(c);
+  }
+
+  function generateCisco(c) {
+    const lines = [`! Cisco ${c.device} ${c.type} configuration`, "! Generated by NetTools Pro", "configure terminal", `hostname ${c.hostname}`, "no ip domain-lookup"];
+    if (c.type === "basic") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, " no shutdown", "exit");
+    if (c.type === "vlan") lines.push(`vlan ${c.vlanId}`, ` name ${c.vlanName}`, "exit", `interface ${c.iface}`, ` switchport access vlan ${c.vlanId}`, " switchport mode access", " no shutdown", "exit");
+    if (c.type === "ospf") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, " no shutdown", "exit", "router ospf 1", ` network ${c.ip} 0.0.0.255 area ${c.area}`, "exit");
+    lines.push("line console 0", " logging synchronous", "exit", "end", "write memory");
+    return lines.join("\n");
+  }
+
+  function generateHuawei(c) {
+    const lines = [`! Huawei ${c.device} ${c.type} configuration`, "! Generated by NetTools Pro", "system-view", `sysname ${c.hostname}`, "undo dns resolve"];
+    if (c.type === "basic") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, " undo shutdown", "quit");
+    if (c.type === "vlan") lines.push(`vlan ${c.vlanId}`, ` description ${c.vlanName}`, "quit", `interface ${c.iface}`, ` port link-type access`, ` port default vlan ${c.vlanId}`, "quit");
+    if (c.type === "ospf") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, "quit", "ospf 1", ` area ${c.area}`, `  network ${c.ip} 0.0.0.255`, "quit", "quit");
+    lines.push("user-interface console 0", " idle-timeout 10 0", "quit", "save force");
+    return lines.join("\n");
+  }
+
+  function generateH3c(c) {
+    const lines = [`# H3C ${c.device} ${c.type} configuration`, "# Generated by NetTools Pro", "system-view", `sysname ${c.hostname}`, "undo ip http enable"];
+    if (c.type === "basic") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, " undo shutdown", "quit");
+    if (c.type === "vlan") lines.push(`vlan ${c.vlanId}`, ` name ${c.vlanName}`, "quit", `interface ${c.iface}`, ` port access vlan ${c.vlanId}`, "quit");
+    if (c.type === "ospf") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, "quit", "ospf 1", ` area ${c.area}`, `  network ${c.ip} 0.0.0.255`, "quit", "quit");
+    lines.push("line console 0", " idle-timeout 10 0", "quit", "save force");
+    return lines.join("\n");
+  }
+
+  function downloadText(filename, text) {
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function updateStateFromInputs() {
+    const get = (selector) => root.querySelector(selector)?.value;
+    if (get("#ntIpAddress") != null) state.ipCalc.ip = get("#ntIpAddress");
+    if (get("#ntIpPrefix") != null) state.ipCalc.prefix = Number(get("#ntIpPrefix"));
+    if (get("#ntSubnetIp") != null) state.subnet.ip = get("#ntSubnetIp");
+    if (get("#ntSubnetPrefix") != null) state.subnet.prefix = Number(get("#ntSubnetPrefix"));
+    if (get("#ntSubnetBits") != null) state.subnet.bits = Number(get("#ntSubnetBits"));
+    if (get("#ntMacValue") != null) state.mac.value = get("#ntMacValue");
+    if (get("#ntDnsDomain") != null) state.dns.domain = get("#ntDnsDomain");
+    if (get("#ntDnsType") != null) state.dns.type = get("#ntDnsType");
+    if (get("#ntPortHost") != null) state.ports.host = get("#ntPortHost");
+    if (get("#ntPortText") != null) state.ports.portText = get("#ntPortText");
+    if (get("#ntTraceTarget") != null) state.traceroute.target = get("#ntTraceTarget");
+    if (get("#ntConfigVendor") != null) state.config.vendor = get("#ntConfigVendor");
+    if (get("#ntConfigDevice") != null) state.config.device = get("#ntConfigDevice");
+    if (get("#ntConfigType") != null) state.config.type = get("#ntConfigType");
+    if (get("#ntConfigHostname") != null) state.config.hostname = get("#ntConfigHostname");
+    if (get("#ntConfigVlan") != null) state.config.vlanId = get("#ntConfigVlan");
+    if (get("#ntConfigVlanName") != null) state.config.vlanName = get("#ntConfigVlanName");
+    if (get("#ntConfigIface") != null) state.config.iface = get("#ntConfigIface");
+    if (get("#ntConfigIp") != null) state.config.ip = get("#ntConfigIp");
+    if (get("#ntConfigMask") != null) state.config.mask = get("#ntConfigMask");
+    if (get("#ntConfigArea") != null) state.config.area = get("#ntConfigArea");
+    if (get("#ntConfigOutput") != null) state.config.output = get("#ntConfigOutput");
+  }
+
+  async function handleAction(action, target) {
+    updateStateFromInputs();
+    if (action === "weather-refresh") {
+      target.textContent = "天气刷新中";
+      await loadWeather();
+      return;
+    }
+    if (action === "ip-calc") {
+      try {
+        state.ipCalc.result = calculateSubnet(state.ipCalc.ip, state.ipCalc.prefix);
+        state.ipCalc.error = "";
+      } catch (error) {
+        state.ipCalc.error = error.message;
+      }
+      renderContent();
+      return;
+    }
+    if (action === "subnet-calc") {
+      try {
+        state.subnet.rows = subdivide(state.subnet.ip, state.subnet.prefix, state.subnet.bits);
+        state.subnet.error = "";
+      } catch (error) {
+        state.subnet.error = error.message;
+      }
+      renderContent();
+      return;
+    }
+    if (action === "mac-lookup") {
+      try {
+        state.mac.result = lookupMac(state.mac.value);
+        state.mac.error = "";
+      } catch (error) {
+        state.mac.error = error.message;
+      }
+      renderContent();
+      return;
+    }
+    if (action === "ping-start") {
+      state.ping.target = root.querySelector("#ntPingTarget")?.value || "www.example.com";
+      state.ping.count = Number(root.querySelector("#ntPingCount")?.value || 10);
+      state.ping.lines = [{ type: "line", text: `正在 ping ${state.ping.target} ...` }];
+      state.ping.stats = null;
+      state.ping.running = true;
+      renderContent();
+      const result = await api.startNetToolsPing({ target: state.ping.target, count: state.ping.count });
+      if (!result.ok) {
+        state.ping.running = false;
+        state.ping.lines.push({ type: "error", text: result.message || "Ping启动失败" });
+        updatePingDom();
+      } else {
+        state.ping.sessionId = result.sessionId;
+      }
+      return;
+    }
+    if (action === "ping-stop") {
+      await api.stopNetToolsPing(state.ping.sessionId);
+      state.ping.running = false;
+      state.ping.lines.push({ type: "done", text: "已停止 Ping。" });
+      renderContent();
+      return;
+    }
+    if (action === "dns-query") {
+      state.dns.loading = true;
+      renderContent();
+      const result = await api.resolveNetToolsDns({ domain: state.dns.domain, type: state.dns.type });
+      state.dns.loading = false;
+      state.dns.rows = result.rows || [];
+      state.dns.resolverServer = result.resolverServer || "";
+      state.dns.resolverServers = result.resolverServers || [];
+      state.dns.message = result.ok ? result.message || "" : result.message || "DNS查询失败";
+      renderContent();
+      return;
+    }
+    if (action === "port-scan") {
+      state.ports.loading = true;
+      renderContent();
+      const result = await api.scanNetToolsPorts({ host: state.ports.host, ports: parsePorts(state.ports.portText) });
+      state.ports.loading = false;
+      state.ports.result = result;
+      renderContent();
+      return;
+    }
+    if (action === "traceroute") {
+      state.traceroute.loading = true;
+      renderContent();
+      state.traceroute.result = await api.traceNetToolsRoute({ target: state.traceroute.target });
+      state.traceroute.loading = false;
+      renderContent();
+      return;
+    }
+    if (action === "speedtest-start") {
+      state.speedtest.loading = true;
+      state.speedtest.message = "正在连接测速节点...";
+      renderContent();
+      try {
+        const result = await api.runNetToolsSpeedTest();
+        state.speedtest.result = result;
+        state.speedtest.message = result.message || "";
+      } catch (error) {
+        state.speedtest.result = { ok: false, localIp: "--", isp: "--", bandwidthMBps: 0, downloadMBps: 0, uploadMBps: 0 };
+        state.speedtest.message = error.message || "测速失败";
+      }
+      state.speedtest.loading = false;
+      renderContent();
+      return;
+    }
+    if (action === "config-generate") {
+      state.config.output = generateConfig();
+      renderContent();
+      return;
+    }
+    if (action === "copy-config") {
+      await navigator.clipboard.writeText(state.config.output || "");
+      return;
+    }
+    if (action === "download-config") {
+      downloadText(`${state.config.hostname || "network-config"}.cfg`, state.config.output || "");
+      return;
+    }
+    if (action === "open-link") {
+      await api.openNetToolsLink(target.dataset.url);
+      return;
+    }
+    if (action === "regex-template") {
+      const template = regexTemplates[Number(target.dataset.index)];
+      state.regex.pattern = template.pattern;
+      state.regex.text = template.sample;
+      if (!state.regex.flags.includes("g")) state.regex.flags = `${state.regex.flags}g`;
+      evaluateRegex();
+      renderContent();
+      return;
+    }
+    if (action === "regex-flag") {
+      state.regex.pattern = root.querySelector("#ntRegexPattern")?.value ?? state.regex.pattern;
+      state.regex.text = root.querySelector("#ntRegexText")?.value ?? state.regex.text;
+      const flag = target.dataset.flag;
+      state.regex.flags = state.regex.flags.includes(flag) ? state.regex.flags.replace(flag, "") : `${state.regex.flags}${flag}`;
+      state.regex.flags = unique(state.regex.flags.split("")).join("");
+      evaluateRegex();
+      renderContent();
+    }
+  }
+
+  function updateRegex() {
+    const pattern = root.querySelector("#ntRegexPattern")?.value ?? state.regex.pattern;
+    const flags = root.querySelector("#ntRegexFlags")?.value ?? state.regex.flags;
+    const text = root.querySelector("#ntRegexText")?.value ?? state.regex.text;
+    state.regex.pattern = pattern;
+    state.regex.flags = unique(String(flags).replace(/[^gimsu]/g, "").split("")).join("");
+    state.regex.text = text;
+    evaluateRegex();
+  }
+
+  function evaluateRegex() {
+    state.regex.error = "";
+    state.regex.matches = [];
+    if (!state.regex.pattern) return;
+    try {
+      const collectFlags = state.regex.flags.includes("g") ? state.regex.flags : `${state.regex.flags}g`;
+      const re = new RegExp(state.regex.pattern, unique(collectFlags.split("")).join(""));
+      let match;
+      let guard = 0;
+      while ((match = re.exec(state.regex.text)) && guard < 1000) {
+        guard += 1;
+        state.regex.matches.push({ index: match.index, text: match[0] });
+        if (match[0].length === 0) re.lastIndex += 1;
+      }
+    } catch (error) {
+      state.regex.error = error.message;
+    }
+  }
+
+  function updateRegexDom() {
+    const output = root.querySelector("#ntRegexOutput");
+    const message = root.querySelector("#ntRegexMessage");
+    if (output) output.innerHTML = regexOutput();
+    if (message) {
+      message.className = state.regex.error ? "nt-error" : "nt-empty";
+      message.textContent = state.regex.error || `匹配数量：${state.regex.matches.length}`;
+    }
+  }
+
+  function restoreInputFocus(selector, value) {
+    const input = root.querySelector(selector);
+    if (!input) return;
+    input.focus();
+    if (typeof input.setSelectionRange === "function") {
+      const position = String(value || "").length;
+      input.setSelectionRange(position, position);
+    }
+  }
+
+  function scheduleRenderWithFocus(key, selector, value, delay = 120) {
+    clearTimeout(inputRenderTimers.get(key));
+    inputRenderTimers.set(
+      key,
+      setTimeout(() => {
+        renderContent();
+        restoreInputFocus(selector, value);
+      }, delay)
+    );
+  }
+
+  root.addEventListener("click", async (event) => {
+    const toolButton = event.target.closest("[data-nt-tool]");
+    if (toolButton) {
+      setTool(toolButton.dataset.ntTool);
+      return;
+    }
+    const copyButton = event.target.closest("[data-nt-copy]");
+    if (copyButton) {
+      await navigator.clipboard.writeText(copyButton.dataset.ntCopy || "");
+      return;
+    }
+    const filter = event.target.closest("[data-nt-filter]");
+    if (filter) {
+      state.filters[filter.dataset.ntFilter] = filter.dataset.value;
+      renderContent();
+      return;
+    }
+    const action = event.target.closest("[data-nt-action]");
+    if (action) await handleAction(action.dataset.ntAction, action);
+  });
+
+  root.addEventListener("input", (event) => {
+    if (event.target.id === "ntGlobalSearch") {
+      state.globalSearch = event.target.value;
+      if (event.isComposing) return;
+      if (state.activeTool === "dashboard") scheduleRenderWithFocus("global", "#ntGlobalSearch", state.globalSearch);
+      return;
+    }
+    if (event.target.matches("[data-nt-filter-search]")) {
+      state.filters.search = event.target.value;
+      if (event.isComposing) return;
+      scheduleRenderWithFocus("filter", "[data-nt-filter-search]", state.filters.search, 60);
+      return;
+    }
+    if (["ntRegexPattern", "ntRegexFlags", "ntRegexText"].includes(event.target.id)) {
+      updateRegex();
+      updateRegexDom();
+    }
+  });
+
+  root.addEventListener("compositionend", (event) => {
+    if (event.target.id === "ntGlobalSearch") {
+      state.globalSearch = event.target.value;
+      if (state.activeTool === "dashboard") scheduleRenderWithFocus("global", "#ntGlobalSearch", state.globalSearch, 0);
+      return;
+    }
+    if (event.target.matches("[data-nt-filter-search]")) {
+      state.filters.search = event.target.value;
+      scheduleRenderWithFocus("filter", "[data-nt-filter-search]", state.filters.search, 0);
+    }
+  });
+
+  root.addEventListener("keydown", (event) => {
+    if (event.target.id === "ntGlobalSearch" && event.key === "Enter") {
+      const query = state.globalSearch.trim().toLowerCase();
+      const match = tools.find((tool) => `${tool.title} ${tool.desc}`.toLowerCase().includes(query));
+      if (match) setTool(match.id);
+    }
+  });
+
+  api.onNetToolsPing((event) => {
+    if (event.sessionId !== state.ping.sessionId && event.type !== "started") return;
+    if (event.type === "started") return;
+    if (event.stats) state.ping.stats = event.stats;
+    if (event.type === "reply" || event.type === "timeout" || event.type === "line") {
+      state.ping.lines.push({ type: event.type, text: event.line || event.message || "" });
+    }
+    if (event.type === "error") {
+      state.ping.lines.push({ type: "error", text: event.message || "Ping执行失败" });
+      state.ping.running = false;
+    }
+    if (event.type === "done") {
+      state.ping.running = false;
+      state.ping.lines.push({ type: "done", text: "Ping 结束。" });
+      const button = root.querySelector("[data-nt-action='ping-stop']");
+      if (button) button.outerHTML = `<button class="nt-btn nt-col-3" data-nt-action="ping-start">开始</button>`;
+    }
+    updatePingDom();
+  });
+
+  api.onOpenNetTools((toolId) => showNetTools(toolId || "dashboard"));
+  window.addEventListener("autowin:open-nettools", (event) => showNetTools(event.detail || "dashboard"));
+
+  new MutationObserver(syncThemeClass).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  new MutationObserver(() => {
+    const active = document.querySelector("#nettoolsView")?.classList.contains("active");
+    if (active && state.activeTool === "monitor") startMonitor();
+    if (!active) stopMonitor();
+  }).observe(document.querySelector("#nettoolsView"), { attributes: true, attributeFilter: ["class"] });
+
+  renderShell();
+  setTool("dashboard");
+  startClock();
+  loadWeather();
+})();

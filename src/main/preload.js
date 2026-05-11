@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 contextBridge.exposeInMainWorld("desktopAutopilot", {
   listWindows: () => ipcRenderer.invoke("windows:list"),
@@ -12,9 +12,22 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   exportLogs: () => ipcRenderer.invoke("logs:export"),
   readSandboxLog: (path) => ipcRenderer.invoke("sandboxLog:read", path),
   selectSandboxLog: () => ipcRenderer.invoke("sandboxLog:select"),
+  selectConfigDecryptFile: () => ipcRenderer.invoke("configDecrypt:select"),
+  decryptConfigFile: (path) => ipcRenderer.invoke("configDecrypt:decrypt", path),
+  saveConfigDecryptResult: (payload) => ipcRenderer.invoke("configDecrypt:save", payload),
+  getPathForFile: (file) => webUtils.getPathForFile(file),
   saveScript: (payload) => ipcRenderer.invoke("project:saveScript", payload),
   getAppInfo: () => ipcRenderer.invoke("app:info"),
   openExternalBrowser: (payload) => ipcRenderer.invoke("browser:openExternal", payload),
+  startNetToolsPing: (payload) => ipcRenderer.invoke("nettools:ping:start", payload),
+  stopNetToolsPing: (sessionId) => ipcRenderer.invoke("nettools:ping:stop", sessionId),
+  resolveNetToolsDns: (payload) => ipcRenderer.invoke("nettools:dns", payload),
+  scanNetToolsPorts: (payload) => ipcRenderer.invoke("nettools:ports", payload),
+  traceNetToolsRoute: (payload) => ipcRenderer.invoke("nettools:traceroute", payload),
+  getNetToolsNetworkStats: () => ipcRenderer.invoke("nettools:networkStats"),
+  runNetToolsSpeedTest: () => ipcRenderer.invoke("nettools:speedtest"),
+  getNetToolsWeather: () => ipcRenderer.invoke("nettools:weather"),
+  openNetToolsLink: (url) => ipcRenderer.invoke("nettools:openLink", url),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   setLanguage: (language) => ipcRenderer.invoke("language:set", language),
   setTheme: (theme) => ipcRenderer.invoke("settings:setTheme", theme),
@@ -46,6 +59,16 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
     const listener = () => callback();
     ipcRenderer.on("logs:updated", listener);
     return () => ipcRenderer.removeListener("logs:updated", listener);
+  },
+  onOpenNetTools: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("nettools:open", listener);
+    return () => ipcRenderer.removeListener("nettools:open", listener);
+  },
+  onNetToolsPing: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("nettools:ping:event", listener);
+    return () => ipcRenderer.removeListener("nettools:ping:event", listener);
   },
   onRecorderEvent: (callback) => {
     const listener = (_event, payload) => callback(payload);

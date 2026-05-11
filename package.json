@@ -1,6 +1,6 @@
 {
   "name": "autowin-studio",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "description": "AutoWin Studio 是一个中文 Windows 桌面应用自动化测试 IDE，支持 Electron、Qt、MFC、Win32 和 UI Automation 应用。",
   "main": "src/main/main.js",
   "author": "AutoWin Studio",

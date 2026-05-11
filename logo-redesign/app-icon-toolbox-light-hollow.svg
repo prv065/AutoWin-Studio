@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Light hollow toolbox icon</title>
+  <desc id="desc">A simple light toned toolbox logo with transparent hollow details.</desc>
+  <defs>
+    <linearGradient id="tile" x1="160" y1="120" x2="860" y2="920" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbffff"/>
+      <stop offset="0.55" stop-color="#dbf9fb"/>
+      <stop offset="1" stop-color="#98e4ec"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="350" y1="230" x2="680" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9be9ed"/>
+      <stop offset="1" stop-color="#45bbc6"/>
+    </linearGradient>
+    <linearGradient id="box" x1="230" y1="360" x2="800" y2="790" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f8ffff"/>
+      <stop offset="0.45" stop-color="#c9f5f7"/>
+      <stop offset="1" stop-color="#81dce6"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="26" stdDeviation="30" flood-color="#3197a2" flood-opacity="0.23"/>
+    </filter>
+    <mask id="cutouts">
+      <rect width="1024" height="1024" fill="white"/>
+      <rect x="426" y="292" width="172" height="68" rx="34" fill="black"/>
+      <path d="M252 524H772" stroke="black" stroke-width="22" stroke-linecap="round"/>
+      <rect x="475" y="466" width="74" height="112" rx="26" fill="black"/>
+      <path d="M420 674 610 484" stroke="black" stroke-width="58" stroke-linecap="round"/>
+      <circle cx="636" cy="458" r="52" fill="black"/>
+      <path d="M640 430 712 392 712 496 654 472Z" fill="white"/>
+    </mask>
+  </defs>
+
+  <g mask="url(#cutouts)">
+    <rect x="96" y="104" width="832" height="824" rx="188" fill="#68c9d4" opacity="0.28" filter="url(#shadow)"/>
+    <rect x="92" y="92" width="840" height="840" rx="190" fill="url(#tile)"/>
+    <rect x="113" y="113" width="798" height="798" rx="176" fill="none" stroke="#ffffff" stroke-width="18" opacity="0.72"/>
+    <rect x="132" y="132" width="760" height="760" rx="162" fill="none" stroke="#62c6cf" stroke-width="12" opacity="0.58"/>
+
+    <rect x="352" y="236" width="320" height="200" rx="80" fill="url(#handle)"/>
+    <rect x="382" y="266" width="260" height="146" rx="60" fill="none" stroke="#ffffff" stroke-width="12" opacity="0.48"/>
+
+    <rect x="220" y="376" width="584" height="392" rx="86" fill="url(#box)"/>
+    <rect x="220" y="376" width="584" height="392" rx="86" fill="none" stroke="#44b9c3" stroke-width="22"/>
+    <path d="M224 496H800" stroke="#ffffff" stroke-width="28" opacity="0.58"/>
+    <rect x="432" y="454" width="160" height="138" rx="38" fill="#dffbfc" stroke="#4dbdc6" stroke-width="18"/>
+    <circle cx="636" cy="458" r="74" fill="none" stroke="#4dbdc6" stroke-width="18" opacity="0.78"/>
+  </g>
+</svg>
