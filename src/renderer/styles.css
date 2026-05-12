@@ -1362,6 +1362,12 @@ h2 {
   font-size: 14px;
 }
 
+.helm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .helm-field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1437,6 +1443,93 @@ h2 {
 
 .helm-toggle input {
   accent-color: var(--suite-primary);
+}
+
+.helm-wide-toggle {
+  align-self: end;
+  min-height: 34px;
+}
+
+.helm-info-line {
+  padding: 9px 11px;
+  border: 1px solid var(--suite-line);
+  border-radius: 7px;
+  background: var(--suite-panel-2);
+  color: var(--suite-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.helm-info-line.wide {
+  grid-column: 1 / -1;
+}
+
+.helm-validation {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--suite-line);
+  border-radius: 8px;
+  background: var(--suite-panel-2);
+}
+
+.helm-validation.ok {
+  border-color: rgba(31, 122, 77, 0.45);
+}
+
+.helm-validation.error {
+  border-color: rgba(198, 77, 46, 0.5);
+}
+
+.helm-validation.loading {
+  border-color: color-mix(in srgb, var(--suite-primary) 45%, var(--suite-line));
+}
+
+.helm-validation > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.helm-validation strong {
+  color: var(--suite-primary);
+}
+
+.helm-error-list {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px dashed var(--suite-line);
+  border-radius: 7px;
+}
+
+.helm-validation span,
+.helm-validation p {
+  margin: 0;
+  color: var(--suite-muted);
+  font-size: 12px;
+}
+
+.helm-validation code,
+.helm-validation pre {
+  border: 1px solid var(--suite-line);
+  border-radius: 7px;
+  background: var(--suite-code-bg);
+  color: var(--suite-code-text);
+  font-family: "Cascadia Code", Consolas, monospace;
+}
+
+.helm-validation code {
+  padding: 8px;
+  overflow-wrap: anywhere;
+}
+
+.helm-validation pre {
+  max-height: 220px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  white-space: pre-wrap;
 }
 
 .helm-output-panel {

@@ -77,7 +77,7 @@ OpstTools 集中运维排障功能，界面与 NetTools 保持一致：
 - 沙箱日志分析：读取 Windows 沙箱 `main.log`，分析关键流程节点，支持实时刷新。
 - 配置文件解密：支持按钮选择和拖拽上传，自动识别 XOR、Base64、AES-256-CBC、3DES-CBC、SM4-CBC 等算法。
 - Linux 常见命令库：按首字母排序，支持搜索、首字母筛选、单列列表、每页数量设置、动态分页和详情展开。
-- Helm Chart 生成器：通过表单配置基础信息、镜像、Deployment、Service、Ingress、ConfigMap、Secret、资源限制、健康检查和 HPA，实时生成 Chart 文件和 YAML 预览。
+- Helm Chart 生成器：通过表单配置基础信息、镜像、Deployment、Service、Ingress、ConfigMap、Secret、资源限制、健康检查和 HPA，实时生成 Chart 文件和 YAML 预览；支持导入已有 Kubernetes YAML 自动提取常见字段、多环境 `values-dev/test/prod.yaml`、模板变量化档位，并可调用本机 `helm lint/template/package` 做校验和打包。
 
 Linux 命令库详情包括：
 
@@ -87,6 +87,99 @@ Linux 命令库详情包括：
 - 软件包名称。
 - CentOS/RHEL 的 `yum` 安装命令。
 - Ubuntu/Debian 的 `apt` 安装命令。
+
+## 跨平台功能盘点与 Linux 筛选
+
+当前主线以 Windows 桌面版为基准。Linux/Ubuntu 版本不需要一次性完整复刻 Windows 桌面自动化能力，建议先筛选出可低成本复用或少量适配即可运行的功能，先做一个 Ubuntu 可用版。
+
+状态说明：
+
+- Windows 状态：`已实现` 表示当前 Windows 版已有对应能力。
+- Linux 筛选：`一期保留` 表示 Ubuntu 首版建议实现；`一期适配` 表示可做，但需要替换系统命令或运行时；`二期增强` 表示可做但不放进首版；`暂缓` 表示 Linux 成本较高或场景不匹配。
+
+### 基础框架与通用能力
+
+| 功能 | 细节 | Windows 状态 | Linux/Ubuntu 筛选 | 备注 |
+| --- | --- | --- | --- | --- |
+| Electron 桌面壳 | 主窗口、顶部菜单、左侧固定导航、右侧工作区 | 已实现 | 一期保留 | Electron 可跨平台复用 |
+| 首页 | 产品入口、工具箱卡片、实时天气入口 | 已实现 | 一期保留 | 天气依赖网络和定位能力 |
+| 主题 | 浅色、深色、跟随系统，代码区和终端输出跟随主题 | 已实现 | 一期保留 | 纯前端能力 |
+| 多语言 | 简体中文、英文菜单和帮助文案 | 已实现 | 一期保留 | 纯前端能力 |
+| 帮助文档 | 快速指南、功能指南、运行环境、日志、授权、关于 | 已实现 | 一期保留 | 需要补充 Linux 差异说明 |
+| 日志页 | 查看、复制、清空、导出诊断日志 | 已实现 | 一期保留 | 日志路径按平台适配 |
+| 授权激活 | 激活、到期时间、剩余天数、永久授权、移除授权、更换激活 | 已实现 | 一期保留 | Electron 本地存储可复用 |
+| GUI 打包工具 | 自定义版本、分支、名称、图标、输出目录、产物类型、打开产物路径 | 已实现 | 二期增强 | Linux 需支持 `.deb` / `.AppImage` 和 PNG 图标 |
+| 命令行打包 | `npm run dist` 生成 Windows 安装包和便携包 | 已实现 | 一期适配 | 需要新增 electron-builder 的 Linux target |
+| 运行状态检查 | 检查 Python、pywinauto、uiautomation、pynput 等 | 已实现 | 一期适配 | Linux 检查项要换成 Python3、xdotool/AT-SPI/helm/traceroute 等 |
+
+### TestTools
+
+| 功能 | 细节 | Windows 状态 | Linux/Ubuntu 筛选 | 备注 |
+| --- | --- | --- | --- | --- |
+| TestTools 首页 | 工具卡片、统一搜索、统一布局、小图标 | 已实现 | 一期保留 | 纯前端能力 |
+| 工作台 | 目标窗口选择、刷新、检查、元素树、操作步骤、Python 脚本生成 | 已实现 | 暂缓 | Windows 依赖 UIA/Win32；Linux 需 X11/AT-SPI/Wayland 适配 |
+| 目标窗口刷新/检查 | 枚举窗口、读取窗口信息、刷新目标状态 | 已实现 | 暂缓 | Linux 可用 `wmctrl`/`xdotool` 做部分窗口枚举，但 Wayland 限制较多 |
+| 元素树 | 读取控件名称、类型、层级、坐标、定位信息 | 已实现 | 暂缓 | Linux 需接入 AT-SPI，无障碍权限和桌面环境差异较大 |
+| 操作步骤 | 点击、输入、按键、等待、断言等步骤编辑 | 已实现 | 二期增强 | 前端可复用，执行器需 Linux provider |
+| Python 脚本生成 | 根据操作步骤生成自动化脚本 | 已实现 | 二期增强 | 需要区分 Windows UIA 脚本和 Linux 脚本模板 |
+| 拾取元素 | 进入拾取模式，获取控件信息但不污染录制步骤 | 已实现 | 暂缓 | 与 Linux 元素树同样依赖 AT-SPI/窗口系统 |
+| 浏览器调试 | 内嵌 Chromium 调试页面，支持外部 IE/Chrome/Firefox | 已实现 | 一期适配 | Linux 保留 Chromium/Chrome/Firefox；IE 入口隐藏或置灰 |
+| Agent 助手 | 导出脚本上下文、Playwright 片段和 agent 提示词 | 已实现 | 一期保留 | 纯前端文本生成能力 |
+| TestTools 返回按钮 | 下钻页返回 TestTools 首页 | 已实现 | 一期保留 | 纯前端能力 |
+
+### NetTools
+
+| 功能 | 细节 | Windows 状态 | Linux/Ubuntu 筛选 | 备注 |
+| --- | --- | --- | --- | --- |
+| NetTools 首页 | 工具分组、顶部搜索、左侧工具菜单、小图标 | 已实现 | 一期保留 | 纯前端能力 |
+| Ping 工具 | SSE 流式实时输出，自定义次数，统计已发送、已接收、丢包率、最小/平均/最大延迟 | 已实现 | 一期适配 | Windows 用 `ping -n`；Linux 用 `ping -c`，输出解析需分平台 |
+| DNS 查询 | A、AAAA、CNAME、MX、TXT、NS、SOA、PTR，支持指定 DNS 服务器，显示解析服务器 | 已实现 | 一期适配 | 可优先用 Node DNS；指定服务器可用 `dig @server` 或自定义 resolver |
+| 端口扫描 | 内置常用端口库，自定义端口扫描，展示开放/关闭状态 | 已实现 | 一期保留 | TCP 连接扫描基本跨平台 |
+| 常用端口库 | 36 个常见端口速查 | 已实现 | 一期保留 | 纯数据能力 |
+| Traceroute | 可视化路由追踪，展示跳数和延迟 | 已实现 | 二期增强 | Windows 用 `tracert`；Linux 用 `traceroute` 或 `tracepath` |
+| MAC 查询 | 内置 OUI 厂商数据库，查询厂商信息 | 已实现 | 一期保留 | 纯数据能力 |
+| 子网划分工具 | CIDR 自动计算、子网分配、地址数量 | 已实现 | 一期保留 | 纯前端计算 |
+| IP 子网计算器 | 网络地址、广播地址、可用范围、掩码、通配符 | 已实现 | 一期保留 | 纯前端计算 |
+| IP 计算器 | 十进制、十六进制、二进制、反向解析等换算 | 已实现 | 一期保留 | 纯前端计算 |
+| 配置生成器 | Cisco、华为、H3C 配置模板生成 | 已实现 | 一期保留 | 纯前端模板能力 |
+| RFC 文档库 | 15 个常用 RFC 快速参考、搜索、详情 | 已实现 | 一期保留 | 纯数据能力 |
+| HTTP 状态码 | 完整状态码参考手册、分类查看、搜索 | 已实现 | 一期保留 | 纯数据能力 |
+| 正则表达式测试 | 实时匹配、常用模板、结果高亮 | 已实现 | 一期保留 | JavaScript 正则跨平台 |
+| 网络监控 | 接口状态、设备状态、实时流量图表 | 已实现 | 二期增强 | Linux 可读 `/proc/net/dev`，设备状态可用 `ip`/`nmcli` |
+| 测网速 | 本地 IP、运营商、带宽、上传速度、下载速度，单位 MB/s | 已实现 | 一期保留 | 依赖外部测速接口，注意网络可用性 |
+| 实时天气 | 自动定位显示城市、温度、天气、湿度、风速 | 已实现 | 一期保留 | 已放到首页，跨平台复用 |
+
+### OpstTools
+
+| 功能 | 细节 | Windows 状态 | Linux/Ubuntu 筛选 | 备注 |
+| --- | --- | --- | --- | --- |
+| OpstTools 首页 | 工具卡片、统一搜索、左侧工具菜单、小图标 | 已实现 | 一期保留 | 纯前端能力 |
+| 沙箱日志分析 | 读取 Windows 沙箱 `main.log`，分析关键流程节点，实时刷新 | 已实现 | 暂缓 | Windows 沙箱为 Windows 场景；Linux 可另开系统日志分析功能 |
+| 配置文件解密 | 文件选择、拖拽上传，识别 XOR、Base64、AES-256-CBC、3DES-CBC、SM4-CBC | 已实现 | 一期保留 | 文件读取和加解密逻辑可跨平台 |
+| Linux 常见命令库 | 搜索、首字母筛选、分页、单列详情、参数、示例、yum/apt 安装命令 | 已实现 | 一期保留 | Linux 版重点保留 |
+| Helm Chart 生成器 | 表单生成 Chart、导入 YAML、多环境 values、模板变量化、helm lint/template/package | 已实现 | 一期适配 | 本机需安装 `helm` 并加入 PATH |
+| Helm YAML 导入 | 导入已有 Kubernetes YAML，提取镜像、副本、端口、Ingress、环境变量 | 已实现 | 一期保留 | 前端解析和表单映射可复用 |
+| Helm 本机命令 | 调用 `helm lint`、`helm template`、`helm package` 并展示错误定位 | 已实现 | 一期适配 | Linux 调用更自然，但要检测 helm 是否安装 |
+| OpstTools 返回按钮 | 下钻页返回 OpstTools 首页 | 已实现 | 一期保留 | 纯前端能力 |
+
+### Ubuntu 首版建议范围
+
+Ubuntu 首版建议先保留这些功能：
+
+- 基础框架：首页、主题、多语言、帮助、日志、授权、左侧固定导航、状态卡。
+- TestTools：TestTools 首页、浏览器调试的 Chromium/Chrome/Firefox、Agent 助手；工作台和拾取元素先只展示“Linux 版暂未开放”。
+- NetTools：Ping、DNS、端口扫描、MAC 查询、子网划分、IP 计算器、配置生成器、RFC、HTTP 状态码、正则测试、常用端口、测速、首页天气。
+- OpstTools：配置文件解密、Linux 常见命令库、Helm Chart 生成器。
+- 运行状态：先检查 Node/Electron、Python3、helm、ping、dig/nslookup、traceroute/tracepath 等 Linux 依赖。
+- 打包：优先输出 `.AppImage`，再补 `.deb`。
+
+Ubuntu 首版建议暂缓这些功能：
+
+- Windows 桌面自动化完整工作台。
+- 元素树、拾取元素、UIA/Win32 控件定位。
+- Windows 沙箱日志分析。
+- 高级网络监控中的设备状态细节。
+- IE 外部浏览器调试入口。
 
 ## 主题与菜单
 

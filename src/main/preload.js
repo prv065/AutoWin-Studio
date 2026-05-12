@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   selectConfigDecryptFile: () => ipcRenderer.invoke("configDecrypt:select"),
   decryptConfigFile: (path) => ipcRenderer.invoke("configDecrypt:decrypt", path),
   saveConfigDecryptResult: (payload) => ipcRenderer.invoke("configDecrypt:save", payload),
+  selectHelmYaml: () => ipcRenderer.invoke("helm:selectYaml"),
+  runHelmCommand: (payload) => ipcRenderer.invoke("helm:run", payload),
   getPathForFile: (file) => webUtils.getPathForFile(file),
   saveScript: (payload) => ipcRenderer.invoke("project:saveScript", payload),
   getAppInfo: () => ipcRenderer.invoke("app:info"),
