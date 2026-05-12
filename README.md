@@ -33,7 +33,7 @@ npm run dev
 - 打开 NetTools：进入网络工具箱。
 - TestTools：自动化测试相关功能集合。
 - NetTools：网络诊断、网络计算和速查工具集合。
-- OpstTools：运维排障、配置解密和 Linux 命令库。
+- OpstTools：运维排障、配置解密、Linux 命令库和 Helm Chart 生成器。
 - 运行状态：检查 Python 运行时和自动化依赖。
 - 实时天气：自动定位并展示城市、温度、天气、湿度和风速；天气入口已从 NetTools 移到首页。
 
@@ -77,6 +77,7 @@ OpstTools 集中运维排障功能，界面与 NetTools 保持一致：
 - 沙箱日志分析：读取 Windows 沙箱 `main.log`，分析关键流程节点，支持实时刷新。
 - 配置文件解密：支持按钮选择和拖拽上传，自动识别 XOR、Base64、AES-256-CBC、3DES-CBC、SM4-CBC 等算法。
 - Linux 常见命令库：按首字母排序，支持搜索、首字母筛选、单列列表、每页数量设置、动态分页和详情展开。
+- Helm Chart 生成器：通过表单配置基础信息、镜像、Deployment、Service、Ingress、ConfigMap、Secret、资源限制、健康检查和 HPA，实时生成 Chart 文件和 YAML 预览。
 
 Linux 命令库详情包括：
 

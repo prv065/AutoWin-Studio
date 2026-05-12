@@ -94,7 +94,7 @@ const i18n = {
     coreFeatures: "核心能力",
     aboutFeatureDesktop: "TestTools 集成工作台、拾取元素、浏览器调试和 Agent 助手。",
     aboutFeatureSandbox: "NetTools 集成 Ping、DNS、端口扫描、Traceroute、测速、监控和网络参考。",
-    aboutFeatureBrowser: "OpstTools 集成沙箱日志分析、配置文件解密和 Linux 常见命令库。",
+    aboutFeatureBrowser: "OpstTools 集成沙箱日志分析、配置文件解密、Linux 常见命令库和 Helm Chart 生成器。",
     aboutFeatureAgent: "固定左侧导航、首页天气、主题跟随和统一工具箱搜索。",
     close: "关闭",
     runDoctorFromHelp: "检查运行环境",
@@ -228,6 +228,7 @@ const i18n = {
         <li>沙箱日志分析支持读取 Windows 沙箱 main.log 并定位关键流程节点。</li>
         <li>配置文件解密支持选择文件和拖拽上传，自动识别多种常见编码/加密格式。</li>
         <li>Linux 常见命令库支持单列浏览、每页数量设置、动态分页、搜索、首字母筛选、参数说明、示例和 yum/apt 安装命令。</li>
+        <li>Helm Chart 生成器支持通过表单生成 Chart.yaml、values.yaml、Deployment、Service、Ingress、ConfigMap、Secret、HPA 和 NOTES 模板。</li>
       </ul>
       <h3>授权管理</h3>
       <ul>
@@ -331,7 +332,7 @@ const i18n = {
     coreFeatures: "Core Features",
     aboutFeatureDesktop: "TestTools combines Workspace, Pick Element, Browser Lab, and Agent Kit.",
     aboutFeatureSandbox: "NetTools combines Ping, DNS, port scan, Traceroute, speed test, monitoring, and references.",
-    aboutFeatureBrowser: "OpstTools combines sandbox log analysis, config decryption, and the Linux command library.",
+    aboutFeatureBrowser: "OpstTools combines sandbox log analysis, config decryption, the Linux command library, and the Helm Chart generator.",
     aboutFeatureAgent: "Fixed left navigation, Home weather, theme support, and unified suite search.",
     close: "Close",
     runDoctorFromHelp: "Check Runtime",
@@ -465,6 +466,7 @@ const i18n = {
         <li>Sandbox log analysis reads Windows sandbox main.log and highlights key flow checkpoints.</li>
         <li>Config decryption supports file selection and drag-and-drop with automatic format detection.</li>
         <li>The Linux command library supports one-column browsing, page-size selection, dynamic pagination, search, first-letter filters, parameters, examples, and yum/apt install commands.</li>
+        <li>The Helm Chart generator creates Chart.yaml, values.yaml, Deployment, Service, Ingress, ConfigMap, Secret, HPA, and NOTES templates from a controlled form.</li>
       </ul>
       <h3>License management</h3>
       <ul>
@@ -496,7 +498,48 @@ const state = {
   browser: { url: "https://example.com", engine: "chromium" },
   homeWeather: { loading: false, data: null },
   testTools: { search: "" },
-  opsTools: { active: "dashboard", search: "", linux: { search: "", letter: "全部", page: 1, selected: "ls", pageSize: 10 } },
+  opsTools: {
+    active: "dashboard",
+    search: "",
+    linux: { search: "", letter: "全部", page: 1, selected: "ls", pageSize: 10 },
+    helm: {
+      chartName: "my-app",
+      namespace: "default",
+      chartVersion: "0.1.0",
+      appVersion: "1.0.0",
+      description: "A Helm chart for Kubernetes",
+      imageRepository: "nginx",
+      imageTag: "1.25",
+      pullPolicy: "IfNotPresent",
+      imagePullSecrets: "",
+      replicas: 2,
+      containerPort: 80,
+      serviceEnabled: true,
+      serviceType: "ClusterIP",
+      servicePort: 80,
+      ingressEnabled: false,
+      ingressClassName: "nginx",
+      ingressHost: "app.example.com",
+      ingressPath: "/",
+      ingressTls: false,
+      configMapEnabled: true,
+      envText: "APP_ENV=prod\nLOG_LEVEL=info",
+      secretEnabled: false,
+      secretText: "PASSWORD=change-me",
+      resourcesEnabled: true,
+      cpuRequest: "100m",
+      memoryRequest: "128Mi",
+      cpuLimit: "500m",
+      memoryLimit: "512Mi",
+      probesEnabled: true,
+      probePath: "/",
+      hpaEnabled: false,
+      minReplicas: 2,
+      maxReplicas: 5,
+      cpuTarget: 70,
+      selectedFile: "values.yaml"
+    }
+  },
   statusKey: { title: "idle", text: "ready" }
 };
 
@@ -603,7 +646,8 @@ const suiteIcons = {
   agent: `<path d="M12 4a4 4 0 0 1 4 4v2h1a2 2 0 0 1 2 2v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a2 2 0 0 1 2-2h1V8a4 4 0 0 1 4-4Z"></path><path d="M9 15h.01M15 15h.01"></path>`,
   sandboxLogs: `<path d="M5 4h14v16H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path>`,
   configDecrypt: `<path d="M7 11V8a5 5 0 0 1 10 0v3"></path><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M12 15v2"></path>`,
-  linux: `<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m7 10 3 2-3 2M12 15h5"></path>`
+  linux: `<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m7 10 3 2-3 2M12 15h5"></path>`,
+  helm: `<path d="M5 7h14l-2 12H7L5 7Z"></path><path d="M8 7V5h8v2"></path><path d="M9 11h6M10 15h4"></path>`
 };
 
 const testTools = [
@@ -616,7 +660,8 @@ const testTools = [
 const opsTools = [
   { id: "sandboxLogs", title: "沙箱日志分析", view: "sandboxLogs", icon: "sandboxLogs", tag: "日志诊断", desc: "解析 Windows 沙箱关键流程节点，快速定位启动、策略和退出问题。" },
   { id: "configDecrypt", title: "配置文件解密", view: "configDecrypt", icon: "configDecrypt", tag: "配置排障", desc: "解密 local.conf、SpaceData、sdp 等客户端配置与缓存文件。" },
-  { id: "linux", title: "Linux 常见命令", icon: "linux", tag: "命令速查", desc: "按首字母浏览 Linux 常用命令，查看参数、示例和 yum/apt 安装方式。" }
+  { id: "linux", title: "Linux 常见命令", icon: "linux", tag: "命令速查", desc: "按首字母浏览 Linux 常用命令，查看参数、示例和 yum/apt 安装方式。" },
+  { id: "helm", title: "Helm Chart 生成器", icon: "helm", tag: "K8s 交付", desc: "通过表单生成 Chart.yaml、values.yaml 和常用 Kubernetes 模板。" }
 ];
 
 const linuxCommands = [
@@ -749,7 +794,7 @@ function openOpsToolsFromMenu(value = "dashboard") {
     switchView(value);
     return;
   }
-  state.opsTools.active = value === "linux" ? "linux" : "dashboard";
+  state.opsTools.active = ["linux", "helm"].includes(value) ? value : "dashboard";
   switchView("opstools");
 }
 
@@ -893,8 +938,9 @@ function renderTestTools() {
 function renderOpsTools() {
   if (!els.opstoolsApp) return;
   const active = state.opsTools.active || "dashboard";
-  const searchValue = active === "linux" ? state.opsTools.linux.search : state.opsTools.search;
-  const title = active === "linux" ? "Linux 常见命令" : "OpstTools";
+  const searchValue = active === "linux" ? state.opsTools.linux.search : active === "helm" ? "" : state.opsTools.search;
+  const title = active === "linux" ? "Linux 常见命令" : active === "helm" ? "Helm Chart 生成器" : "OpstTools";
+  const searchPlaceholder = active === "linux" ? "搜索 Linux 命令、参数或示例..." : active === "helm" ? "修改表单后实时生成 Helm Chart..." : "搜索运维工具...";
   els.opstoolsApp.innerHTML = `
     <aside class="suite-sidebar">
       <div class="suite-brand">
@@ -905,18 +951,18 @@ function renderOpsTools() {
         <button class="suite-nav-btn ${active === "dashboard" ? "active" : ""}" data-ops-tool="dashboard">${suiteIcon("dashboard")} 首页</button>
         ${opsTools.map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""}" data-ops-tool="${tool.id}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
       </nav>
-      <div class="suite-status"><strong>运维套件</strong><span>日志 / 解密 / Linux 命令</span></div>
+      <div class="suite-status"><strong>运维套件</strong><span>日志 / 解密 / Linux / Helm</span></div>
     </aside>
     <main class="suite-main">
       <header class="suite-topbar">
         <div class="suite-search-wrap">
-          <input id="opsToolsSearch" class="suite-search" value="${escapeAttr(searchValue)}" placeholder="${active === "linux" ? "搜索 Linux 命令、参数或示例..." : "搜索运维工具..."}" />
+          <input id="opsToolsSearch" class="suite-search" value="${escapeAttr(searchValue)}" placeholder="${searchPlaceholder}" ${active === "helm" ? "readonly" : ""} />
         </div>
         ${active !== "dashboard" ? `<button class="suite-back-btn" data-ops-tool="dashboard">${suiteIcon("back")} ${t("backToOpsTools")}</button>` : `<span></span>`}
         <span class="suite-pill">${escapeHtml(title)}</span>
       </header>
       <div class="suite-content">
-        ${active === "linux" ? renderLinuxCommands() : renderOpsDashboard(title)}
+        ${active === "linux" ? renderLinuxCommands() : active === "helm" ? renderHelmGenerator() : renderOpsDashboard(title)}
       </div>
     </main>
   `;
@@ -957,6 +1003,502 @@ function renderOpsDashboard() {
       </aside>
     </div>
   `;
+}
+
+function safeK8sName(value, fallback = "my-app") {
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 53)
+    .replace(/-+$/g, "");
+  return normalized || fallback;
+}
+
+function parseKeyValueLines(text) {
+  return String(text || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const index = line.indexOf("=");
+      if (index < 0) return { name: safeK8sName(line, "KEY").toUpperCase().replace(/-/g, "_"), value: "" };
+      return {
+        name: line.slice(0, index).trim().replace(/[^A-Za-z0-9_]/g, "_").toUpperCase() || "KEY",
+        value: line.slice(index + 1).trim()
+      };
+    });
+}
+
+function yamlValue(value) {
+  const text = String(value ?? "");
+  if (!text) return '""';
+  if (/^(true|false|null)$/i.test(text)) return JSON.stringify(text);
+  if (/^-?\d+(?:\.\d+)?$/.test(text)) return JSON.stringify(text);
+  if (/^[A-Za-z0-9._/@:-]+$/.test(text)) return text;
+  return JSON.stringify(text);
+}
+
+function yamlPairList(items, emptyIndent = "[]") {
+  if (!items.length) return emptyIndent;
+  return items.map((item) => `  - name: ${item.name}\n    value: ${JSON.stringify(item.value)}`).join("\n");
+}
+
+function yamlNestedPairList(items) {
+  if (!items.length) return "    []";
+  return yamlPairList(items).replace(/^/gm, "  ");
+}
+
+function helmValuesYaml(helm) {
+  const env = parseKeyValueLines(helm.envText);
+  const secret = parseKeyValueLines(helm.secretText);
+  const imagePullSecrets = String(helm.imagePullSecrets || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return `replicaCount: ${Number(helm.replicas) || 1}
+
+nameOverride: ""
+fullnameOverride: ""
+namespace: ${yamlValue(helm.namespace)}
+
+image:
+  repository: ${yamlValue(helm.imageRepository)}
+  tag: ${JSON.stringify(String(helm.imageTag || ""))}
+  pullPolicy: ${yamlValue(helm.pullPolicy)}
+
+imagePullSecrets:${imagePullSecrets.length ? `\n${imagePullSecrets.map((item) => `  - name: ${item}`).join("\n")}` : " []"}
+
+containerPort: ${Number(helm.containerPort) || 80}
+
+service:
+  enabled: ${Boolean(helm.serviceEnabled)}
+  type: ${yamlValue(helm.serviceType)}
+  port: ${Number(helm.servicePort) || 80}
+
+ingress:
+  enabled: ${Boolean(helm.ingressEnabled)}
+  className: ${JSON.stringify(String(helm.ingressClassName || ""))}
+  host: ${yamlValue(helm.ingressHost)}
+  path: ${yamlValue(helm.ingressPath || "/")}
+  tls: ${Boolean(helm.ingressTls)}
+
+env:${env.length ? `\n${yamlPairList(env)}` : " []"}
+
+configMap:
+  enabled: ${Boolean(helm.configMapEnabled)}
+  data:
+${yamlNestedPairList(env)}
+
+secret:
+  enabled: ${Boolean(helm.secretEnabled)}
+  stringData:
+${yamlNestedPairList(secret)}
+
+resources:
+  enabled: ${Boolean(helm.resourcesEnabled)}
+  requests:
+    cpu: ${yamlValue(helm.cpuRequest)}
+    memory: ${yamlValue(helm.memoryRequest)}
+  limits:
+    cpu: ${yamlValue(helm.cpuLimit)}
+    memory: ${yamlValue(helm.memoryLimit)}
+
+probes:
+  enabled: ${Boolean(helm.probesEnabled)}
+  path: ${yamlValue(helm.probePath || "/")}
+
+autoscaling:
+  enabled: ${Boolean(helm.hpaEnabled)}
+  minReplicas: ${Number(helm.minReplicas) || 1}
+  maxReplicas: ${Number(helm.maxReplicas) || 5}
+  targetCPUUtilizationPercentage: ${Number(helm.cpuTarget) || 70}
+`;
+}
+
+function helmChartFiles() {
+  const helm = state.opsTools.helm;
+  const chartName = safeK8sName(helm.chartName);
+  const releaseName = `{{ include "${chartName}.fullname" . }}`;
+  const labels = `{{- include "${chartName}.labels" . | nindent 4 }}`;
+  const selectorLabels = `{{- include "${chartName}.selectorLabels" . | nindent 6 }}`;
+  const podLabels = `{{- include "${chartName}.selectorLabels" . | nindent 8 }}`;
+  return {
+    "Chart.yaml": `apiVersion: v2
+name: ${chartName}
+description: ${yamlValue(helm.description || "A Helm chart for Kubernetes")}
+type: application
+version: ${helm.chartVersion || "0.1.0"}
+appVersion: ${JSON.stringify(String(helm.appVersion || "1.0.0"))}
+`,
+    "values.yaml": helmValuesYaml(helm),
+    "templates/_helpers.tpl": `{{/*
+Expand the name of the chart.
+*/}}
+{{- define "${chartName}.name" -}}
+{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
+Create a default fully qualified app name.
+*/}}
+{{- define "${chartName}.fullname" -}}
+{{- if .Values.fullnameOverride }}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" }}
+{{- else }}
+{{- printf "%s-%s" .Release.Name (include "${chartName}.name" .) | trunc 63 | trimSuffix "-" }}
+{{- end }}
+{{- end }}
+
+{{/*
+Common labels.
+*/}}
+{{- define "${chartName}.labels" -}}
+helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
+{{ include "${chartName}.selectorLabels" . }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}
+
+{{/*
+Selector labels.
+*/}}
+{{- define "${chartName}.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "${chartName}.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end }}
+`,
+    "templates/deployment.yaml": `apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ${releaseName}
+  namespace: {{ .Values.namespace }}
+  labels:
+${labels}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+${selectorLabels}
+  template:
+    metadata:
+      labels:
+${podLabels}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.containerPort }}
+              protocol: TCP
+          {{- if .Values.env }}
+          env:
+            {{- toYaml .Values.env | nindent 12 }}
+          {{- end }}
+          {{- if or .Values.configMap.enabled .Values.secret.enabled }}
+          envFrom:
+            {{- if .Values.configMap.enabled }}
+            - configMapRef:
+                name: ${releaseName}
+            {{- end }}
+            {{- if .Values.secret.enabled }}
+            - secretRef:
+                name: ${releaseName}
+            {{- end }}
+          {{- end }}
+          {{- if .Values.resources.enabled }}
+          resources:
+            requests:
+              {{- toYaml .Values.resources.requests | nindent 14 }}
+            limits:
+              {{- toYaml .Values.resources.limits | nindent 14 }}
+          {{- end }}
+          {{- if .Values.probes.enabled }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.path }}
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.path }}
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          {{- end }}
+`,
+    "templates/service.yaml": `{{- if .Values.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${releaseName}
+  namespace: {{ .Values.namespace }}
+  labels:
+${labels}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "${chartName}.selectorLabels" . | nindent 4 }}
+{{- end }}
+`,
+    "templates/ingress.yaml": `{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ${releaseName}
+  namespace: {{ .Values.namespace }}
+  labels:
+${labels}
+spec:
+  {{- if .Values.ingress.className }}
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- end }}
+  {{- if .Values.ingress.tls }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.host }}
+      secretName: {{ include "${chartName}.fullname" . }}-tls
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: {{ .Values.ingress.path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: ${releaseName}
+                port:
+                  number: {{ .Values.service.port }}
+{{- end }}
+`,
+    "templates/configmap.yaml": `{{- if .Values.configMap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ${releaseName}
+  namespace: {{ .Values.namespace }}
+  labels:
+${labels}
+data:
+{{- range .Values.configMap.data }}
+  {{ .name }}: {{ .value | quote }}
+{{- end }}
+{{- end }}
+`,
+    "templates/secret.yaml": `{{- if .Values.secret.enabled }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ${releaseName}
+  namespace: {{ .Values.namespace }}
+  labels:
+${labels}
+type: Opaque
+stringData:
+{{- range .Values.secret.stringData }}
+  {{ .name }}: {{ .value | quote }}
+{{- end }}
+{{- end }}
+`,
+    "templates/hpa.yaml": `{{- if .Values.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: ${releaseName}
+  namespace: {{ .Values.namespace }}
+  labels:
+${labels}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ${releaseName}
+  minReplicas: {{ .Values.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}
+`,
+    "templates/NOTES.txt": `1. Get the application URL:
+{{- if .Values.ingress.enabled }}
+  https://{{ .Values.ingress.host }}{{ .Values.ingress.path }}
+{{- else if eq .Values.service.type "NodePort" }}
+  kubectl get svc -n {{ .Values.namespace }} ${releaseName}
+{{- else }}
+  kubectl port-forward -n {{ .Values.namespace }} svc/${releaseName} 8080:{{ .Values.service.port }}
+{{- end }}
+`
+  };
+}
+
+function renderHelmGenerator() {
+  const helm = state.opsTools.helm;
+  const files = helmChartFiles();
+  if (!files[helm.selectedFile]) helm.selectedFile = Object.keys(files)[0];
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("helm")}</div>
+      <div><h2>Helm Chart 生成器</h2><p>第一期支持用表单生成 Chart.yaml、values.yaml 和常用 Kubernetes 模板。</p></div>
+    </div>
+    <div class="helm-workbench">
+      <section class="suite-panel helm-form-panel">
+        <div class="helm-form-section">
+          <h3>基础信息</h3>
+          <div class="helm-field-grid">
+            ${helmInput("chartName", "Chart 名称", helm.chartName)}
+            ${helmInput("namespace", "命名空间", helm.namespace)}
+            ${helmInput("chartVersion", "Chart 版本", helm.chartVersion)}
+            ${helmInput("appVersion", "App 版本", helm.appVersion)}
+            ${helmInput("description", "描述", helm.description, "wide")}
+          </div>
+        </div>
+        <div class="helm-form-section">
+          <h3>镜像与工作负载</h3>
+          <div class="helm-field-grid">
+            ${helmInput("imageRepository", "镜像地址", helm.imageRepository)}
+            ${helmInput("imageTag", "镜像 Tag", helm.imageTag)}
+            ${helmSelect("pullPolicy", "拉取策略", helm.pullPolicy, ["IfNotPresent", "Always", "Never"])}
+            ${helmInput("imagePullSecrets", "镜像凭据", helm.imagePullSecrets, "", "多个用英文逗号分隔")}
+            ${helmInput("replicas", "副本数", helm.replicas, "", "", "number")}
+            ${helmInput("containerPort", "容器端口", helm.containerPort, "", "", "number")}
+          </div>
+        </div>
+        <div class="helm-form-section">
+          <h3>Service 与 Ingress</h3>
+          <div class="helm-toggle-row">
+            ${helmToggle("serviceEnabled", "生成 Service", helm.serviceEnabled)}
+            ${helmToggle("ingressEnabled", "生成 Ingress", helm.ingressEnabled)}
+            ${helmToggle("ingressTls", "Ingress TLS", helm.ingressTls)}
+          </div>
+          <div class="helm-field-grid">
+            ${helmSelect("serviceType", "Service 类型", helm.serviceType, ["ClusterIP", "NodePort", "LoadBalancer"])}
+            ${helmInput("servicePort", "Service 端口", helm.servicePort, "", "", "number")}
+            ${helmInput("ingressClassName", "Ingress Class", helm.ingressClassName)}
+            ${helmInput("ingressHost", "Ingress 域名", helm.ingressHost)}
+            ${helmInput("ingressPath", "Ingress 路径", helm.ingressPath)}
+          </div>
+        </div>
+        <div class="helm-form-section">
+          <h3>配置、安全与弹性</h3>
+          <div class="helm-toggle-row">
+            ${helmToggle("configMapEnabled", "生成 ConfigMap", helm.configMapEnabled)}
+            ${helmToggle("secretEnabled", "生成 Secret", helm.secretEnabled)}
+            ${helmToggle("resourcesEnabled", "资源限制", helm.resourcesEnabled)}
+            ${helmToggle("probesEnabled", "健康检查", helm.probesEnabled)}
+            ${helmToggle("hpaEnabled", "HPA", helm.hpaEnabled)}
+          </div>
+          <div class="helm-field-grid">
+            ${helmTextarea("envText", "环境变量 / ConfigMap", helm.envText, "KEY=value，每行一个")}
+            ${helmTextarea("secretText", "Secret 数据", helm.secretText, "KEY=value，每行一个")}
+            ${helmInput("cpuRequest", "CPU Request", helm.cpuRequest)}
+            ${helmInput("memoryRequest", "Memory Request", helm.memoryRequest)}
+            ${helmInput("cpuLimit", "CPU Limit", helm.cpuLimit)}
+            ${helmInput("memoryLimit", "Memory Limit", helm.memoryLimit)}
+            ${helmInput("probePath", "探针路径", helm.probePath)}
+            ${helmInput("minReplicas", "HPA 最小副本", helm.minReplicas, "", "", "number")}
+            ${helmInput("maxReplicas", "HPA 最大副本", helm.maxReplicas, "", "", "number")}
+            ${helmInput("cpuTarget", "HPA CPU 目标%", helm.cpuTarget, "", "", "number")}
+          </div>
+        </div>
+      </section>
+      <section class="helm-output-panel">
+        <div class="suite-panel helm-files-panel">
+          <div class="helm-output-header">
+            <div><h3>Chart 文件</h3><span>${Object.keys(files).length} 个文件，纯前端实时生成</span></div>
+            <div class="helm-action-row">
+              <button class="secondary compact" data-helm-action="copy">复制当前文件</button>
+              <button class="primary compact" data-helm-action="download">下载当前文件</button>
+            </div>
+          </div>
+          <div class="helm-file-list">
+            ${Object.keys(files).map((file) => `<button class="helm-file-btn ${helm.selectedFile === file ? "active" : ""}" data-helm-file="${escapeAttr(file)}">${escapeHtml(file)}</button>`).join("")}
+          </div>
+        </div>
+        <pre class="helm-preview" id="helmPreview">${escapeHtml(files[helm.selectedFile] || "")}</pre>
+      </section>
+    </div>
+  `;
+}
+
+function helmInput(field, label, value, className = "", hint = "", type = "text") {
+  return `
+    <label class="helm-field ${className}">
+      <span>${label}</span>
+      <input type="${type}" data-helm-field="${field}" value="${escapeAttr(value)}" ${type === "number" ? "min=\"0\"" : ""} />
+      ${hint ? `<em>${escapeHtml(hint)}</em>` : ""}
+    </label>
+  `;
+}
+
+function helmTextarea(field, label, value, hint = "") {
+  return `
+    <label class="helm-field wide">
+      <span>${label}</span>
+      <textarea data-helm-field="${field}" spellcheck="false" placeholder="${escapeAttr(hint)}">${escapeHtml(value)}</textarea>
+      ${hint ? `<em>${escapeHtml(hint)}</em>` : ""}
+    </label>
+  `;
+}
+
+function helmSelect(field, label, value, options) {
+  return `
+    <label class="helm-field">
+      <span>${label}</span>
+      <select data-helm-field="${field}">
+        ${options.map((option) => `<option value="${escapeAttr(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}
+      </select>
+    </label>
+  `;
+}
+
+function helmToggle(field, label, checked) {
+  return `
+    <label class="helm-toggle">
+      <input type="checkbox" data-helm-field="${field}" ${checked ? "checked" : ""} />
+      <span>${label}</span>
+    </label>
+  `;
+}
+
+function updateHelmOutputDom() {
+  const files = helmChartFiles();
+  const helm = state.opsTools.helm;
+  if (!files[helm.selectedFile]) helm.selectedFile = Object.keys(files)[0];
+  const preview = document.querySelector("#helmPreview");
+  if (preview) preview.textContent = files[helm.selectedFile] || "";
+  document.querySelectorAll(".helm-file-btn").forEach((button) => {
+    button.classList.toggle("active", button.dataset.helmFile === helm.selectedFile);
+  });
+}
+
+function updateHelmStateFromField(field) {
+  const key = field.dataset.helmField;
+  if (!key || !(key in state.opsTools.helm)) return;
+  if (field.type === "checkbox") {
+    state.opsTools.helm[key] = field.checked;
+    return;
+  }
+  state.opsTools.helm[key] = field.value;
 }
 
 function renderLinuxCommands() {
@@ -2108,6 +2650,18 @@ function escapeAttr(value) {
   return escapeHtml(value).replaceAll("'", "&#39;");
 }
 
+function downloadText(filename, text) {
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 els.refreshWindows.addEventListener("click", loadWindows);
 els.inspectTarget.addEventListener("click", inspectTarget);
 els.targetSelect.addEventListener("change", activeTargetFromSelect);
@@ -2283,8 +2837,28 @@ els.opstoolsApp?.addEventListener("click", (event) => {
       switchView(value);
       return;
     }
-    state.opsTools.active = value === "linux" ? "linux" : "dashboard";
+    state.opsTools.active = ["linux", "helm"].includes(value) ? value : "dashboard";
     switchView("opstools");
+    return;
+  }
+
+  const helmFile = event.target.closest("[data-helm-file]");
+  if (helmFile) {
+    state.opsTools.helm.selectedFile = helmFile.dataset.helmFile || "values.yaml";
+    updateHelmOutputDom();
+    return;
+  }
+
+  const helmAction = event.target.closest("[data-helm-action]");
+  if (helmAction) {
+    const files = helmChartFiles();
+    const fileName = state.opsTools.helm.selectedFile;
+    const content = files[fileName] || "";
+    if (helmAction.dataset.helmAction === "copy") {
+      navigator.clipboard.writeText(content);
+    } else if (helmAction.dataset.helmAction === "download") {
+      downloadText(fileName.replace(/[\\/]/g, "_"), content);
+    }
     return;
   }
 
@@ -2304,6 +2878,12 @@ els.opstoolsApp?.addEventListener("click", (event) => {
   }
 });
 els.opstoolsApp?.addEventListener("change", (event) => {
+  const helmField = event.target?.closest("[data-helm-field]");
+  if (helmField) {
+    updateHelmStateFromField(helmField);
+    updateHelmOutputDom();
+    return;
+  }
   if (!event.target?.matches("[data-linux-page-size]")) return;
   state.opsTools.linux.pageSize = Number(event.target.value) || 10;
   state.opsTools.linux.page = 1;
@@ -2326,6 +2906,12 @@ els.opstoolsApp?.addEventListener("compositionend", (event) => {
   renderOpsToolsWithSearchFocus(event.target.selectionStart, event.target.selectionEnd);
 });
 els.opstoolsApp?.addEventListener("input", (event) => {
+  const helmField = event.target?.closest("[data-helm-field]");
+  if (helmField) {
+    updateHelmStateFromField(helmField);
+    updateHelmOutputDom();
+    return;
+  }
   if (event.target?.id !== "opsToolsSearch") return;
   if (event.isComposing || state.opsTools.composing) return;
   if ((state.opsTools.active || "dashboard") === "linux") {
