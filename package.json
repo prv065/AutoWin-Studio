@@ -3,7 +3,11 @@
   "version": "1.1.1",
   "description": "AutoWin Studio 是一个中文桌面工具箱，支持 Windows 自动化测试，并提供 Linux/Ubuntu 预览版的网络诊断与运维工具。",
   "main": "src/main/main.js",
-  "author": "AutoWin Studio",
+  "author": {
+    "name": "AutoWin Studio",
+    "email": "support@autowin.studio"
+  },
+  "homepage": "https://autowin.studio",
   "license": "MIT",
   "scripts": {
     "dev": "node build/launch-app.js",
@@ -66,6 +70,7 @@
         "deb"
       ],
       "category": "Utility",
+      "maintainer": "AutoWin Studio <support@autowin.studio>",
       "icon": "logo-redesign/app-icon-box-only-light-hollow-v2-512.png",
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     }
