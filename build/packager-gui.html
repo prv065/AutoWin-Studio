@@ -186,6 +186,23 @@
       gap: 12px;
     }
     .version-row > div { flex: 1; }
+    .path-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+    .path-row .btn {
+      min-height: 44px;
+      padding: 0 18px;
+      white-space: nowrap;
+    }
+    .output-actions {
+      display: none;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+    .output-actions.active { display: flex; }
   </style>
 </head>
 <body>
@@ -234,8 +251,11 @@
       <div class="card-title">输出配置</div>
       <div class="form-group">
         <label>输出目录</label>
-        <input type="text" id="outputDir" value="release" placeholder="输出目录路径">
-        <div class="help-text">相对于项目根目录，如 release 或 dist</div>
+        <div class="path-row">
+          <input type="text" id="outputDir" value="release" placeholder="输出目录路径">
+          <button class="btn btn-secondary" id="btnChooseOutput" type="button">选择文件夹</button>
+        </div>
+        <div class="help-text">支持相对路径或电脑任意绝对路径，例如 release、dist、桌面目录等</div>
       </div>
       <div class="form-group">
         <label>输出产物</label>
@@ -271,6 +291,9 @@
     </div>
 
     <div class="output-log" id="outputLog"></div>
+    <div class="output-actions" id="outputActions">
+      <button class="btn btn-secondary" id="btnOpenOutput" type="button">打开安装包路径</button>
+    </div>
 
     <div class="btn-row">
       <button class="btn btn-secondary" id="btnPreview">预览配置</button>
@@ -283,6 +306,7 @@
     const { ipcRenderer } = electron;
     const path = require('path');
     const fs = require('fs');
+    let lastOutput = null;
 
     // 初始化
     document.getElementById('iconPreviewImg').src = '../app-icon.ico';
@@ -323,6 +347,14 @@
       }
     });
 
+    document.getElementById('btnChooseOutput').addEventListener('click', async function() {
+      const currentPath = document.getElementById('outputDir').value.trim();
+      const result = await ipcRenderer.invoke('select-output-dir', currentPath);
+      if (!result.canceled && result.path) {
+        document.getElementById('outputDir').value = result.path;
+      }
+    });
+
     // 预览配置
     document.getElementById('btnPreview').addEventListener('click', function() {
       const config = getConfig();
@@ -348,6 +380,7 @@
       document.getElementById('btnPreview').disabled = true;
 
       const config = getConfig();
+      hideOpenOutputButton();
       showProgress(true);
       showLog('正在准备打包...\n', false);
 
@@ -355,6 +388,12 @@
         const result = await ipcRenderer.invoke('run-packager', config);
         if (result.success) {
           showLog(result.log, true);
+          lastOutput = {
+            outputDir: result.outputDir || config.output,
+            files: result.files || [],
+            preferSetup: Boolean(result.preferSetup)
+          };
+          showOpenOutputButton();
         } else {
           showLog(result.error || result.log, false, true);
         }
@@ -396,6 +435,14 @@
       };
     }
 
+    document.getElementById('btnOpenOutput').addEventListener('click', async function() {
+      if (!lastOutput) return;
+      const result = await ipcRenderer.invoke('open-output-folder', lastOutput);
+      if (!result.ok) {
+        showLog(`打开安装包路径失败: ${result.error || '未知错误'}`, false, true);
+      }
+    });
+
     function showLog(text, success = false, error = false) {
       const log = document.getElementById('outputLog');
       log.textContent = text;
@@ -403,6 +450,15 @@
       log.classList.remove('success', 'error');
       if (success) log.classList.add('success');
       if (error) log.classList.add('error');
+    }
+
+    function showOpenOutputButton() {
+      document.getElementById('outputActions').classList.add('active');
+    }
+
+    function hideOpenOutputButton() {
+      lastOutput = null;
+      document.getElementById('outputActions').classList.remove('active');
     }
 
     function showProgress(show) {

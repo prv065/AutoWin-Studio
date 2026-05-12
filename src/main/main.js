@@ -58,8 +58,8 @@ const I18N = {
     openLogs: "查看日志",
     openSandboxLogs: "Windows 沙箱日志分析",
     openConfigDecrypt: "配置文件解密",
-    netToolsPro: "NetTools Pro",
-    openNetTools: "打开 NetTools Pro",
+    netTools: "NetTools",
+    openNetTools: "打开 NetTools",
     netToolsPing: "Ping 工具",
     netToolsDns: "DNS 查询",
     netToolsPorts: "端口扫描",
@@ -117,8 +117,8 @@ const I18N = {
     openLogs: "Open Logs",
     openSandboxLogs: "Windows Sandbox Log Analysis",
     openConfigDecrypt: "Config File Decryption",
-    netToolsPro: "NetTools Pro",
-    openNetTools: "Open NetTools Pro",
+    netTools: "NetTools",
+    openNetTools: "Open NetTools",
     netToolsPing: "Ping Tool",
     netToolsDns: "DNS Lookup",
     netToolsPorts: "Port Scanner",
@@ -324,12 +324,22 @@ function getLicenseState() {
   const key = normalizeLicenseKey(settings.license?.key || "");
   const verification = verifyLicenseKey(key);
   const activated = Boolean(settings.license?.activated && verification.ok);
+  const expired = Boolean(settings.license?.activated && verification.reason === "expired");
+  const permanent = activated && Boolean(verification.permanent || verification.expires === "PERM");
+  const expiresAt = activated ? verification.expiresAt || "" : verification.expiresAt || settings.license?.expiresAt || "";
+  const daysRemaining = activated && !permanent && expiresAt
+    ? Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86400000))
+    : null;
   return {
     activated,
-    keyMasked: activated ? maskLicenseKey(key) : "",
+    keyMasked: activated || expired ? maskLicenseKey(key) : "",
     activatedAt: activated ? settings.license?.activatedAt || "" : "",
-    plan: activated ? verification.plan || "" : "",
-    expiresAt: activated ? verification.expiresAt || "" : ""
+    plan: activated || expired ? verification.plan || "" : "",
+    expires: activated ? verification.expires || "" : verification.expires || "",
+    expiresAt,
+    permanent,
+    daysRemaining,
+    expired
   };
 }
 
@@ -337,17 +347,26 @@ function activateLicense(key) {
   const normalized = normalizeLicenseKey(key);
   const verification = verifyLicenseKey(normalized);
   if (!verification.ok) {
-    settings.license = { ...DEFAULT_SETTINGS.license };
-    saveSettings();
     return { ok: false, ...getLicenseState(), message: tr("licenseInvalid") };
   }
+  const previousKey = normalizeLicenseKey(settings.license?.key || "");
+  const now = new Date().toISOString();
   settings.license = {
     activated: true,
     key: normalized,
-    activatedAt: settings.license?.activatedAt || new Date().toISOString(),
+    activatedAt: previousKey === normalized ? settings.license?.activatedAt || now : now,
     plan: verification.plan || "",
-    expiresAt: verification.expiresAt || ""
+    expiresAt: verification.expiresAt || "",
+    permanent: Boolean(verification.permanent || verification.expires === "PERM")
   };
+  saveSettings();
+  const state = getLicenseState();
+  mainWindow?.webContents.send("license:changed", state);
+  return { ok: true, ...state };
+}
+
+function removeLicense() {
+  settings.license = { ...DEFAULT_SETTINGS.license };
   saveSettings();
   const state = getLicenseState();
   mainWindow?.webContents.send("license:changed", state);
@@ -709,7 +728,7 @@ function setApplicationMenu() {
       ]
     },
     {
-      label: tr("netToolsPro"),
+      label: tr("netTools"),
       submenu: [netToolsItems[0], { type: "separator" }, ...netToolsItems.slice(1)]
     },
     {
@@ -895,6 +914,8 @@ ipcMain.handle("settings:setTheme", async (_event, theme) => {
 ipcMain.handle("license:activate", async (_event, key) => activateLicense(key));
 
 ipcMain.handle("license:get", async () => getLicenseState());
+
+ipcMain.handle("license:remove", async () => removeLicense());
 
 ipcMain.handle("logs:read", async () => readLogs());
 

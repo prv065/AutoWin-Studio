@@ -3,11 +3,10 @@
  * 提供图形化界面配置打包参数
  */
 
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, shell, dialog } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
 const { spawn, execSync } = require("node:child_process");
-const { AutoWinPackager } = require("./AutoWinPackager");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -85,6 +84,105 @@ function hasUncommittedChanges() {
   }
 }
 
+// 异步运行打包器，实时输出进度
+function runPackagerAsync(options, onProgress) {
+  return new Promise((resolve, reject) => {
+    const args = [
+      path.join(__dirname, "package-runner.js"),
+      JSON.stringify(options)
+    ];
+    const nodePath = process.env.npm_node_execpath || process.env.NODE || "node";
+    let output = "";
+
+    const env = {
+      ...process.env,
+      ELECTRON_MIRROR: process.env.ELECTRON_MIRROR || "https://npmmirror.com/mirrors/electron/",
+      ELECTRON_BUILDER_BINARIES_MIRROR:
+        process.env.ELECTRON_BUILDER_BINARIES_MIRROR || "https://npmmirror.com/mirrors/electron-builder-binaries/"
+    };
+
+    const child = spawn(nodePath, args, {
+      cwd: ROOT,
+      env,
+      shell: false,
+      windowsHide: true
+    });
+
+    child.stdout.on("data", (data) => {
+      const text = data.toString();
+      output += text;
+      if (text.trim()) onProgress(text.trimEnd());
+    });
+
+    child.stderr.on("data", (data) => {
+      const text = data.toString();
+      output += text;
+      if (text.trim()) onProgress(`[stderr] ${text.trimEnd()}`);
+    });
+
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve();
+      } else {
+        const detail = output.trim();
+        const err = new Error(detail ? `打包进程退出码: ${code}\n\n${detail}` : `打包进程退出码: ${code}`);
+        err.output = output;
+        reject(err);
+      }
+    });
+
+    child.on("error", (err) => {
+      reject(err);
+    });
+  });
+}
+
+async function revealOutputFolder(outputDir, outputFiles, preferSetup, onProgress) {
+  if (!fs.existsSync(outputDir)) return { ok: false, error: "输出目录不存在" };
+  const setupFile = preferSetup ? outputFiles.find((file) => /setup/i.test(path.basename(file))) : null;
+  const targetFile = setupFile || outputFiles[0];
+
+  try {
+    if (targetFile && fs.existsSync(targetFile)) {
+      shell.showItemInFolder(targetFile);
+      onProgress?.(`已打开安装包所在文件夹: ${outputDir}`);
+      return { ok: true, path: outputDir };
+    }
+
+    const error = await shell.openPath(outputDir);
+    if (error) {
+      onProgress?.(`打开输出目录失败: ${error}`);
+      return { ok: false, error };
+    } else {
+      onProgress?.(`已打开输出目录: ${outputDir}`);
+      return { ok: true, path: outputDir };
+    }
+  } catch (err) {
+    onProgress?.(`打开输出目录失败: ${err.message}`);
+    return { ok: false, error: err.message };
+  }
+}
+
+function findCurrentOutputFiles(outputDir, config) {
+  if (!fs.existsSync(outputDir)) return [];
+  const productName = String(config.productName || "").trim();
+  const version = String(config.version || "").trim();
+  const targetSuffixes = new Set();
+  if (config.targets?.includes("nsis")) targetSuffixes.add("-setup.exe");
+  if (config.targets?.includes("portable")) targetSuffixes.add("-portable.exe");
+
+  return fs.readdirSync(outputDir)
+    .filter((file) => {
+      const lower = file.toLowerCase();
+      if (!lower.endsWith(".exe")) return false;
+      if (productName && version && !file.startsWith(`${productName}-${version}-`)) return false;
+      if (targetSuffixes.size && !Array.from(targetSuffixes).some((suffix) => lower.endsWith(suffix))) return false;
+      return true;
+    })
+    .map((file) => path.join(outputDir, file))
+    .sort((left, right) => fs.statSync(right).mtimeMs - fs.statSync(left).mtimeMs);
+}
+
 // IPC: 获取分支列表
 ipcMain.handle("get-branches", () => {
   return {
@@ -92,6 +190,32 @@ ipcMain.handle("get-branches", () => {
     current: getCurrentBranch(),
     hasChanges: hasUncommittedChanges()
   };
+});
+
+ipcMain.handle("select-output-dir", async (event, currentPath) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const defaultPath = currentPath ? path.resolve(ROOT, currentPath) : path.join(ROOT, "release");
+  const result = await dialog.showOpenDialog(win, {
+    title: "选择输出目录",
+    defaultPath,
+    properties: ["openDirectory", "createDirectory"]
+  });
+  return {
+    canceled: result.canceled,
+    path: result.filePaths?.[0] || ""
+  };
+});
+
+ipcMain.handle("open-output-folder", async (event, payload = {}) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const sendProgress = (message) => {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send("packager-progress", { message });
+    }
+  };
+  const outputDir = payload.outputDir ? path.resolve(ROOT, payload.outputDir) : path.join(ROOT, "release");
+  const outputFiles = Array.isArray(payload.files) ? payload.files : [];
+  return revealOutputFolder(outputDir, outputFiles, Boolean(payload.preferSetup), sendProgress);
 });
 
 // IPC: 执行打包
@@ -166,8 +290,7 @@ ipcMain.handle("run-packager", async (event, config) => {
 
     let packagerError = null;
     try {
-      const packager = new AutoWinPackager(options);
-      packager.run();
+      await runPackagerAsync(options, sendProgress);
       sendProgress("打包完成!");
     } catch (err) {
       packagerError = err;
@@ -190,22 +313,16 @@ ipcMain.handle("run-packager", async (event, config) => {
       };
     }
 
-    // 查找输出文件
-    const outputDir = path.join(ROOT, config.output);
-    const outputFiles = [];
-    if (fs.existsSync(outputDir)) {
-      const files = fs.readdirSync(outputDir);
-      for (const file of files) {
-        if (file.endsWith(".exe")) {
-          outputFiles.push(path.join(outputDir, file));
-        }
-      }
-    }
+    // 只查找本次版本、本次勾选产物，避免把 release 目录中的历史 exe 也列出来。
+    const outputDir = path.resolve(ROOT, config.output);
+    const outputFiles = findCurrentOutputFiles(outputDir, config);
 
     return {
       success: true,
-      log: `打包成功!\n输出文件:\n${outputFiles.map(f => `- ${f}`).join("\n")}`,
-      files: outputFiles
+      log: `打包成功!\n本次输出文件:\n${outputFiles.map(f => `- ${f}`).join("\n") || "- 未找到本次版本 exe，请检查输出目录"}`,
+      files: outputFiles,
+      outputDir,
+      preferSetup: config.targets?.includes("nsis")
     };
 
   } catch (err) {

@@ -2,11 +2,14 @@ const api = window.desktopAutopilot;
 
 const i18n = {
   zh: {
-    appName: "AutoWin Studio",
-    appSubtitle: "Windows 自动化测试 IDE",
+    appName: "奥问",
+    appSubtitle: "AutoWin Studio",
+    navHome: "首页",
+    navTestTools: "TestTools",
+    navOpsTools: "OpstTools",
     navWorkspace: "工作台",
     navPicked: "拾取元素名称",
-    navRuntime: "运行环境",
+    navRuntime: "运行状态",
     navLogs: "日志",
     navSandboxLogs: "沙箱日志分析",
     navConfigDecrypt: "配置文件解密",
@@ -19,7 +22,7 @@ const i18n = {
     targetWindow: "目标窗口",
     refresh: "刷新",
     inspect: "检查",
-    mainTitle: "桌面自动化测试工作台",
+    mainTitle: "工作台",
     noTarget: "未选择目标窗口",
     doctor: "诊断",
     assert: "断言",
@@ -76,17 +79,23 @@ const i18n = {
     engineFirefox: "Firefox 外部",
     openUrl: "打开",
     back: "后退",
+    backToTestTools: "返回 TestTools",
+    backToOpsTools: "返回 OpstTools",
+    pageSizeLabel: "每页显示",
+    itemsUnit: "条",
     forward: "前进",
+    reload: "刷新",
+    devTools: "开发者工具",
     playwrightSnippet: "Playwright 片段",
     browserEngineNote: "说明：Electron 可内嵌 Chromium。IE/Firefox 不能直接嵌入当前窗口，会调用本机浏览器打开，用于兼容性验证。",
-    aboutIntro: "面向 Windows PC 应用的自动化测试 IDE，支持桌面控件检查、操作录制、Python 代码生成、沙箱日志分析与浏览器调试。",
+    aboutIntro: "奥问把桌面自动化测试、网络诊断、运维排障和 Linux 命令速查收在一个轻快入口里。",
     version: "版本",
     userData: "用户数据",
     coreFeatures: "核心能力",
-    aboutFeatureDesktop: "Electron、Qt、MFC、Win32、WPF、UWP 等桌面应用自动化。",
-    aboutFeatureSandbox: "Windows 沙箱日志关键节点实时分析。",
-    aboutFeatureBrowser: "Chromium 调试台与多浏览器内核兼容验证。",
-    aboutFeatureAgent: "面向 Claude Code 等 agent 的脚本与提示词导出。",
+    aboutFeatureDesktop: "TestTools 集成工作台、拾取元素、浏览器调试和 Agent 助手。",
+    aboutFeatureSandbox: "NetTools 集成 Ping、DNS、端口扫描、Traceroute、测速、监控和网络参考。",
+    aboutFeatureBrowser: "OpstTools 集成沙箱日志分析、配置文件解密和 Linux 常见命令库。",
+    aboutFeatureAgent: "固定左侧导航、首页天气、主题跟随和统一工具箱搜索。",
     close: "关闭",
     runDoctorFromHelp: "检查运行环境",
     startUsing: "开始使用",
@@ -103,7 +112,7 @@ const i18n = {
     pickedPanelHint: "点击“拾取元素”，再点击目标应用中的控件；本次点击不会加入操作步骤。",
     licenseMenu: "注册密钥",
     licenseTitle: "注册密钥",
-    licenseIntro: "激活 AutoWin Studio 后可使用窗口识别、元素拾取、录制、代码生成、浏览器调试和沙箱日志分析等全部功能。",
+    licenseIntro: "激活 AutoWin Studio 后可使用窗口识别、元素拾取、录制、代码生成、浏览器调试、网络工具和运维排障等全部功能。",
     licenseKey: "密钥",
     licensePlaceholder: "例如 AWS1-PRO-20270428-XXXXXXXX-XXXXXXXXXXXX",
     activate: "激活",
@@ -112,6 +121,21 @@ const i18n = {
     activationRequired: "请先在帮助菜单中注册密钥，激活后可使用全部功能。",
     licenseInvalid: "密钥无效，请检查后重试。",
     licenseActivated: "激活成功",
+    licenseExpired: "授权已过期",
+    licensePermanent: "永久授权",
+    licenseNeverExpires: "永久",
+    licenseNoExpiry: "未设置",
+    licensePlan: "授权类型",
+    licenseExpiry: "到期时间",
+    licenseRemaining: "剩余时间",
+    licenseActivatedAt: "激活时间",
+    licenseRemainingDays: (days) => (days <= 0 ? "今天到期" : `剩余 ${days} 天`),
+    activateOrReplace: "激活 / 更换",
+    replaceLicense: "更换激活",
+    removeLicense: "移除授权",
+    licenseRemoved: "授权已移除",
+    licenseRemoveConfirm: "确定要移除当前授权吗？移除后需要重新激活才能使用完整功能。",
+    licenseEnterNewKey: "输入新的授权密钥后点击激活即可更换。",
     pickedEmpty: "暂无拾取结果。点击“拾取元素”，再点击目标应用中的控件。",
     copyLocator: "复制定位",
     addClick: "添加点击",
@@ -158,30 +182,57 @@ const i18n = {
     featuresTitle: "功能说明",
     mfcNote: "MFC/Win32 模式",
     guideHtml: `
-      <h3>推荐流程</h3>
+      <h3>界面入口</h3>
+      <p>奥问左侧菜单固定显示：首页、TestTools、NetTools、OpstTools、日志、运行状态。左下角状态卡始终显示当前状态，不随页面切换移动。</p>
+      <h3>自动化测试流程</h3>
       <ol>
-        <li>点击“刷新”，选择要测试的 Windows 窗口。</li>
+        <li>进入 TestTools，打开“工作台”。</li>
+        <li>在工作台顶部点击“刷新”，选择要测试的 Windows 窗口。</li>
         <li>点击“检查”，读取目标应用的 UI Automation 元素树。</li>
         <li>点击“拾取元素”，再点目标应用里的控件，可以像开发者工具一样只获取元素信息，不写入操作步骤。</li>
         <li>双击元素添加点击动作，或用“输入 / 按键 / 等待 / 断言”补充步骤。</li>
         <li>点击“生成代码”，得到可继续维护的 Python 自动化脚本。</li>
-        <li>在“Agent 助手”页复制提示词，让 Claude Code 等工具继续完善测试。</li>
+        <li>在 TestTools 的“Agent 助手”页复制提示词，让 Claude Code 等工具继续完善测试。</li>
       </ol>
-      <h3>语言切换</h3>
-      <p>在顶部菜单“语言”中选择“中文”或“English”，界面会立即切换，并在下次启动时保留。</p>
+      <h3>网络与运维</h3>
+      <p>NetTools 用于 Ping、DNS、端口扫描、Traceroute、测速、网络监控和网络速查；OpstTools 用于沙箱日志分析、配置文件解密和 Linux 常见命令查询。</p>
+      <h3>搜索与天气</h3>
+      <p>TestTools、NetTools、OpstTools 顶部都提供搜索框。实时天气已移到首页右侧卡片，可点击刷新。</p>
       <h3>MFC/Win32 应用</h3>
       <p>如果控件名称不完整，录制会使用目标窗口内相对坐标生成脚本，先定位窗口再点击窗口内部位置，更适合 MFC 小窗口、弹窗和传统 Win32 控件。</p>
     `,
     featuresHtml: `
-      <h3>当前能力</h3>
+      <h3>布局与主题</h3>
       <ul>
-        <li>面向 Electron、Qt、Win32、WPF、UWP 等桌面应用的窗口发现。</li>
-        <li>基于 UI Automation 的元素检查、locator 生成和 Python 脚本生成。</li>
-        <li>支持开发者工具式元素拾取，拾取行为不会污染录制步骤。</li>
-        <li>支持 MFC/Win32 后端回退和窗口内相对坐标录制，适合传统桌面小窗口。</li>
-        <li>工作台三栏宽度支持拖拽调整，并自动记住布局。</li>
-        <li>支持录制低层鼠标键盘动作，也支持手动编排操作步骤。</li>
-        <li>提供运行时诊断，方便确认 pywinauto、uiautomation、pynput 等依赖是否可用。</li>
+        <li>固定左侧导航栏，切换页面时宽度、高度和左下角状态卡保持稳定。</li>
+        <li>首页、TestTools、NetTools、OpstTools、日志、运行状态按主流程排序。</li>
+        <li>三个工具箱使用统一的深蓝/浅色主题、左侧工具菜单、顶部搜索栏和工具卡片布局。</li>
+        <li>TestTools 和 OpstTools 的下钻页面提供返回按钮，可快速回到对应工具箱首页。</li>
+        <li>终端、代码、配置输出区域会跟随浅色/深色主题切换。</li>
+      </ul>
+      <h3>TestTools</h3>
+      <ul>
+        <li>工作台支持目标窗口刷新、检查、元素树读取、操作编排和 Python 脚本生成。</li>
+        <li>拾取元素支持开发者工具式控件识别，拾取行为不会污染录制步骤。</li>
+        <li>浏览器调试支持内嵌 Chromium 和外部 IE/Chrome/Firefox 调用。</li>
+        <li>Agent 助手可导出给 Claude Code 等 agent 使用的上下文和提示词。</li>
+      </ul>
+      <h3>NetTools</h3>
+      <ul>
+        <li>包含 Ping、DNS 查询、端口扫描、Traceroute、测速、网络监控、MAC 查询、IP/子网计算和配置生成器。</li>
+        <li>包含 RFC 文档库、HTTP 状态码、常用端口列表和正则表达式测试等速查工具。</li>
+        <li>DNS 查询支持指定 DNS 服务器，不指定时使用系统 DNS，并显示解析服务器。</li>
+      </ul>
+      <h3>OpstTools</h3>
+      <ul>
+        <li>沙箱日志分析支持读取 Windows 沙箱 main.log 并定位关键流程节点。</li>
+        <li>配置文件解密支持选择文件和拖拽上传，自动识别多种常见编码/加密格式。</li>
+        <li>Linux 常见命令库支持单列浏览、每页数量设置、动态分页、搜索、首字母筛选、参数说明、示例和 yum/apt 安装命令。</li>
+      </ul>
+      <h3>授权管理</h3>
+      <ul>
+        <li>注册密钥面板会显示授权类型、到期时间和剩余天数，永久密钥显示为永久授权。</li>
+        <li>支持手动移除当前授权，也可以输入新的密钥完成更换激活。</li>
       </ul>
       <h3>扩展建议</h3>
       <p>后续可以继续增加图像定位、OCR、测试报告、截图断言、失败回放、项目管理和更多 provider。</p>
@@ -189,10 +240,13 @@ const i18n = {
   },
   en: {
     appName: "AutoWin Studio",
-    appSubtitle: "Windows Automation Test IDE",
+    appSubtitle: "Automation and Network Toolkit",
+    navHome: "Home",
+    navTestTools: "TestTools",
+    navOpsTools: "OpstTools",
     navWorkspace: "Workspace",
     navPicked: "Picked Element Names",
-    navRuntime: "Runtime",
+    navRuntime: "Status",
     navLogs: "Logs",
     navSandboxLogs: "Sandbox Logs",
     navConfigDecrypt: "Config Decryption",
@@ -205,7 +259,7 @@ const i18n = {
     targetWindow: "Target Window",
     refresh: "Refresh",
     inspect: "Inspect",
-    mainTitle: "Desktop Automation Studio",
+    mainTitle: "Workbench",
     noTarget: "No target selected",
     doctor: "Doctor",
     assert: "Assert",
@@ -262,17 +316,23 @@ const i18n = {
     engineFirefox: "External Firefox",
     openUrl: "Open",
     back: "Back",
+    backToTestTools: "Back to TestTools",
+    backToOpsTools: "Back to OpstTools",
+    pageSizeLabel: "Per page",
+    itemsUnit: "items",
     forward: "Forward",
+    reload: "Reload",
+    devTools: "DevTools",
     playwrightSnippet: "Playwright Snippet",
     browserEngineNote: "Electron can embed Chromium. IE/Firefox cannot be embedded here, so AutoWin Studio launches the installed browser for compatibility checks.",
-    aboutIntro: "A Windows PC automation testing IDE for desktop inspection, recording, Python generation, sandbox log analysis, and browser debugging.",
+    aboutIntro: "A light workspace for desktop automation testing, network diagnostics, operations troubleshooting, and Linux command lookup.",
     version: "Version",
     userData: "User Data",
     coreFeatures: "Core Features",
-    aboutFeatureDesktop: "Automation for Electron, Qt, MFC, Win32, WPF, UWP, and similar desktop apps.",
-    aboutFeatureSandbox: "Live analysis of key Windows sandbox log checkpoints.",
-    aboutFeatureBrowser: "Chromium debugger plus multi-browser compatibility launchers.",
-    aboutFeatureAgent: "Script and prompt export for Claude Code and similar agents.",
+    aboutFeatureDesktop: "TestTools combines Workspace, Pick Element, Browser Lab, and Agent Kit.",
+    aboutFeatureSandbox: "NetTools combines Ping, DNS, port scan, Traceroute, speed test, monitoring, and references.",
+    aboutFeatureBrowser: "OpstTools combines sandbox log analysis, config decryption, and the Linux command library.",
+    aboutFeatureAgent: "Fixed left navigation, Home weather, theme support, and unified suite search.",
     close: "Close",
     runDoctorFromHelp: "Check Runtime",
     startUsing: "Start",
@@ -289,7 +349,7 @@ const i18n = {
     pickedPanelHint: "Click Pick Element, then click a control in the target app. The pick is not added as an action.",
     licenseMenu: "Register License",
     licenseTitle: "Register License",
-    licenseIntro: "Activate AutoWin Studio to unlock window discovery, element picking, recording, code generation, browser debugging, sandbox log analysis, and other full features.",
+    licenseIntro: "Activate AutoWin Studio to unlock window discovery, element picking, recording, code generation, browser debugging, network tools, operations tools, and other full features.",
     licenseKey: "License Key",
     licensePlaceholder: "Example: AWS1-PRO-20270428-XXXXXXXX-XXXXXXXXXXXX",
     activate: "Activate",
@@ -298,6 +358,21 @@ const i18n = {
     activationRequired: "Register a license key from the Help menu to unlock all features.",
     licenseInvalid: "Invalid license key. Check it and try again.",
     licenseActivated: "Activated",
+    licenseExpired: "License expired",
+    licensePermanent: "Permanent license",
+    licenseNeverExpires: "Permanent",
+    licenseNoExpiry: "Not set",
+    licensePlan: "Plan",
+    licenseExpiry: "Expires",
+    licenseRemaining: "Remaining",
+    licenseActivatedAt: "Activated at",
+    licenseRemainingDays: (days) => (days <= 0 ? "Expires today" : `${days} days remaining`),
+    activateOrReplace: "Activate / Replace",
+    replaceLicense: "Replace activation",
+    removeLicense: "Remove license",
+    licenseRemoved: "License removed",
+    licenseRemoveConfirm: "Remove the current license? You will need to activate again to use all features.",
+    licenseEnterNewKey: "Enter a new license key, then click Activate to replace it.",
     pickedEmpty: "No picked elements yet. Click Pick Element, then click a control in the target app.",
     copyLocator: "Copy Locator",
     addClick: "Add Click",
@@ -344,30 +419,57 @@ const i18n = {
     featuresTitle: "Feature Guide",
     mfcNote: "MFC/Win32 Mode",
     guideHtml: `
-      <h3>Suggested workflow</h3>
+      <h3>Navigation</h3>
+      <p>The left sidebar is fixed and ordered as Home, TestTools, NetTools, OpstTools, Logs, and Status. The status card stays pinned at the lower-left corner.</p>
+      <h3>Automation workflow</h3>
       <ol>
-        <li>Click Refresh, then select the Windows app you want to test.</li>
+        <li>Open TestTools, then open Workspace.</li>
+        <li>Click Refresh in the workspace header, then select the Windows app you want to test.</li>
         <li>Click Inspect to read the target app's UI Automation element tree.</li>
         <li>Click Pick Element, then click a control in the target app to inspect it without adding an action.</li>
         <li>Double-click an element to add a click action, or add Type, Press, Wait, and Assert steps manually.</li>
         <li>Click Generate to produce maintainable Python automation code.</li>
-        <li>Open Agent Kit and copy the prompt for Claude Code or other coding agents.</li>
+        <li>Open Agent Kit in TestTools and copy the prompt for Claude Code or other coding agents.</li>
       </ol>
-      <h3>Language switching</h3>
-      <p>Use the Language menu to switch between Chinese and English. Your choice is saved for the next launch.</p>
+      <h3>Network and operations</h3>
+      <p>Use NetTools for Ping, DNS, port scanning, Traceroute, speed test, network monitoring, and network references. Use OpstTools for sandbox logs, config decryption, and Linux command lookup.</p>
+      <h3>Search and weather</h3>
+      <p>TestTools, NetTools, and OpstTools all provide top search boxes. Real-time weather is shown on the Home page and can be refreshed there.</p>
       <h3>MFC/Win32 apps</h3>
       <p>If control names are incomplete, recorded clicks use target-window-relative coordinates. Generated scripts locate the window first, then click inside it, which works better for MFC dialogs and legacy Win32 controls.</p>
     `,
     featuresHtml: `
-      <h3>Current capabilities</h3>
+      <h3>Layout and theme</h3>
       <ul>
-        <li>Window discovery for Electron, Qt, Win32, WPF, UWP, and similar desktop apps.</li>
-        <li>UI Automation inspection, locator generation, and Python script generation.</li>
-        <li>DevTools-style element picking that does not pollute recorded actions.</li>
-        <li>MFC/Win32 backend fallback and window-relative click recording for legacy desktop dialogs.</li>
-        <li>Resizable three-pane workspace layout with saved widths.</li>
-        <li>Low-level mouse and keyboard recording plus manual action composition.</li>
-        <li>Runtime diagnostics for pywinauto, uiautomation, pynput, and related dependencies.</li>
+        <li>Fixed left navigation keeps its width, height, and lower-left status card stable across pages.</li>
+        <li>Main navigation is ordered as Home, TestTools, NetTools, OpstTools, Logs, and Status.</li>
+        <li>The three tool suites share the same deep-blue/light theme, left tool menu, top search, and tool-card layout.</li>
+        <li>Drill-down pages in TestTools and OpstTools include back buttons to return to their suite home pages.</li>
+        <li>Terminal, code, and configuration output areas follow the active light or dark theme.</li>
+      </ul>
+      <h3>TestTools</h3>
+      <ul>
+        <li>Workspace supports target refresh, inspection, element tree reading, action composition, and Python generation.</li>
+        <li>Pick Element works like a developer-tool picker and does not pollute recorded steps.</li>
+        <li>Browser Lab supports embedded Chromium plus external IE, Chrome, and Firefox launching.</li>
+        <li>Agent Kit exports context and prompts for Claude Code and similar agents.</li>
+      </ul>
+      <h3>NetTools</h3>
+      <ul>
+        <li>Includes Ping, DNS lookup, port scan, Traceroute, speed test, network monitoring, MAC lookup, IP/subnet tools, and config generation.</li>
+        <li>Includes RFC docs, HTTP status codes, common ports, and regex testing references.</li>
+        <li>DNS lookup supports custom DNS servers and shows which resolver answered the query.</li>
+      </ul>
+      <h3>OpstTools</h3>
+      <ul>
+        <li>Sandbox log analysis reads Windows sandbox main.log and highlights key flow checkpoints.</li>
+        <li>Config decryption supports file selection and drag-and-drop with automatic format detection.</li>
+        <li>The Linux command library supports one-column browsing, page-size selection, dynamic pagination, search, first-letter filters, parameters, examples, and yum/apt install commands.</li>
+      </ul>
+      <h3>License management</h3>
+      <ul>
+        <li>The license dialog shows plan, expiry time, and remaining days. Permanent keys are shown as permanent licenses.</li>
+        <li>You can manually remove the current license or enter a new key to replace the activation.</li>
       </ul>
       <h3>Extension ideas</h3>
       <p>Next additions can include image matching, OCR, reports, screenshot assertions, replay, project management, and more providers.</p>
@@ -388,10 +490,13 @@ const state = {
   code: "",
   recording: false,
   picking: false,
-  license: { activated: false, keyMasked: "", activatedAt: "" },
+  license: { activated: false, keyMasked: "", activatedAt: "", expiresAt: "", permanent: false, daysRemaining: null, expired: false },
   sandboxLog: { path: "", text: "", autoRefresh: true, timer: null, lastModifiedAt: "" },
   configDecrypt: { path: "", text: "", algorithm: "", size: 0 },
   browser: { url: "https://example.com", engine: "chromium" },
+  homeWeather: { loading: false, data: null },
+  testTools: { search: "" },
+  opsTools: { active: "dashboard", search: "", linux: { search: "", letter: "全部", page: 1, selected: "ls", pageSize: 10 } },
   statusKey: { title: "idle", text: "ready" }
 };
 
@@ -475,11 +580,113 @@ const els = {
   closeLicense: document.querySelector("#closeLicense"),
   licenseStatusBadge: document.querySelector("#licenseStatusBadge"),
   licenseStatusText: document.querySelector("#licenseStatusText"),
+  licenseMeta: document.querySelector("#licenseMeta"),
   licenseKeyInput: document.querySelector("#licenseKeyInput"),
   activateLicense: document.querySelector("#activateLicense"),
+  replaceLicense: document.querySelector("#replaceLicense"),
+  removeLicense: document.querySelector("#removeLicense"),
   licenseMessage: document.querySelector("#licenseMessage"),
+  homeWeatherTitle: document.querySelector("#homeWeatherTitle"),
+  homeWeatherMeta: document.querySelector("#homeWeatherMeta"),
+  homeWeatherCard: document.querySelector("#homeWeatherCard"),
+  testtoolsApp: document.querySelector("#testtoolsApp"),
+  opstoolsApp: document.querySelector("#opstoolsApp"),
   workGrid: document.querySelector(".work-grid")
 };
+
+const suiteIcons = {
+  back: `<path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path>`,
+  dashboard: `<rect x="4" y="4" width="6" height="6" rx="1.5"></rect><rect x="14" y="4" width="6" height="6" rx="1.5"></rect><rect x="4" y="14" width="6" height="6" rx="1.5"></rect><rect x="14" y="14" width="6" height="6" rx="1.5"></rect>`,
+  workspace: `<rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M8 9h8M8 13h5M8 17h3"></path>`,
+  picked: `<path d="M12 3v6M12 15v6M3 12h6M15 12h6"></path><circle cx="12" cy="12" r="3"></circle>`,
+  browser: `<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 9h18M7 7h.01M10 7h.01"></path>`,
+  agent: `<path d="M12 4a4 4 0 0 1 4 4v2h1a2 2 0 0 1 2 2v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a2 2 0 0 1 2-2h1V8a4 4 0 0 1 4-4Z"></path><path d="M9 15h.01M15 15h.01"></path>`,
+  sandboxLogs: `<path d="M5 4h14v16H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path>`,
+  configDecrypt: `<path d="M7 11V8a5 5 0 0 1 10 0v3"></path><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M12 15v2"></path>`,
+  linux: `<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m7 10 3 2-3 2M12 15h5"></path>`
+};
+
+const testTools = [
+  { id: "workspace", title: "工作台", view: "workspace", icon: "workspace", tag: "录制编排", desc: "检查目标窗口、编排动作步骤并生成 Python 自动化脚本。" },
+  { id: "picked", title: "拾取元素", view: "picked", icon: "picked", tag: "元素识别", desc: "像开发者工具一样拾取控件信息，不污染录制步骤。" },
+  { id: "browser", title: "浏览器调试", view: "browser", icon: "browser", tag: "兼容验证", desc: "内嵌 Chromium 调试页面，也可外部启动 IE/Chrome/Firefox。" },
+  { id: "agent", title: "Agent 助手", view: "agent", icon: "agent", tag: "提示词", desc: "导出面向 Claude Code 等 agent 的脚本上下文和提示词。" }
+];
+
+const opsTools = [
+  { id: "sandboxLogs", title: "沙箱日志分析", view: "sandboxLogs", icon: "sandboxLogs", tag: "日志诊断", desc: "解析 Windows 沙箱关键流程节点，快速定位启动、策略和退出问题。" },
+  { id: "configDecrypt", title: "配置文件解密", view: "configDecrypt", icon: "configDecrypt", tag: "配置排障", desc: "解密 local.conf、SpaceData、sdp 等客户端配置与缓存文件。" },
+  { id: "linux", title: "Linux 常见命令", icon: "linux", tag: "命令速查", desc: "按首字母浏览 Linux 常用命令，查看参数、示例和 yum/apt 安装方式。" }
+];
+
+const linuxCommands = [
+  linuxCommand("apt", "Debian/Ubuntu 软件包管理器", "包管理", "apt", ["update 更新软件源", "install 安装软件包", "remove 卸载软件包", "search 搜索软件包"], ["sudo apt update", "sudo apt install nginx", "apt search tcpdump"], "系统内置", "sudo apt install apt"),
+  linuxCommand("awk", "按列处理和格式化文本", "文本处理", "gawk", ["-F 指定分隔符", "{print $1} 输出字段", "NR 行号", "BEGIN/END 前后置逻辑"], ["awk -F: '{print $1}' /etc/passwd", "ps aux | awk '$3 > 50 {print $2,$3,$11}'"], "sudo yum install gawk", "sudo apt install gawk"),
+  linuxCommand("cat", "查看或拼接文件内容", "文件查看", "coreutils", ["-n 显示行号", "-A 显示不可见字符", "> 重定向覆盖", ">> 追加"], ["cat /etc/os-release", "cat -n app.log | head"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("chmod", "修改文件权限", "权限", "coreutils", ["+x 添加执行权限", "644 普通文件权限", "755 可执行文件/目录权限", "-R 递归"], ["chmod +x deploy.sh", "chmod -R 755 /opt/app"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("chown", "修改文件属主和属组", "权限", "coreutils", ["user:group 指定属主属组", "-R 递归", "--reference 参考权限"], ["chown nginx:nginx /var/www/html", "chown -R app:app /opt/app"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("cp", "复制文件或目录", "文件操作", "coreutils", ["-r 递归目录", "-a 保留属性", "-v 显示过程", "-n 不覆盖"], ["cp app.conf app.conf.bak", "cp -a dist /opt/app"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("curl", "发送 HTTP 请求和下载文件", "网络", "curl", ["-I 只看响应头", "-L 跟随重定向", "-o 输出文件", "-H 添加请求头"], ["curl -I https://example.com", "curl -L -o app.tar.gz https://example.com/app.tar.gz"], "sudo yum install curl", "sudo apt install curl"),
+  linuxCommand("df", "查看磁盘分区容量", "系统状态", "coreutils", ["-h 人类可读", "-T 显示文件系统类型", "-i 查看 inode"], ["df -h", "df -Th /data"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("dig", "DNS 查询工具", "网络", "bind-utils / dnsutils", ["@server 指定 DNS", "+short 简洁输出", "A/MX/TXT 指定记录类型", "trace 追踪解析"], ["dig @8.8.8.8 example.com A +short", "dig example.com MX"], "sudo yum install bind-utils", "sudo apt install dnsutils"),
+  linuxCommand("du", "统计目录或文件占用", "系统状态", "coreutils", ["-h 人类可读", "-s 汇总", "--max-depth 限制深度", "-a 包含文件"], ["du -sh /var/log", "du -h --max-depth=1 /data | sort -h"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("find", "按条件查找文件", "文件查找", "findutils", ["-name 按名称", "-type f/d 类型", "-mtime 修改时间", "-exec 执行命令"], ["find /var/log -name '*.log' -mtime +7", "find . -type f -name '*.py'"], "sudo yum install findutils", "sudo apt install findutils"),
+  linuxCommand("grep", "按模式搜索文本", "文本处理", "grep", ["-i 忽略大小写", "-n 显示行号", "-r 递归", "-E 扩展正则"], ["grep -n 'ERROR' app.log", "grep -rE 'timeout|failed' /var/log"], "sudo yum install grep", "sudo apt install grep"),
+  linuxCommand("head", "查看文件开头内容", "文件查看", "coreutils", ["-n 指定行数", "-c 指定字节数"], ["head -n 50 app.log", "head -c 1024 file.bin"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("ip", "查看和配置网络地址/路由", "网络", "iproute", ["addr 地址", "route 路由", "link 网卡", "-s 统计"], ["ip addr", "ip route", "ip -s link show eth0"], "sudo yum install iproute", "sudo apt install iproute2"),
+  linuxCommand("journalctl", "查看 systemd 日志", "日志", "systemd", ["-u 服务名", "-f 实时跟踪", "--since 时间范围", "-p 日志级别"], ["journalctl -u nginx -f", "journalctl --since '1 hour ago' -p err"], "sudo yum install systemd", "sudo apt install systemd"),
+  linuxCommand("kill", "发送信号终止进程", "进程", "procps-ng / procps", ["-9 强制终止", "-15 默认优雅终止", "-l 列出信号"], ["kill 1234", "kill -9 1234"], "sudo yum install procps-ng", "sudo apt install procps"),
+  linuxCommand("less", "分页查看文本文件", "文件查看", "less", ["G 到末尾", "/ 关键词搜索", "-N 显示行号", "q 退出"], ["less /var/log/messages", "less -N app.log"], "sudo yum install less", "sudo apt install less"),
+  linuxCommand("ln", "创建硬链接或软链接", "文件操作", "coreutils", ["-s 创建软链接", "-f 强制覆盖", "-n 不跟随目录软链"], ["ln -s /opt/app/current /usr/local/bin/app", "ln file hardlink"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("ls", "列出目录内容", "文件查看", "coreutils", ["-l 长格式", "-a 显示隐藏文件", "-h 人类可读", "-t 按时间排序"], ["ls -lah /var/log", "ls -lt | head"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("lsof", "查看文件和端口占用", "诊断", "lsof", ["-i 网络连接", "-P 不解析端口名", "-n 不解析主机名", "+D 目录"], ["lsof -i :8080", "lsof -Pn -iTCP -sTCP:LISTEN"], "sudo yum install lsof", "sudo apt install lsof"),
+  linuxCommand("mkdir", "创建目录", "文件操作", "coreutils", ["-p 自动创建父目录", "-m 指定权限", "-v 显示过程"], ["mkdir -p /opt/app/logs", "mkdir -m 755 upload"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("mv", "移动或重命名文件", "文件操作", "coreutils", ["-i 覆盖前确认", "-n 不覆盖", "-v 显示过程"], ["mv old.log archive.log", "mv dist /opt/app/current"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("netstat", "查看网络连接和监听端口", "网络", "net-tools", ["-t TCP", "-u UDP", "-l 监听", "-p 进程"], ["netstat -tulnp", "netstat -an | grep 443"], "sudo yum install net-tools", "sudo apt install net-tools"),
+  linuxCommand("ping", "测试网络连通性", "网络", "iputils", ["-c 次数", "-i 间隔", "-s 包大小", "-W 超时"], ["ping -c 4 8.8.8.8", "ping -c 3 example.com"], "sudo yum install iputils", "sudo apt install iputils-ping"),
+  linuxCommand("ps", "查看进程列表", "进程", "procps-ng / procps", ["aux BSD 风格列表", "-ef 全格式", "-o 指定列", "--sort 排序"], ["ps aux | grep nginx", "ps -eo pid,ppid,cmd,%mem,%cpu --sort=-%cpu | head"], "sudo yum install procps-ng", "sudo apt install procps"),
+  linuxCommand("rm", "删除文件或目录", "文件操作", "coreutils", ["-r 递归", "-f 强制", "-i 确认", "-- 结束选项"], ["rm old.log", "rm -rf /tmp/build-cache"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("rsync", "增量同步文件", "文件同步", "rsync", ["-a 归档", "-v 详细", "-z 压缩", "--delete 删除目标多余文件"], ["rsync -avz ./dist/ user@host:/opt/app/", "rsync -av --delete src/ dst/"], "sudo yum install rsync", "sudo apt install rsync"),
+  linuxCommand("scp", "通过 SSH 复制文件", "文件同步", "openssh-clients / openssh-client", ["-r 复制目录", "-P 指定端口", "-i 私钥", "-p 保留时间"], ["scp app.tar.gz user@host:/tmp/", "scp -P 2222 -r dist user@host:/opt/app"], "sudo yum install openssh-clients", "sudo apt install openssh-client"),
+  linuxCommand("sed", "流式编辑文本", "文本处理", "sed", ["-n 静默输出", "-i 原地修改", "s/old/new/g 替换", "-e 多表达式"], ["sed -n '1,20p' app.log", "sed -i 's/debug=false/debug=true/g' app.conf"], "sudo yum install sed", "sudo apt install sed"),
+  linuxCommand("ss", "查看 socket 和端口监听", "网络", "iproute", ["-t TCP", "-u UDP", "-l 监听", "-p 进程"], ["ss -tulnp", "ss -ant state established"], "sudo yum install iproute", "sudo apt install iproute2"),
+  linuxCommand("systemctl", "管理 systemd 服务", "服务", "systemd", ["start 启动", "stop 停止", "restart 重启", "status 查看状态"], ["systemctl status nginx", "sudo systemctl restart docker"], "sudo yum install systemd", "sudo apt install systemd"),
+  linuxCommand("tail", "查看文件尾部或实时日志", "日志", "coreutils", ["-n 行数", "-f 实时跟踪", "-F 跟随轮转", "--pid 跟随进程"], ["tail -n 100 app.log", "tail -f /var/log/nginx/access.log"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("tar", "打包和解压归档", "压缩归档", "tar", ["-c 创建", "-x 解压", "-z gzip", "-f 文件"], ["tar -czf app.tar.gz app/", "tar -xzf app.tar.gz -C /opt/app"], "sudo yum install tar", "sudo apt install tar"),
+  linuxCommand("top", "实时查看系统资源", "系统状态", "procps-ng / procps", ["-p 指定进程", "-H 显示线程", "P 按 CPU 排序", "M 按内存排序"], ["top", "top -p 1234"], "sudo yum install procps-ng", "sudo apt install procps"),
+  linuxCommand("touch", "创建空文件或更新时间戳", "文件操作", "coreutils", ["-a 只改访问时间", "-m 只改修改时间", "-t 指定时间"], ["touch app.log", "touch -t 202605120900 file.txt"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("tree", "树形显示目录结构", "文件查看", "tree", ["-L 指定深度", "-a 显示隐藏文件", "-d 只显示目录"], ["tree -L 2 /opt/app", "tree -a -d ."], "sudo yum install tree", "sudo apt install tree"),
+  linuxCommand("uname", "查看系统内核信息", "系统状态", "coreutils", ["-a 全部信息", "-r 内核版本", "-m 架构"], ["uname -a", "uname -r"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("vim", "终端文本编辑器", "编辑器", "vim", ["-R 只读", "+行号 打开到指定行", "-O 垂直分屏"], ["vim /etc/nginx/nginx.conf", "vim +120 app.log"], "sudo yum install vim", "sudo apt install vim"),
+  linuxCommand("wget", "下载文件", "网络", "wget", ["-O 输出文件", "-c 断点续传", "-r 递归下载", "--no-check-certificate 跳过证书校验"], ["wget -O app.tar.gz https://example.com/app.tar.gz", "wget -c https://example.com/big.iso"], "sudo yum install wget", "sudo apt install wget"),
+  linuxCommand("whoami", "显示当前用户", "系统状态", "coreutils", ["无常用参数", "--help 查看帮助"], ["whoami", "sudo -u nginx whoami"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("crontab", "管理周期性定时任务", "任务调度", "cronie / cron", ["-e 编辑当前用户任务", "-l 列出任务", "-r 删除任务", "-u 指定用户"], ["crontab -l", "crontab -e", "sudo crontab -u app -l"], "sudo yum install cronie", "sudo apt install cron"),
+  linuxCommand("date", "显示或设置系统时间", "系统状态", "coreutils", ["+FORMAT 自定义格式", "-d 解析时间", "-u 使用 UTC"], ["date '+%F %T'", "date -d 'next monday'"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("dmesg", "查看内核环形缓冲日志", "日志", "util-linux", ["-T 显示可读时间", "-w 实时跟踪", "-l 按级别过滤"], ["dmesg -T | tail", "dmesg -w"], "sudo yum install util-linux", "sudo apt install util-linux"),
+  linuxCommand("docker", "管理容器、镜像和网络", "容器", "docker", ["ps 查看容器", "logs 查看日志", "exec 进入容器", "images 查看镜像"], ["docker ps", "docker logs -f api", "docker exec -it api bash"], "sudo yum install docker", "sudo apt install docker.io"),
+  linuxCommand("firewall-cmd", "管理 firewalld 防火墙", "网络", "firewalld", ["--list-all 查看规则", "--add-port 开放端口", "--reload 重载配置", "--permanent 永久生效"], ["firewall-cmd --list-all", "sudo firewall-cmd --add-port=8080/tcp --permanent"], "sudo yum install firewalld", "sudo apt install firewalld"),
+  linuxCommand("free", "查看内存和 swap 使用", "系统状态", "procps-ng / procps", ["-h 人类可读", "-m 以 MB 显示", "-s 间隔刷新"], ["free -h", "free -m -s 2"], "sudo yum install procps-ng", "sudo apt install procps"),
+  linuxCommand("git", "版本控制和代码同步", "开发", "git", ["clone 克隆仓库", "status 查看状态", "pull 拉取更新", "log 查看提交"], ["git status", "git pull --ff-only", "git log --oneline -5"], "sudo yum install git", "sudo apt install git"),
+  linuxCommand("hostnamectl", "查看和设置主机名", "系统状态", "systemd", ["status 查看系统信息", "set-hostname 设置主机名"], ["hostnamectl", "sudo hostnamectl set-hostname app-01"], "sudo yum install systemd", "sudo apt install systemd"),
+  linuxCommand("iptables", "查看和维护传统防火墙规则", "网络", "iptables", ["-L 列出规则", "-n 不解析名称", "-A 追加规则", "-D 删除规则"], ["sudo iptables -L -n -v", "sudo iptables -A INPUT -p tcp --dport 8080 -j ACCEPT"], "sudo yum install iptables-services", "sudo apt install iptables"),
+  linuxCommand("mysql", "连接 MySQL/MariaDB 客户端", "数据库", "mysql / mariadb", ["-h 主机", "-P 端口", "-u 用户", "-p 输入密码"], ["mysql -h 127.0.0.1 -u root -p", "mysql -e 'show databases;'"], "sudo yum install mysql", "sudo apt install mysql-client"),
+  linuxCommand("nc", "TCP/UDP 连接测试和端口探测", "网络", "nmap-ncat / netcat", ["-z 只扫描不发送数据", "-v 详细输出", "-l 监听", "-u 使用 UDP"], ["nc -zv 127.0.0.1 80", "nc -l 9000"], "sudo yum install nmap-ncat", "sudo apt install netcat-openbsd"),
+  linuxCommand("nginx", "管理 Nginx Web 服务进程", "服务", "nginx", ["-t 检查配置", "-s reload 重载", "-V 查看编译参数"], ["sudo nginx -t", "sudo nginx -s reload"], "sudo yum install nginx", "sudo apt install nginx"),
+  linuxCommand("rpm", "CentOS/RHEL rpm 包管理", "包管理", "rpm", ["-qa 查询已装包", "-ql 查看包文件", "-ivh 安装 rpm", "-e 卸载"], ["rpm -qa | grep nginx", "rpm -ql nginx"], "sudo yum install rpm", "sudo apt install rpm"),
+  linuxCommand("sort", "排序文本行", "文本处理", "coreutils", ["-n 按数字排序", "-r 倒序", "-k 指定列", "-u 去重"], ["sort -n numbers.txt", "du -h --max-depth=1 | sort -h"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("ssh", "远程登录 Linux 主机", "网络", "openssh-clients / openssh-client", ["-p 指定端口", "-i 指定私钥", "-L 本地端口转发", "-v 调试输出"], ["ssh user@host", "ssh -p 2222 -i ~/.ssh/id_rsa user@host"], "sudo yum install openssh-clients", "sudo apt install openssh-client"),
+  linuxCommand("sudo", "以其他用户权限执行命令", "权限", "sudo", ["-u 指定用户", "-i 登录 shell", "-l 查看权限", "-k 失效缓存"], ["sudo systemctl restart nginx", "sudo -u nginx whoami"], "sudo yum install sudo", "sudo apt install sudo"),
+  linuxCommand("tee", "把输出同时写入文件和屏幕", "文本处理", "coreutils", ["-a 追加写入", "-i 忽略中断信号"], ["echo ok | sudo tee /tmp/flag", "command | tee output.log"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("uniq", "过滤相邻重复行", "文本处理", "coreutils", ["-c 统计次数", "-d 只显示重复", "-u 只显示唯一"], ["sort access.log | uniq -c", "uniq -d names.txt"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("wc", "统计行数、词数和字节数", "文本处理", "coreutils", ["-l 行数", "-w 词数", "-c 字节数"], ["wc -l app.log", "find . -type f | wc -l"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("which", "查找命令所在路径", "诊断", "which / debianutils", ["命令名 查找可执行文件", "-a 显示全部匹配"], ["which nginx", "which -a python"], "sudo yum install which", "sudo apt install debianutils"),
+  linuxCommand("xargs", "把标准输入转换为命令参数", "文本处理", "findutils", ["-n 每次参数数量", "-I 占位符", "-0 读取 NUL 分隔"], ["find . -name '*.log' | xargs grep ERROR", "printf '%s\\0' *.log | xargs -0 rm"], "sudo yum install findutils", "sudo apt install findutils"),
+  linuxCommand("yum", "CentOS/RHEL 软件包管理器", "包管理", "yum", ["install 安装", "remove 卸载", "search 搜索", "repolist 仓库列表"], ["sudo yum install nginx", "yum search tcpdump"], "sudo yum install yum", "CentOS/RHEL 命令，Ubuntu 通常使用 apt")
+].sort((left, right) => left.name.localeCompare(right.name));
+
+function linuxCommand(name, summary, category, pkg, params, examples, yum, apt) {
+  return { name, summary, category, package: pkg, params, examples, install: { yum, apt } };
+}
 
 function t(key, ...args) {
   const value = i18n[state.language]?.[key] ?? i18n.zh[key] ?? key;
@@ -509,6 +716,8 @@ function applyLanguage(language) {
   renderPlaywrightSnippet();
   renderAbout();
   renderLicense();
+  if (document.querySelector("#testtoolsView")?.classList.contains("active")) renderTestTools();
+  if (document.querySelector("#opstoolsView")?.classList.contains("active")) renderOpsTools();
   applyLicenseGate();
 }
 
@@ -527,6 +736,304 @@ function openNetToolsFromMenu(toolId = "dashboard") {
   window.dispatchEvent(new CustomEvent("autowin:open-nettools", { detail: toolId }));
 }
 
+function openTestToolsFromMenu(value = "dashboard") {
+  if (value && value !== "dashboard") {
+    switchView(value);
+    return;
+  }
+  switchView("testtools");
+}
+
+function openOpsToolsFromMenu(value = "dashboard") {
+  if (value === "sandboxLogs" || value === "configDecrypt") {
+    switchView(value);
+    return;
+  }
+  state.opsTools.active = value === "linux" ? "linux" : "dashboard";
+  switchView("opstools");
+}
+
+function suiteIcon(name) {
+  return `<svg class="suite-svg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${suiteIcons[name] || suiteIcons.dashboard}</svg>`;
+}
+
+function renderSuiteToolCard(tool, actionAttr) {
+  return `
+    <article class="suite-tool-card">
+      <div class="suite-card-top">
+        <div class="suite-tool-icon">${suiteIcon(tool.icon)}</div>
+        <span class="suite-tag">${escapeHtml(tool.tag)}</span>
+      </div>
+      <h4>${escapeHtml(tool.title)}</h4>
+      <p>${escapeHtml(tool.desc)}</p>
+      <button class="suite-link" ${actionAttr}>打开 →</button>
+    </article>
+  `;
+}
+
+function restoreSuiteSearchFocus(selector, selectionStart = null, selectionEnd = null) {
+  requestAnimationFrame(() => {
+    const input = document.querySelector(selector);
+    if (!input) return;
+    input.focus();
+    const start = Math.min(selectionStart ?? input.value.length, input.value.length);
+    const end = Math.min(selectionEnd ?? start, input.value.length);
+    input.setSelectionRange(start, end);
+  });
+}
+
+function renderTestToolsWithSearchFocus(selectionStart = null, selectionEnd = null) {
+  renderTestTools();
+  restoreSuiteSearchFocus("#testToolsSearch", selectionStart, selectionEnd);
+}
+
+function renderOpsToolsWithSearchFocus(selectionStart = null, selectionEnd = null) {
+  renderOpsTools();
+  restoreSuiteSearchFocus("#opsToolsSearch", selectionStart, selectionEnd);
+}
+
+function renderHomeWeather() {
+  if (!els.homeWeatherTitle || !els.homeWeatherMeta) return;
+  const weather = state.homeWeather.data;
+  els.homeWeatherCard?.classList.toggle("loading", state.homeWeather.loading);
+  els.homeWeatherCard?.classList.toggle("error", Boolean(weather && weather.ok === false));
+  if (state.homeWeather.loading && !weather) {
+    els.homeWeatherTitle.textContent = "定位中";
+    els.homeWeatherMeta.textContent = "正在获取当前位置天气";
+    return;
+  }
+  if (!weather) {
+    els.homeWeatherTitle.textContent = "未获取";
+    els.homeWeatherMeta.textContent = "点击刷新获取实时天气";
+    return;
+  }
+  const temp = Number(weather.temperature);
+  const title = weather.ok && Number.isFinite(temp) ? `${weather.city} ${Math.round(temp)}°C` : weather.city || "天气不可用";
+  const detail = weather.ok
+    ? `${weather.summary || "实时天气"} · 湿度 ${weather.humidity ?? "-"}% · 风速 ${weather.windSpeed ?? "-"} km/h`
+    : weather.message || weather.summary || "天气服务暂不可用";
+  els.homeWeatherTitle.textContent = title;
+  els.homeWeatherMeta.textContent = detail;
+}
+
+async function loadHomeWeather() {
+  if (!api.getNetToolsWeather || state.homeWeather.loading) return;
+  state.homeWeather.loading = true;
+  renderHomeWeather();
+  try {
+    state.homeWeather.data = await api.getNetToolsWeather();
+  } catch (error) {
+    state.homeWeather.data = { ok: false, city: "天气不可用", summary: "获取失败", message: error.message };
+  } finally {
+    state.homeWeather.loading = false;
+    renderHomeWeather();
+  }
+}
+
+function renderTestTools() {
+  if (!els.testtoolsApp) return;
+  const query = state.testTools.search.trim().toLowerCase();
+  const visibleTools = testTools.filter((tool) => !query || `${tool.title} ${tool.tag} ${tool.desc}`.toLowerCase().includes(query));
+  els.testtoolsApp.innerHTML = `
+    <aside class="suite-sidebar">
+      <div class="suite-brand">
+        <div class="suite-mark">TT</div>
+        <div><strong>TestTools</strong><span>自动化测试工具箱</span></div>
+      </div>
+      <nav class="suite-nav">
+        <button class="suite-nav-btn active" data-test-view="testtools">${suiteIcon("dashboard")} 首页</button>
+        ${testTools.map((tool) => `<button class="suite-nav-btn" data-test-view="${tool.view}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+      </nav>
+      <div class="suite-status"><strong>测试套件</strong><span>工作台 / 拾取 / 浏览器 / Agent</span></div>
+    </aside>
+    <main class="suite-main">
+      <header class="suite-topbar">
+        <div class="suite-search-wrap">
+          <input id="testToolsSearch" class="suite-search" value="${escapeAttr(state.testTools.search)}" placeholder="搜索测试工具..." />
+        </div>
+        <span></span>
+        <span class="suite-pill">TestTools</span>
+      </header>
+      <div class="suite-content">
+        <section class="suite-hero">
+          <div class="suite-hero-title">
+            <div class="suite-mark">TT</div>
+            <div><h1>TestTools</h1><p>桌面自动化测试相关能力已集中到一个入口。</p></div>
+          </div>
+          <div class="suite-stat-grid">
+            <div class="suite-stat"><span>工具数量</span><strong>${testTools.length}</strong></div>
+            <div class="suite-stat"><span>脚本输出</span><strong>Python</strong></div>
+            <div class="suite-stat"><span>目标窗口</span><strong>${escapeHtml(state.target?.title || "未选择")}</strong></div>
+          </div>
+        </section>
+        <div class="suite-dashboard-grid">
+          <section>
+            <div class="suite-section-title">
+              <h3>常用工具</h3>
+              <span>共 ${visibleTools.length} 个工具</span>
+            </div>
+            <div class="suite-grid">
+              ${visibleTools.map((tool) => renderSuiteToolCard(tool, `data-test-view="${tool.view}"`)).join("") || `<div class="suite-empty">没有匹配的测试工具。</div>`}
+            </div>
+          </section>
+          <aside class="suite-side-stack">
+            <section class="suite-panel">
+              <h3>快捷入口</h3>
+              <ul class="suite-quick-list">
+                ${testTools.map((tool) => `<li><button data-test-view="${tool.view}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </main>
+  `;
+}
+
+function renderOpsTools() {
+  if (!els.opstoolsApp) return;
+  const active = state.opsTools.active || "dashboard";
+  const searchValue = active === "linux" ? state.opsTools.linux.search : state.opsTools.search;
+  const title = active === "linux" ? "Linux 常见命令" : "OpstTools";
+  els.opstoolsApp.innerHTML = `
+    <aside class="suite-sidebar">
+      <div class="suite-brand">
+        <div class="suite-mark">OT</div>
+        <div><strong>OpstTools</strong><span>运维排障工具箱</span></div>
+      </div>
+      <nav class="suite-nav">
+        <button class="suite-nav-btn ${active === "dashboard" ? "active" : ""}" data-ops-tool="dashboard">${suiteIcon("dashboard")} 首页</button>
+        ${opsTools.map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""}" data-ops-tool="${tool.id}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+      </nav>
+      <div class="suite-status"><strong>运维套件</strong><span>日志 / 解密 / Linux 命令</span></div>
+    </aside>
+    <main class="suite-main">
+      <header class="suite-topbar">
+        <div class="suite-search-wrap">
+          <input id="opsToolsSearch" class="suite-search" value="${escapeAttr(searchValue)}" placeholder="${active === "linux" ? "搜索 Linux 命令、参数或示例..." : "搜索运维工具..."}" />
+        </div>
+        ${active !== "dashboard" ? `<button class="suite-back-btn" data-ops-tool="dashboard">${suiteIcon("back")} ${t("backToOpsTools")}</button>` : `<span></span>`}
+        <span class="suite-pill">${escapeHtml(title)}</span>
+      </header>
+      <div class="suite-content">
+        ${active === "linux" ? renderLinuxCommands() : renderOpsDashboard(title)}
+      </div>
+    </main>
+  `;
+}
+
+function renderOpsDashboard() {
+  const query = state.opsTools.search.trim().toLowerCase();
+  const visibleTools = opsTools.filter((tool) => !query || `${tool.title} ${tool.tag} ${tool.desc}`.toLowerCase().includes(query));
+  return `
+    <section class="suite-hero">
+      <div class="suite-hero-title">
+        <div class="suite-mark">OT</div>
+        <div><h1>OpstTools</h1><p>把排障、解密和 Linux 命令速查放在同一个运维入口。</p></div>
+      </div>
+      <div class="suite-stat-grid">
+        <div class="suite-stat"><span>内置模块</span><strong>${opsTools.length}</strong></div>
+        <div class="suite-stat"><span>Linux 命令</span><strong>${linuxCommands.length}</strong></div>
+        <div class="suite-stat"><span>支持包管理</span><strong>yum / apt</strong></div>
+      </div>
+    </section>
+    <div class="suite-dashboard-grid">
+      <section>
+        <div class="suite-section-title">
+          <h3>常用工具</h3>
+          <span>共 ${visibleTools.length} 个工具</span>
+        </div>
+        <div class="suite-grid">
+          ${visibleTools.map((tool) => renderSuiteToolCard(tool, `data-ops-tool="${tool.id}"`)).join("") || `<div class="suite-empty">没有匹配的运维工具。</div>`}
+        </div>
+      </section>
+      <aside class="suite-side-stack">
+        <section class="suite-panel">
+          <h3>快捷入口</h3>
+          <ul class="suite-quick-list">
+            ${opsTools.map((tool) => `<li><button data-ops-tool="${tool.id}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
+          </ul>
+        </section>
+      </aside>
+    </div>
+  `;
+}
+
+function renderLinuxCommands() {
+  const linux = state.opsTools.linux;
+  const pageSizeOptions = [5, 10, 20, 50];
+  linux.pageSize = pageSizeOptions.includes(Number(linux.pageSize)) ? Number(linux.pageSize) : 10;
+  const letters = ["全部", ...new Set(linuxCommands.map((item) => item.name[0].toUpperCase()))];
+  const query = linux.search.trim().toLowerCase();
+  const rows = linuxCommands.filter((item) => {
+    const byLetter = linux.letter === "全部" || item.name[0].toUpperCase() === linux.letter;
+    const haystack = `${item.name} ${item.summary} ${item.category} ${item.package} ${item.params.join(" ")} ${item.examples.join(" ")} ${item.install.yum} ${item.install.apt}`.toLowerCase();
+    return byLetter && (!query || haystack.includes(query));
+  });
+  const pages = Math.max(1, Math.ceil(rows.length / linux.pageSize));
+  linux.page = Math.min(Math.max(1, linux.page), pages);
+  const pageRows = rows.slice((linux.page - 1) * linux.pageSize, linux.page * linux.pageSize);
+
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("linux")}</div>
+      <div><h2>Linux 常见命令</h2><p>支持搜索、首字母筛选、分页和命令详情。</p></div>
+    </div>
+    <section class="suite-panel suite-stack">
+      <div class="suite-chip-row">
+        ${letters.map((letter) => `<button class="suite-chip ${linux.letter === letter ? "active" : ""}" data-linux-letter="${letter}">${letter}</button>`).join("")}
+      </div>
+    </section>
+    <section class="suite-panel">
+      <div class="suite-table-header">
+        <div>
+          <h3>命令列表 <span>${rows.length} 条</span></h3>
+          <span>按首字母排序</span>
+        </div>
+        <label class="suite-page-size">
+          <span>${t("pageSizeLabel")}</span>
+          <select data-linux-page-size>
+            ${pageSizeOptions.map((size) => `<option value="${size}" ${linux.pageSize === size ? "selected" : ""}>${size}</option>`).join("")}
+          </select>
+          <span>${t("itemsUnit")}</span>
+        </label>
+      </div>
+      <div class="linux-command-grid">
+        ${pageRows.map(renderLinuxCommandCard).join("") || `<div class="suite-empty">没有匹配的命令。</div>`}
+      </div>
+      <div class="suite-pagination">
+        <button class="secondary compact" data-linux-page="${linux.page - 1}" ${linux.page <= 1 ? "disabled" : ""}>上一页</button>
+        <span>${linux.page} / ${pages}</span>
+        <button class="secondary compact" data-linux-page="${linux.page + 1}" ${linux.page >= pages ? "disabled" : ""}>下一页</button>
+      </div>
+    </section>
+  `;
+}
+
+function renderLinuxCommandCard(command) {
+  return `
+    <article class="linux-command-card">
+      <div class="linux-command-card-head">
+        <span class="linux-command-name">${escapeHtml(command.name)}</span>
+        <span class="suite-tag">${escapeHtml(command.category)}</span>
+      </div>
+      <p>${escapeHtml(command.summary)}</p>
+      <details>
+        <summary>参数、示例与安装</summary>
+        <div class="linux-detail-grid">
+          <div><span>软件包</span><strong>${escapeHtml(command.package)}</strong></div>
+          <div><span>Ubuntu / Debian</span><code>${escapeHtml(command.install.apt)}</code></div>
+          <div><span>CentOS / RHEL</span><code>${escapeHtml(command.install.yum)}</code></div>
+        </div>
+        <h4>常用参数</h4>
+        <ul>${command.params.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+        <h4>示例</h4>
+        ${command.examples.map((item) => `<pre>${escapeHtml(item)}</pre>`).join("")}
+      </details>
+    </article>
+  `;
+}
+
 async function handleAppMenuAction(action, value) {
   if (action === "language") {
     await api.setLanguage(value);
@@ -538,6 +1045,14 @@ async function handleAppMenuAction(action, value) {
   }
   if (action === "nettools") {
     openNetToolsFromMenu(value || "dashboard");
+    return;
+  }
+  if (action === "testtools") {
+    openTestToolsFromMenu(value || "dashboard");
+    return;
+  }
+  if (action === "opstools") {
+    openOpsToolsFromMenu(value || "dashboard");
     return;
   }
   if (action === "help") {
@@ -584,14 +1099,53 @@ function renderStatus() {
   els.recordingDot.classList.toggle("recording", state.recording);
 }
 
+function formatLicenseDate(value) {
+  if (!value) return t("licenseNoExpiry");
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return t("licenseNoExpiry");
+  return new Intl.DateTimeFormat(state.language === "en" ? "en-US" : "zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
+function getLicenseDaysRemaining() {
+  if (state.license?.permanent || !state.license?.expiresAt) return null;
+  const expiresTime = new Date(state.license.expiresAt).getTime();
+  if (Number.isNaN(expiresTime)) return null;
+  return Math.max(0, Math.ceil((expiresTime - Date.now()) / 86400000));
+}
+
 function renderLicense() {
   if (!els.licenseStatusBadge) return;
   const activated = Boolean(state.license?.activated);
-  els.licenseStatusBadge.textContent = activated ? t("activated") : t("notActivated");
+  const expired = Boolean(state.license?.expired);
+  const permanent = Boolean(state.license?.permanent);
+  const daysRemaining = Number.isFinite(Number(state.license?.daysRemaining)) ? Number(state.license.daysRemaining) : getLicenseDaysRemaining();
+  els.licenseStatusBadge.textContent = activated ? t("activated") : expired ? t("licenseExpired") : t("notActivated");
   els.licenseStatusBadge.classList.toggle("active", activated);
+  els.licenseStatusBadge.classList.toggle("expired", expired);
   els.licenseStatusText.textContent = activated
     ? `${t("licenseActivated")} ${state.license.keyMasked || ""}`.trim()
+    : expired
+      ? `${t("licenseExpired")} ${state.license.keyMasked || ""}`.trim()
     : t("activationRequired");
+  if (els.licenseMeta) {
+    const metaRows = [];
+    if (activated || expired) {
+      if (state.license.plan) metaRows.push(`${t("licensePlan")}：${state.license.plan}`);
+      metaRows.push(`${t("licenseExpiry")}：${permanent ? t("licenseNeverExpires") : formatLicenseDate(state.license.expiresAt)}`);
+      metaRows.push(`${t("licenseRemaining")}：${permanent ? t("licensePermanent") : expired ? t("licenseExpired") : t("licenseRemainingDays", daysRemaining ?? 0)}`);
+      if (state.license.activatedAt) metaRows.push(`${t("licenseActivatedAt")}：${formatLicenseDate(state.license.activatedAt)}`);
+    }
+    els.licenseMeta.innerHTML = metaRows.map((row) => `<span>${escapeHtml(row)}</span>`).join("");
+  }
+  if (els.activateLicense) els.activateLicense.textContent = activated ? t("activateOrReplace") : t("activate");
+  if (els.replaceLicense) els.replaceLicense.hidden = !activated && !expired;
+  if (els.removeLicense) els.removeLicense.hidden = !activated && !expired;
 }
 
 function applyLicenseGate() {
@@ -1318,12 +1872,24 @@ function formatBytes(value) {
 }
 
 function switchView(viewName) {
+  const nextView = document.querySelector(`#${viewName}View`);
+  if (!nextView) return;
+  const suiteNavView = {
+    workspace: "testtools",
+    picked: "testtools",
+    browser: "testtools",
+    agent: "testtools",
+    sandboxLogs: "opstools",
+    configDecrypt: "opstools"
+  }[viewName] || viewName;
   document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
-  document.querySelector(`#${viewName}View`).classList.add("active");
+  nextView.classList.add("active");
   document.querySelectorAll(".nav-item").forEach((item) => {
-    item.classList.toggle("active", item.dataset.view === viewName);
+    item.classList.toggle("active", item.dataset.view === suiteNavView);
   });
   els.workspaceTopbar.classList.toggle("hidden", viewName !== "workspace");
+  if (viewName === "testtools") renderTestTools();
+  if (viewName === "opstools") renderOpsTools();
   if (viewName === "sandboxLogs") refreshSandboxLog();
 }
 
@@ -1435,7 +2001,13 @@ async function submitLicense() {
   state.license = {
     activated: Boolean(result.activated),
     keyMasked: result.keyMasked || "",
-    activatedAt: result.activatedAt || ""
+    activatedAt: result.activatedAt || "",
+    plan: result.plan || "",
+    expires: result.expires || "",
+    expiresAt: result.expiresAt || "",
+    permanent: Boolean(result.permanent),
+    daysRemaining: Number.isFinite(Number(result.daysRemaining)) ? Number(result.daysRemaining) : null,
+    expired: Boolean(result.expired)
   };
   renderLicense();
   applyLicenseGate();
@@ -1445,6 +2017,31 @@ async function submitLicense() {
     await loadWindows();
     await refreshGeneratedCode();
   }
+}
+
+function replaceLicense() {
+  els.licenseKeyInput.value = "";
+  els.licenseMessage.textContent = t("licenseEnterNewKey");
+  els.licenseKeyInput.focus();
+}
+
+async function removeLicense() {
+  if (!window.confirm(t("licenseRemoveConfirm"))) return;
+  const result = await api.removeLicense();
+  state.license = {
+    activated: Boolean(result.activated),
+    keyMasked: result.keyMasked || "",
+    activatedAt: result.activatedAt || "",
+    plan: result.plan || "",
+    expires: result.expires || "",
+    expiresAt: result.expiresAt || "",
+    permanent: Boolean(result.permanent),
+    daysRemaining: Number.isFinite(Number(result.daysRemaining)) ? Number(result.daysRemaining) : null,
+    expired: Boolean(result.expired)
+  };
+  renderLicense();
+  applyLicenseGate();
+  els.licenseMessage.textContent = t("licenseRemoved");
 }
 
 function flattenElements(nodes) {
@@ -1617,6 +2214,8 @@ els.closeHelp.addEventListener("click", closeHelp);
 els.closeAbout.addEventListener("click", closeAboutDialog);
 els.closeLicense.addEventListener("click", closeLicenseDialog);
 els.activateLicense.addEventListener("click", submitLicense);
+els.replaceLicense.addEventListener("click", replaceLicense);
+els.removeLicense.addEventListener("click", removeLicense);
 els.licenseKeyInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") submitLicense();
 });
@@ -1636,6 +2235,106 @@ els.licenseOverlay.addEventListener("click", (event) => {
 });
 document.querySelectorAll(".nav-item").forEach((item) => {
   item.addEventListener("click", () => switchView(item.dataset.view));
+});
+document.addEventListener("click", (event) => {
+  const backButton = event.target.closest("[data-back-view]");
+  if (!backButton) return;
+  const targetView = backButton.dataset.backView || "home";
+  if (targetView === "opstools") state.opsTools.active = "dashboard";
+  switchView(targetView);
+});
+document.querySelector("#homeView")?.addEventListener("click", (event) => {
+  const weatherButton = event.target.closest("[data-home-weather-refresh]");
+  if (weatherButton) {
+    loadHomeWeather();
+    return;
+  }
+  const viewButton = event.target.closest("[data-home-view]");
+  if (viewButton) {
+    switchView(viewButton.dataset.homeView);
+    return;
+  }
+  const nettoolsButton = event.target.closest("[data-home-nettools]");
+  if (nettoolsButton) {
+    openNetToolsFromMenu(nettoolsButton.dataset.homeNettools || "dashboard");
+  }
+});
+els.testtoolsApp?.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-test-view]");
+  if (!button) return;
+  switchView(button.dataset.testView || "testtools");
+});
+els.testtoolsApp?.addEventListener("input", (event) => {
+  if (event.target?.id !== "testToolsSearch") return;
+  state.testTools.search = event.target.value;
+  if (event.isComposing) return;
+  renderTestToolsWithSearchFocus(event.target.selectionStart, event.target.selectionEnd);
+});
+els.testtoolsApp?.addEventListener("compositionend", (event) => {
+  if (event.target?.id !== "testToolsSearch") return;
+  state.testTools.search = event.target.value;
+  renderTestToolsWithSearchFocus(event.target.selectionStart, event.target.selectionEnd);
+});
+els.opstoolsApp?.addEventListener("click", (event) => {
+  const opsTool = event.target.closest("[data-ops-tool]");
+  if (opsTool) {
+    const value = opsTool.dataset.opsTool || "dashboard";
+    if (value === "sandboxLogs" || value === "configDecrypt") {
+      switchView(value);
+      return;
+    }
+    state.opsTools.active = value === "linux" ? "linux" : "dashboard";
+    switchView("opstools");
+    return;
+  }
+
+  const letter = event.target.closest("[data-linux-letter]");
+  if (letter) {
+    state.opsTools.linux.letter = letter.dataset.linuxLetter || "全部";
+    state.opsTools.linux.page = 1;
+    renderOpsTools();
+    return;
+  }
+
+  const page = event.target.closest("[data-linux-page]");
+  if (page && !page.disabled) {
+    state.opsTools.linux.page = Number(page.dataset.linuxPage) || 1;
+    renderOpsTools();
+    return;
+  }
+});
+els.opstoolsApp?.addEventListener("change", (event) => {
+  if (!event.target?.matches("[data-linux-page-size]")) return;
+  state.opsTools.linux.pageSize = Number(event.target.value) || 10;
+  state.opsTools.linux.page = 1;
+  renderOpsTools();
+});
+els.opstoolsApp?.addEventListener("compositionstart", (event) => {
+  if (event.target?.id === "opsToolsSearch") {
+    state.opsTools.composing = true;
+  }
+});
+els.opstoolsApp?.addEventListener("compositionend", (event) => {
+  if (event.target?.id !== "opsToolsSearch") return;
+  state.opsTools.composing = false;
+  if ((state.opsTools.active || "dashboard") === "linux") {
+    state.opsTools.linux.search = event.target.value;
+    state.opsTools.linux.page = 1;
+  } else {
+    state.opsTools.search = event.target.value;
+  }
+  renderOpsToolsWithSearchFocus(event.target.selectionStart, event.target.selectionEnd);
+});
+els.opstoolsApp?.addEventListener("input", (event) => {
+  if (event.target?.id !== "opsToolsSearch") return;
+  if (event.isComposing || state.opsTools.composing) return;
+  if ((state.opsTools.active || "dashboard") === "linux") {
+    state.opsTools.linux.search = event.target.value;
+    state.opsTools.linux.page = 1;
+  } else {
+    state.opsTools.search = event.target.value;
+  }
+  renderOpsToolsWithSearchFocus(event.target.selectionStart, event.target.selectionEnd);
 });
 document.querySelector("#appMenuBar")?.addEventListener("click", async (event) => {
   const toggle = event.target.closest("[data-menu-toggle]");
@@ -1665,7 +2364,7 @@ document.addEventListener("keydown", (event) => {
 api.onLanguageChanged((language) => applyLanguage(language));
 api.onThemeChanged((theme) => applyTheme(theme));
 api.onLicenseChanged((license) => {
-  state.license = license || { activated: false, keyMasked: "", activatedAt: "" };
+  state.license = license || { activated: false, keyMasked: "", activatedAt: "", expiresAt: "", permanent: false, daysRemaining: null, expired: false };
   renderLicense();
   applyLicenseGate();
 });
@@ -1735,6 +2434,10 @@ async function bootstrap() {
   setupSplitters();
   setupSandboxLogAutoRefresh();
   clearConfigDecryptResult();
+  renderTestTools();
+  renderOpsTools();
+  renderHomeWeather();
+  loadHomeWeather();
   await loadWindows();
   await refreshGeneratedCode();
   await refreshSandboxLog();

@@ -1,6 +1,8 @@
 #nettoolsView {
   height: 100%;
   min-height: 0;
+  overflow: hidden;
+  padding: 0;
 }
 
 .nettools-shell {
@@ -20,8 +22,10 @@
   --nt-danger: #ff5570;
   --nt-warn: #f2aa35;
   --nt-ok: #26d99a;
+  --nt-code-bg: #0f1a2b;
+  --nt-code-text: #e9f2ff;
   --nt-shadow: 0 18px 60px rgba(0, 0, 0, 0.28);
-  height: calc(100vh - 0px);
+  height: 100%;
   min-height: 0;
   display: grid;
   grid-template-columns: 196px minmax(0, 1fr);
@@ -49,6 +53,8 @@
   --nt-faint: #71859a;
   --nt-primary: #1f5fae;
   --nt-primary-2: #174a89;
+  --nt-code-bg: #f8fafc;
+  --nt-code-text: #172033;
   --nt-shadow: 0 18px 50px rgba(30, 58, 78, 0.12);
   background:
     linear-gradient(rgba(31, 95, 174, 0.10) 1px, transparent 1px),
@@ -62,7 +68,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  overflow: auto;
+  overflow: hidden;
   padding: 18px 12px;
   background: var(--nt-sidebar);
   border-right: 1px solid var(--nt-line);
@@ -84,6 +90,17 @@
   background: linear-gradient(135deg, var(--nt-primary), var(--nt-primary-2));
   color: #ffffff;
   font-weight: 900;
+}
+
+.nt-svg-icon {
+  width: 18px;
+  height: 18px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .nt-mark {
@@ -110,8 +127,11 @@
 }
 
 .nt-nav {
+  min-height: 0;
   display: grid;
+  align-content: start;
   gap: 2px;
+  overflow: auto;
 }
 
 .nt-nav-title {
@@ -126,7 +146,7 @@
   min-height: 34px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   padding: 0 10px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -136,15 +156,36 @@
   font-size: 12px;
 }
 
+.nt-nav-icon {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--nt-faint);
+}
+
+.nt-nav-icon .nt-svg-icon {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2;
+}
+
 .nt-nav-btn:hover,
 .nt-nav-btn.active {
   color: var(--nt-primary);
-  border-color: rgba(39, 214, 193, 0.28);
-  background: linear-gradient(90deg, rgba(39, 214, 193, 0.16), rgba(39, 214, 193, 0.04));
+  border-color: rgba(79, 156, 255, 0.22);
+  background: linear-gradient(90deg, rgba(79, 156, 255, 0.16), rgba(79, 156, 255, 0.04));
+}
+
+.nt-nav-btn:hover .nt-nav-icon,
+.nt-nav-btn.active .nt-nav-icon {
+  color: var(--nt-primary);
 }
 
 .nt-status {
   margin-top: auto;
+  flex: 0 0 auto;
   display: grid;
   grid-template-columns: 32px 1fr;
   gap: 8px;
@@ -195,7 +236,7 @@
 .nt-topbar {
   min-height: 46px;
   display: grid;
-  grid-template-columns: minmax(260px, 460px) 1fr auto auto;
+  grid-template-columns: minmax(260px, 460px) 1fr auto;
   gap: 10px;
   align-items: center;
   padding: 8px 26px;
@@ -303,8 +344,13 @@
 .nt-tool-icon {
   width: 42px;
   height: 42px;
-  font-size: 15px;
   flex: 0 0 auto;
+}
+
+.nt-tool-icon .nt-svg-icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.1;
 }
 
 .nt-heading h2,
@@ -840,20 +886,16 @@
   max-height: 420px;
   overflow: auto;
   padding: 14px;
-  background: #0f1a2b;
-  color: var(--nt-primary);
+  background: var(--nt-code-bg);
+  color: var(--nt-code-text);
   font-family: "Cascadia Code", Consolas, monospace;
   font-size: 12px;
   line-height: 1.7;
   white-space: pre-wrap;
 }
 
-.nt-light .nt-terminal-body {
-  background: #eef5ff;
-}
-
 .nt-terminal-line.muted {
-  color: #6d8092;
+  color: var(--nt-muted);
 }
 
 .nt-terminal-line.error {
@@ -1030,13 +1072,15 @@
   padding: 14px;
   border: 1px solid var(--nt-line);
   border-radius: 7px;
-  background: #0f1a2b;
-  color: var(--nt-text);
+  background: var(--nt-code-bg);
+  color: var(--nt-code-text);
   white-space: pre-wrap;
 }
 
-.nt-light .nt-regex-output {
-  background: #f8fbfc;
+.nt-config-output {
+  background: var(--nt-code-bg);
+  color: var(--nt-code-text);
+  font-family: "Cascadia Code", Consolas, monospace;
 }
 
 .nt-regex-output mark {
@@ -1050,8 +1094,8 @@
   border: 0;
   border-top: 1px solid var(--nt-line);
   border-radius: 0;
-  background: #0f1a2b;
-  color: var(--nt-text);
+  background: var(--nt-code-bg);
+  color: var(--nt-code-text);
   font-family: "Cascadia Code", Consolas, monospace;
 }
 

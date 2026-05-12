@@ -4,21 +4,21 @@
   if (!api || !root) return;
 
   const tools = [
-    { id: "ip-calc", title: "IP子网计算器", group: "基础工具", icon: "IP", tag: "基础工具", desc: "计算IP地址、子网掩码、广播地址等网络参数" },
-    { id: "subnet", title: "子网划分工具", group: "基础工具", icon: "SUB", tag: "基础工具", desc: "快速划分子网，生成子网分配表" },
-    { id: "mac", title: "MAC查询", group: "基础工具", icon: "MAC", tag: "基础工具", desc: "查询MAC地址厂商信息和OUI数据库" },
-    { id: "ping", title: "Ping工具", group: "诊断工具", icon: "PING", tag: "诊断调试", desc: "测试网络连通性和延迟，实时流式输出" },
-    { id: "traceroute", title: "Traceroute", group: "诊断工具", icon: "TR", tag: "诊断调试", desc: "可视化追踪数据包路由路径" },
-    { id: "dns", title: "DNS查询", group: "诊断工具", icon: "DNS", tag: "诊断调试", desc: "查询A、AAAA、CNAME、MX等8种记录类型" },
-    { id: "port-scan", title: "端口扫描", group: "诊断工具", icon: "SCAN", tag: "诊断调试", desc: "扫描开放端口和运行中的服务" },
-    { id: "config", title: "配置生成器", group: "配置工具", icon: "CFG", tag: "配置工具", desc: "生成路由器、交换机常用配置模板" },
-    { id: "monitor", title: "网络监控", group: "监控工具", icon: "MON", tag: "监控工具", desc: "实时监控网络状态和流量" },
-    { id: "speedtest", title: "测网速", group: "监控工具", icon: "SPD", tag: "测速工具", desc: "检测本地IP、运营商、带宽和上传下载速度" },
-    { id: "ip-tools", title: "IP计算器", group: "快速参考", icon: "CALC", tag: "计算工具", desc: "换算IP整数、二进制、反向解析和地址类型" },
-    { id: "rfc", title: "RFC文档库", group: "快速参考", icon: "RFC", tag: "参考手册", desc: "15个常用网络RFC文档速查" },
-    { id: "ports", title: "常用端口列表", group: "快速参考", icon: "PORT", tag: "参考手册", desc: "36个常用网络端口速查" },
-    { id: "http", title: "HTTP状态码", group: "快速参考", icon: "HTTP", tag: "参考手册", desc: "HTTP响应状态码完整参考手册" },
-    { id: "regex", title: "正则表达式测试", group: "快速参考", icon: "REG", tag: "测试工具", desc: "实时匹配测试，内置常用模板" }
+    { id: "ip-calc", title: "IP子网计算器", group: "基础工具", iconName: "ip", tag: "基础工具", desc: "计算IP地址、子网掩码、广播地址等网络参数" },
+    { id: "subnet", title: "子网划分工具", group: "基础工具", iconName: "sitemap", tag: "基础工具", desc: "快速划分子网，生成子网分配表" },
+    { id: "mac", title: "MAC查询", group: "基础工具", iconName: "search", tag: "基础工具", desc: "查询MAC地址厂商信息和OUI数据库" },
+    { id: "ping", title: "Ping工具", group: "诊断工具", iconName: "pulse", tag: "诊断调试", desc: "测试网络连通性和延迟，实时流式输出" },
+    { id: "traceroute", title: "Traceroute", group: "诊断工具", iconName: "route", tag: "诊断调试", desc: "可视化追踪数据包路由路径" },
+    { id: "dns", title: "DNS查询", group: "诊断工具", iconName: "globe", tag: "诊断调试", desc: "查询A、AAAA、CNAME、MX等8种记录类型" },
+    { id: "port-scan", title: "端口扫描", group: "诊断工具", iconName: "scan", tag: "诊断调试", desc: "扫描开放端口和运行中的服务" },
+    { id: "config", title: "配置生成器", group: "配置工具", iconName: "file-code", tag: "配置工具", desc: "生成路由器、交换机常用配置模板" },
+    { id: "monitor", title: "网络监控", group: "监控工具", iconName: "activity", tag: "监控工具", desc: "实时监控网络状态和流量" },
+    { id: "speedtest", title: "测网速", group: "监控工具", iconName: "gauge", tag: "测速工具", desc: "检测本地IP、运营商、带宽和上传下载速度" },
+    { id: "ip-tools", title: "IP计算器", group: "快速参考", iconName: "calculator", tag: "计算工具", desc: "换算IP整数、二进制、反向解析和地址类型" },
+    { id: "rfc", title: "RFC文档库", group: "快速参考", iconName: "book", tag: "参考手册", desc: "15个常用网络RFC文档速查" },
+    { id: "ports", title: "常用端口列表", group: "快速参考", iconName: "list", tag: "参考手册", desc: "36个常用网络端口速查" },
+    { id: "http", title: "HTTP状态码", group: "快速参考", iconName: "badge", tag: "参考手册", desc: "HTTP响应状态码完整参考手册" },
+    { id: "regex", title: "正则表达式测试", group: "快速参考", iconName: "regex", tag: "测试工具", desc: "实时匹配测试，内置常用模板" }
   ];
 
   const toolMap = Object.fromEntries(tools.map((tool) => [tool.id, tool]));
@@ -206,12 +206,11 @@
   const state = {
     activeTool: "dashboard",
     globalSearch: "",
-    weather: null,
     ping: { running: false, sessionId: "", lines: [], stats: null },
     ipCalc: { ip: "192.168.1.1", prefix: 24, result: null, error: "" },
     subnet: { ip: "192.168.1.0", prefix: 24, bits: 2, rows: [], error: "" },
     mac: { value: "00:50:56:00:00:01", result: null, error: "" },
-    dns: { domain: "www.example.com", type: "A", rows: [], message: "", resolverServer: "", resolverServers: [], loading: false },
+    dns: { domain: "www.example.com", type: "A", customServer: "", rows: [], message: "", resolverServer: "", resolverServers: [], loading: false },
     ports: { host: "127.0.0.1", portText: "", result: null, loading: false },
     traceroute: { target: "www.example.com", result: null, loading: false },
     config: { vendor: "Huawei", device: "router", type: "basic", hostname: "Router-01", vlanId: "10", vlanName: "OFFICE", iface: "GigabitEthernet0/0", ip: "192.168.1.1", mask: "255.255.255.0", area: "0", output: "" },
@@ -239,8 +238,35 @@
     return [...new Set(values)];
   }
 
+  const iconPaths = {
+    home: `<rect x="4" y="4" width="6" height="6" rx="1.5"></rect><rect x="14" y="4" width="6" height="6" rx="1.5"></rect><rect x="4" y="14" width="6" height="6" rx="1.5"></rect><rect x="14" y="14" width="6" height="6" rx="1.5"></rect>`,
+    ip: `<rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M8 9h8M8 13h4M16 13h.01"></path>`,
+    sitemap: `<circle cx="12" cy="5" r="2"></circle><circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="18" r="2"></circle><path d="M12 7v4M6 16v-3h12v3"></path>`,
+    search: `<circle cx="10.5" cy="10.5" r="5.5"></circle><path d="m15 15 4.5 4.5"></path>`,
+    pulse: `<path d="M3 12h4l2-6 4 12 2-6h6"></path>`,
+    route: `<circle cx="6" cy="18" r="2"></circle><circle cx="18" cy="6" r="2"></circle><path d="M8 18h4a4 4 0 0 0 0-8h-1a4 4 0 0 1 0-8h5"></path>`,
+    globe: `<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path>`,
+    scan: `<path d="M7 4H5a1 1 0 0 0-1 1v2M17 4h2a1 1 0 0 1 1 1v2M7 20H5a1 1 0 0 1-1-1v-2M17 20h2a1 1 0 0 0 1-1v-2M7 12h10"></path>`,
+    "file-code": `<path d="M7 3h7l4 4v14H7z"></path><path d="M14 3v5h5M10 13l-2 2 2 2M15 13l2 2-2 2"></path>`,
+    activity: `<path d="M3 12h4l2-7 5 14 3-7h4"></path>`,
+    gauge: `<path d="M4 15a8 8 0 1 1 16 0"></path><path d="m12 15 4-5M7 15h.01M17 15h.01"></path>`,
+    calculator: `<rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"></path>`,
+    book: `<path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M8 4v13a3 3 0 0 0 3 3"></path>`,
+    list: `<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"></path>`,
+    badge: `<path d="M5 5h14v14H5z"></path><path d="M8 9h8M8 13h8M8 17h5"></path>`,
+    regex: `<path d="M4 12h16M8 8v8M16 8v8M7 7l10 10M17 7 7 17"></path>`
+  };
+
+  function iconSvg(name, className = "nt-svg-icon") {
+    return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${iconPaths[name] || iconPaths.home}</svg>`;
+  }
+
   function toolIcon(tool) {
-    return `<div class="nt-tool-icon">${escapeHtml(tool.icon)}</div>`;
+    return `<div class="nt-tool-icon">${iconSvg(tool?.iconName || "home")}</div>`;
+  }
+
+  function navIcon(name) {
+    return `<span class="nt-nav-icon">${iconSvg(name)}</span>`;
   }
 
   function renderShell() {
@@ -249,19 +275,19 @@
         <div class="nt-brand">
           <div class="nt-mark">NT</div>
           <div>
-            <strong>NetTools Pro</strong>
+            <strong>NetTools</strong>
             <span>网络工程师工具箱</span>
           </div>
         </div>
         <div class="nt-nav">
-          <button class="nt-nav-btn" data-nt-tool="dashboard"><span>GRID</span> 仪表盘</button>
+          <button class="nt-nav-btn" data-nt-tool="dashboard">${navIcon("home")} 首页</button>
           ${groups
             .map(
               (group) => `
                 <div class="nt-nav-title">${group}</div>
                 ${tools
                   .filter((tool) => tool.group === group)
-                  .map((tool) => `<button class="nt-nav-btn" data-nt-tool="${tool.id}"><span>${escapeHtml(tool.icon)}</span> ${escapeHtml(tool.title)}</button>`)
+                  .map((tool) => `<button class="nt-nav-btn" data-nt-tool="${tool.id}">${navIcon(tool.iconName)} ${escapeHtml(tool.title)}</button>`)
                   .join("")}
               `
             )
@@ -280,14 +306,12 @@
           <div class="nt-search-wrap">
             <input id="ntGlobalSearch" class="nt-search" placeholder="搜索工具..." value="${attr(state.globalSearch)}" />
           </div>
-          <button class="nt-pill" data-nt-action="weather-refresh" id="ntWeatherPill">天气定位中</button>
           <span class="nt-pill nt-clock" id="ntClock">--:--:--</span>
         </header>
         <div class="nt-content" id="ntContent"></div>
       </main>
     `;
     syncThemeClass();
-    updateWeatherPill();
     updateActiveNav();
   }
 
@@ -340,7 +364,7 @@
           <div class="nt-hero-title">
             <div class="nt-mark">NT</div>
             <div>
-              <h1>NetTools Pro</h1>
+              <h1>NetTools</h1>
               <p>专业网络工程师的在线工具箱</p>
             </div>
           </div>
@@ -385,10 +409,6 @@
                 <li><button data-nt-tool="http">HTTP状态码</button></li>
                 <li><button data-nt-tool="regex">正则表达式测试</button></li>
               </ul>
-            </section>
-            <section class="nt-card">
-              <h3>阶段一需求</h3>
-              <p class="nt-empty">Ping流式输出、DNS 8类记录、端口扫描、MAC OUI、Traceroute、CIDR、配置模板、RFC/端口/HTTP参考、正则测试、流量监控、主题和天气已接入。</p>
             </section>
           </aside>
         </div>
@@ -565,7 +585,9 @@
   function renderDns() {
     const resolverText = state.dns.resolverServer
       ? `当前域名由 ${state.dns.resolverServer} 解析`
-      : state.dns.resolverServers.length
+      : state.dns.customServer
+        ? `将使用指定DNS：${state.dns.customServer}`
+        : state.dns.resolverServers.length
         ? `系统DNS：${state.dns.resolverServers.join(", ")}`
         : "查询后显示解析服务器";
     return `
@@ -573,9 +595,10 @@
         ${renderHeading("dns")}
         <section class="nt-card">
           <div class="nt-form">
-            <div class="nt-field nt-col-6"><label>域名</label><input id="ntDnsDomain" class="nt-input" value="${attr(state.dns.domain)}" /></div>
-            <div class="nt-field nt-col-3"><label>记录类型</label><select id="ntDnsType" class="nt-select">${dnsTypes.map((type) => `<option value="${type}" ${type === state.dns.type ? "selected" : ""}>${type}</option>`).join("")}</select></div>
-            <button class="nt-btn nt-col-3" data-nt-action="dns-query">${state.dns.loading ? "查询中..." : "查询"}</button>
+            <div class="nt-field nt-col-5"><label>域名</label><input id="ntDnsDomain" class="nt-input" value="${attr(state.dns.domain)}" /></div>
+            <div class="nt-field nt-col-2"><label>记录类型</label><select id="ntDnsType" class="nt-select">${dnsTypes.map((type) => `<option value="${type}" ${type === state.dns.type ? "selected" : ""}>${type}</option>`).join("")}</select></div>
+            <div class="nt-field nt-col-3"><label>指定DNS服务器</label><input id="ntDnsServer" class="nt-input" value="${attr(state.dns.customServer)}" placeholder="留空默认，如 8.8.8.8" /></div>
+            <button class="nt-btn nt-col-2" data-nt-action="dns-query">${state.dns.loading ? "查询中..." : "查询"}</button>
           </div>
         </section>
         <section class="nt-card nt-dns-resolver">
@@ -1132,19 +1155,6 @@
     root.classList.toggle("nt-light", theme === "light" || (theme === "system" && systemLight));
   }
 
-  function updateWeatherPill() {
-    const pill = root.querySelector("#ntWeatherPill");
-    if (!pill) return;
-    const weather = state.weather;
-    if (!weather) {
-      pill.textContent = "天气定位中";
-      return;
-    }
-    const temp = Number(weather.temperature);
-    pill.textContent = weather.ok && Number.isFinite(temp) ? `${weather.city} ${Math.round(temp)}°C ${weather.summary}` : `${weather.city} ${weather.summary}`;
-    pill.title = weather.message || "点击刷新天气";
-  }
-
   function startClock() {
     const tick = () => {
       const clock = root.querySelector("#ntClock");
@@ -1152,11 +1162,6 @@
     };
     tick();
     setInterval(tick, 1000);
-  }
-
-  async function loadWeather() {
-    state.weather = await api.getNetToolsWeather();
-    updateWeatherPill();
   }
 
   function updatePingDom() {
@@ -1234,7 +1239,7 @@
   }
 
   function generateCisco(c) {
-    const lines = [`! Cisco ${c.device} ${c.type} configuration`, "! Generated by NetTools Pro", "configure terminal", `hostname ${c.hostname}`, "no ip domain-lookup"];
+    const lines = [`! Cisco ${c.device} ${c.type} configuration`, "! Generated by NetTools", "configure terminal", `hostname ${c.hostname}`, "no ip domain-lookup"];
     if (c.type === "basic") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, " no shutdown", "exit");
     if (c.type === "vlan") lines.push(`vlan ${c.vlanId}`, ` name ${c.vlanName}`, "exit", `interface ${c.iface}`, ` switchport access vlan ${c.vlanId}`, " switchport mode access", " no shutdown", "exit");
     if (c.type === "ospf") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, " no shutdown", "exit", "router ospf 1", ` network ${c.ip} 0.0.0.255 area ${c.area}`, "exit");
@@ -1243,7 +1248,7 @@
   }
 
   function generateHuawei(c) {
-    const lines = [`! Huawei ${c.device} ${c.type} configuration`, "! Generated by NetTools Pro", "system-view", `sysname ${c.hostname}`, "undo dns resolve"];
+    const lines = [`! Huawei ${c.device} ${c.type} configuration`, "! Generated by NetTools", "system-view", `sysname ${c.hostname}`, "undo dns resolve"];
     if (c.type === "basic") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, " undo shutdown", "quit");
     if (c.type === "vlan") lines.push(`vlan ${c.vlanId}`, ` description ${c.vlanName}`, "quit", `interface ${c.iface}`, ` port link-type access`, ` port default vlan ${c.vlanId}`, "quit");
     if (c.type === "ospf") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, "quit", "ospf 1", ` area ${c.area}`, `  network ${c.ip} 0.0.0.255`, "quit", "quit");
@@ -1252,7 +1257,7 @@
   }
 
   function generateH3c(c) {
-    const lines = [`# H3C ${c.device} ${c.type} configuration`, "# Generated by NetTools Pro", "system-view", `sysname ${c.hostname}`, "undo ip http enable"];
+    const lines = [`# H3C ${c.device} ${c.type} configuration`, "# Generated by NetTools", "system-view", `sysname ${c.hostname}`, "undo ip http enable"];
     if (c.type === "basic") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, " undo shutdown", "quit");
     if (c.type === "vlan") lines.push(`vlan ${c.vlanId}`, ` name ${c.vlanName}`, "quit", `interface ${c.iface}`, ` port access vlan ${c.vlanId}`, "quit");
     if (c.type === "ospf") lines.push(`interface ${c.iface}`, ` ip address ${c.ip} ${c.mask}`, "quit", "ospf 1", ` area ${c.area}`, `  network ${c.ip} 0.0.0.255`, "quit", "quit");
@@ -1280,6 +1285,7 @@
     if (get("#ntMacValue") != null) state.mac.value = get("#ntMacValue");
     if (get("#ntDnsDomain") != null) state.dns.domain = get("#ntDnsDomain");
     if (get("#ntDnsType") != null) state.dns.type = get("#ntDnsType");
+    if (get("#ntDnsServer") != null) state.dns.customServer = get("#ntDnsServer").trim();
     if (get("#ntPortHost") != null) state.ports.host = get("#ntPortHost");
     if (get("#ntPortText") != null) state.ports.portText = get("#ntPortText");
     if (get("#ntTraceTarget") != null) state.traceroute.target = get("#ntTraceTarget");
@@ -1298,11 +1304,6 @@
 
   async function handleAction(action, target) {
     updateStateFromInputs();
-    if (action === "weather-refresh") {
-      target.textContent = "天气刷新中";
-      await loadWeather();
-      return;
-    }
     if (action === "ip-calc") {
       try {
         state.ipCalc.result = calculateSubnet(state.ipCalc.ip, state.ipCalc.prefix);
@@ -1359,8 +1360,12 @@
     }
     if (action === "dns-query") {
       state.dns.loading = true;
+      state.dns.rows = [];
+      state.dns.resolverServer = "";
+      state.dns.resolverServers = state.dns.customServer ? [state.dns.customServer] : state.dns.resolverServers;
+      state.dns.message = state.dns.customServer ? `正在使用指定DNS ${state.dns.customServer} 查询...` : "正在使用系统默认DNS查询...";
       renderContent();
-      const result = await api.resolveNetToolsDns({ domain: state.dns.domain, type: state.dns.type });
+      const result = await api.resolveNetToolsDns({ domain: state.dns.domain, type: state.dns.type, server: state.dns.customServer });
       state.dns.loading = false;
       state.dns.rows = result.rows || [];
       state.dns.resolverServer = result.resolverServer || "";
@@ -1592,5 +1597,4 @@
   renderShell();
   setTool("dashboard");
   startClock();
-  loadWeather();
 })();

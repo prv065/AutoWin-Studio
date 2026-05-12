@@ -228,11 +228,26 @@ async function resolveDnsRecords(resolver, type, domain) {
 async function resolveDns(_event, payload = {}) {
   const domain = safeTarget(payload.domain);
   const type = String(payload.type || "A").toUpperCase();
+  const requestedServer = safeTarget(payload.server || payload.dnsServer || payload.resolverServer);
   if (!domain) return { ok: false, rows: [], message: "Domain is required." };
   const resolverServers = dns.getServers();
-  const configuredResolvers = resolverServers.length ? resolverServers : ["系统默认DNS"];
+  const configuredResolvers = requestedServer ? [requestedServer] : resolverServers.length ? resolverServers : ["系统默认DNS"];
   try {
     if (!DNS_TYPES.includes(type)) return { ok: false, rows: [], message: `Unsupported DNS type: ${type}`, resolverServers: configuredResolvers };
+    if (requestedServer) {
+      const resolver = new dns.Resolver();
+      resolver.setServers([requestedServer]);
+      const records = await resolveDnsRecords(resolver, type, domain);
+      return {
+        ok: true,
+        domain,
+        type,
+        resolverServer: requestedServer,
+        resolverServers: configuredResolvers,
+        rows: dnsRecordToRows(type, records, requestedServer),
+        message: `域名 ${domain} 由指定 DNS ${requestedServer} 解析`
+      };
+    }
     const attempts = resolverServers.length
       ? resolverServers.map(async (server) => {
           const resolver = new dns.Resolver();
@@ -542,7 +557,7 @@ function httpsJson(url, timeoutMs = 8000) {
       {
         timeout: timeoutMs,
         headers: {
-          "User-Agent": "AutoWin-Studio-NetTools-Pro/1.0"
+          "User-Agent": "AutoWin-Studio-NetTools/1.0"
         }
       },
       (response) => {
@@ -589,7 +604,7 @@ function httpRequestBytes(url, options = {}) {
       {
         method,
         headers: {
-          "User-Agent": "AutoWin-Studio-NetTools-Pro/1.0",
+          "User-Agent": "AutoWin-Studio-NetTools/1.0",
           ...headers
         },
         timeout: timeoutMs

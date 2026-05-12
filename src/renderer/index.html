@@ -9,10 +9,6 @@
   </head>
   <body>
     <header class="app-menubar" id="appMenuBar">
-      <div class="app-menu-brand">
-        <span class="app-menu-mark">AW</span>
-        <strong>AutoWin Studio</strong>
-      </div>
       <nav class="app-menu" aria-label="Application menu">
         <div class="app-menu-group">
           <button class="app-menu-title" data-menu-toggle="language">语言</button>
@@ -30,14 +26,33 @@
           </div>
         </div>
         <div class="app-menu-group">
-          <button class="app-menu-title" data-menu-toggle="nettools">NetTools Pro</button>
+          <button class="app-menu-title" data-menu-toggle="testtools">TestTools</button>
+          <div class="app-menu-popover wide" data-menu-panel="testtools">
+            <button data-menu-action="testtools" data-value="dashboard">打开 TestTools</button>
+            <button data-menu-action="testtools" data-value="workspace">工作台</button>
+            <button data-menu-action="testtools" data-value="picked">拾取元素</button>
+            <button data-menu-action="testtools" data-value="browser">浏览器调试</button>
+            <button data-menu-action="testtools" data-value="agent">Agent 助手</button>
+          </div>
+        </div>
+        <div class="app-menu-group">
+          <button class="app-menu-title" data-menu-toggle="nettools">NetTools</button>
           <div class="app-menu-popover wide" data-menu-panel="nettools">
-            <button data-menu-action="nettools" data-value="dashboard">打开 NetTools Pro</button>
+            <button data-menu-action="nettools" data-value="dashboard">打开 NetTools</button>
             <button data-menu-action="nettools" data-value="ping">Ping 工具</button>
             <button data-menu-action="nettools" data-value="dns">DNS 查询</button>
             <button data-menu-action="nettools" data-value="speedtest">测网速</button>
             <button data-menu-action="nettools" data-value="monitor">网络监控</button>
             <button data-menu-action="nettools" data-value="port-scan">端口扫描</button>
+          </div>
+        </div>
+        <div class="app-menu-group">
+          <button class="app-menu-title" data-menu-toggle="opstools">OpstTools</button>
+          <div class="app-menu-popover wide" data-menu-panel="opstools">
+            <button data-menu-action="opstools" data-value="dashboard">打开 OpstTools</button>
+            <button data-menu-action="opstools" data-value="sandboxLogs">沙箱日志分析</button>
+            <button data-menu-action="opstools" data-value="configDecrypt">配置文件解密</button>
+            <button data-menu-action="opstools" data-value="linux">Linux 命令库</button>
           </div>
         </div>
         <div class="app-menu-group">
@@ -56,33 +71,21 @@
     <div class="app-shell">
       <aside class="sidebar">
         <div class="brand">
-          <div class="brand-mark">AW</div>
+          <div class="brand-mark">奥</div>
           <div>
-            <strong data-i18n="appName">AutoWin Studio</strong>
-            <span data-i18n="appSubtitle">Windows 自动化测试 IDE</span>
+            <strong data-i18n="appName">奥问</strong>
+            <span data-i18n="appSubtitle">AutoWin Studio</span>
           </div>
         </div>
 
         <nav class="nav">
-          <button class="nav-item active" data-view="workspace" data-i18n="navWorkspace">工作台</button>
-          <button class="nav-item" data-view="picked" data-i18n="navPicked">拾取元素名称</button>
-          <button class="nav-item" data-view="doctor" data-i18n="navRuntime">运行环境</button>
+          <button class="nav-item active" data-view="home" data-i18n="navHome">首页</button>
+          <button class="nav-item" data-view="testtools" data-i18n="navTestTools">TestTools</button>
+          <button class="nav-item" data-view="nettools">NetTools</button>
+          <button class="nav-item" data-view="opstools" data-i18n="navOpsTools">OpstTools</button>
           <button class="nav-item" data-view="logs" data-i18n="navLogs">日志</button>
-          <button class="nav-item" data-view="sandboxLogs" data-i18n="navSandboxLogs">沙箱日志分析</button>
-          <button class="nav-item" data-view="configDecrypt" data-i18n="navConfigDecrypt">配置文件解密</button>
-          <button class="nav-item" data-view="nettools">NetTools Pro</button>
-          <button class="nav-item" data-view="browser" data-i18n="navBrowser">浏览器调试</button>
-          <button class="nav-item" data-view="agent" data-i18n="navAgent">Agent 助手</button>
+          <button class="nav-item" data-view="doctor" data-i18n="navRuntime">运行状态</button>
         </nav>
-
-        <div class="sidebar-section">
-          <label for="targetSelect" data-i18n="targetWindow">目标窗口</label>
-          <select id="targetSelect"></select>
-          <div class="button-row">
-            <button id="refreshWindows" class="secondary" data-i18n="refresh">刷新</button>
-            <button id="inspectTarget" class="primary" data-i18n="inspect">检查</button>
-          </div>
-        </div>
 
         <div class="sidebar-section status-card">
           <span id="recordingDot" class="dot"></span>
@@ -94,10 +97,19 @@
       </aside>
 
       <main class="main">
-        <header id="workspaceTopbar" class="topbar">
-          <div>
-            <h1 data-i18n="mainTitle">桌面自动化测试工作台</h1>
+        <header id="workspaceTopbar" class="topbar hidden">
+          <div class="workspace-title">
+            <button class="secondary compact back-button" data-back-view="testtools" data-i18n="backToTestTools">返回 TestTools</button>
+            <h1 data-i18n="mainTitle">工作台</h1>
             <p id="targetSummary">未选择目标窗口</p>
+          </div>
+          <div class="workspace-target-card">
+            <label for="targetSelect" data-i18n="targetWindow">目标窗口</label>
+            <div class="target-controls-row">
+              <select id="targetSelect"></select>
+              <button id="refreshWindows" class="secondary" data-i18n="refresh">刷新</button>
+              <button id="inspectTarget" class="primary" data-i18n="inspect">检查</button>
+            </div>
           </div>
           <div class="toolbar">
             <button id="runDoctor" class="secondary" data-i18n="doctor">诊断</button>
@@ -109,7 +121,83 @@
           </div>
         </header>
 
-        <section id="workspaceView" class="view active">
+        <section id="homeView" class="view active home-view">
+          <div class="home-shell">
+            <section class="home-hero">
+              <div class="home-hero-copy">
+                <span class="home-eyebrow">AutoWin Studio</span>
+                <h1>奥问</h1>
+                <p>一个轻快的桌面小助手，把自动化测试、网络诊断、运维排障和 Linux 命令速查收在一起。</p>
+                <div class="home-actions">
+                  <button class="primary" data-home-view="workspace">进入工作台</button>
+                  <button class="secondary" data-home-nettools="dashboard">打开 NetTools</button>
+                </div>
+              </div>
+              <div class="home-snapshot">
+                <div class="home-window-bar"><span></span><span></span><span></span></div>
+                <div class="home-snapshot-grid">
+                  <div class="home-weather-card" id="homeWeatherCard">
+                    <div>
+                      <span>实时天气</span>
+                      <strong id="homeWeatherTitle">定位中</strong>
+                      <p id="homeWeatherMeta">正在获取当前位置天气</p>
+                    </div>
+                    <button class="secondary compact" data-home-weather-refresh>刷新</button>
+                  </div>
+                  <div class="home-snapshot-card strong">
+                    <span>测试</span>
+                    <strong>录制 / 检查</strong>
+                  </div>
+                  <div class="home-snapshot-card">
+                    <span>网络</span>
+                    <strong>NetTools</strong>
+                  </div>
+                  <div class="home-snapshot-card">
+                    <span>运维</span>
+                    <strong>Ops</strong>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="home-grid">
+              <article class="home-card">
+                <div class="home-card-icon">TT</div>
+                <h2>TestTools</h2>
+                <p>工作台、元素拾取、浏览器调试和 Agent 助手统一收进测试工具箱。</p>
+                <button class="secondary compact" data-home-view="testtools">打开</button>
+              </article>
+              <article class="home-card">
+                <div class="home-card-icon">NT</div>
+                <h2>NetTools</h2>
+                <p>Ping、DNS、Traceroute、端口扫描、测速、RFC 文档和网络监控都在这里。</p>
+                <button class="secondary compact" data-home-nettools="dashboard">打开</button>
+              </article>
+              <article class="home-card">
+                <div class="home-card-icon">OT</div>
+                <h2>OpstTools</h2>
+                <p>沙箱日志分析、配置文件解密和 Linux 常见命令库集中在运维工具箱。</p>
+                <button class="secondary compact" data-home-view="opstools">打开</button>
+              </article>
+              <article class="home-card">
+                <div class="home-card-icon">OK</div>
+                <h2>运行状态</h2>
+                <p>检查 Python 运行时和桌面自动化依赖，减少打包和执行前的不确定性。</p>
+                <button class="secondary compact" data-home-view="doctor">检查</button>
+              </article>
+            </section>
+          </div>
+        </section>
+
+        <section id="testtoolsView" class="view suite-view">
+          <div id="testtoolsApp" class="suite-shell"></div>
+        </section>
+
+        <section id="opstoolsView" class="view suite-view">
+          <div id="opstoolsApp" class="suite-shell"></div>
+        </section>
+
+        <section id="workspaceView" class="view">
           <div class="work-grid">
             <section class="panel inspector-panel">
               <div class="panel-header">
@@ -162,6 +250,7 @@
                 <p class="panel-subtitle" data-i18n="pickedPanelHint">点击“拾取元素”，再点击目标应用中的控件；本次点击不会加入操作步骤。</p>
               </div>
               <div class="button-row">
+                <button class="secondary compact back-button" data-back-view="testtools" data-i18n="backToTestTools">返回 TestTools</button>
                 <button id="pickElement" class="primary" data-i18n="pickElement">拾取元素</button>
                 <button id="clearPicked" class="secondary compact" data-i18n="clear">清空</button>
               </div>
@@ -184,7 +273,10 @@
           <section class="panel full-panel">
             <div class="panel-header">
               <h2 data-i18n="agentPrompt">Agent 提示词</h2>
-              <button id="copyAgentPrompt" class="primary" data-i18n="copy">复制</button>
+              <div class="button-row">
+                <button class="secondary compact back-button" data-back-view="testtools" data-i18n="backToTestTools">返回 TestTools</button>
+                <button id="copyAgentPrompt" class="primary" data-i18n="copy">复制</button>
+              </div>
             </div>
             <textarea id="agentPrompt" spellcheck="false"></textarea>
           </section>
@@ -216,6 +308,7 @@
                 <p id="sandboxLogPath" class="panel-subtitle"></p>
               </div>
               <div class="button-row">
+                <button class="secondary compact back-button" data-back-view="opstools" data-i18n="backToOpsTools">返回 OpstTools</button>
                 <button id="refreshSandboxLog" class="secondary compact" data-i18n="refresh">刷新</button>
                 <button id="selectSandboxLog" class="secondary compact" data-i18n="chooseMainLog">选择 main.log</button>
                 <button id="useDefaultSandboxLog" class="secondary compact" data-i18n="useDefaultMainLog">默认路径</button>
@@ -240,6 +333,7 @@
                 <p id="configDecryptPath" class="panel-subtitle" data-i18n="configDecryptHint">支持 local.conf、*.json、*.txt、*.sdp 和普通日志文本。</p>
               </div>
               <div class="button-row">
+                <button class="secondary compact back-button" data-back-view="opstools" data-i18n="backToOpsTools">返回 OpstTools</button>
                 <button id="selectConfigDecryptFile" class="primary" data-i18n="selectDecryptFile">选择文件</button>
                 <button id="copyConfigDecryptResult" class="secondary compact" data-i18n="copy">复制</button>
                 <button id="saveConfigDecryptResult" class="secondary compact" data-i18n="saveDecryptResult">另存结果</button>
@@ -278,6 +372,7 @@
               <div>
                 <h2 data-i18n="browserLab">浏览器调试</h2>
                 <p class="panel-subtitle" data-i18n="browserLabSubtitle">内嵌 Chromium 调试网页，外部启动 IE/Chrome/Firefox 用于内核兼容验证。</p>
+                <button class="secondary compact back-button" data-back-view="testtools" data-i18n="backToTestTools">返回 TestTools</button>
               </div>
               <div class="browser-controls">
                 <select id="browserEngine">
@@ -286,7 +381,7 @@
                   <option value="ie" data-i18n="engineIE">IE 外部</option>
                   <option value="firefox" data-i18n="engineFirefox">Firefox 外部</option>
                 </select>
-                <input id="browserUrl" value="https://example.com" spellcheck="false" />
+                <input id="browserUrl" value="https://example.com" spellcheck="false" placeholder="https://example.com" />
                 <button id="browserGo" class="primary" data-i18n="openUrl">打开</button>
                 <button id="browserBack" class="secondary compact" data-i18n="back">后退</button>
                 <button id="browserForward" class="secondary compact" data-i18n="forward">前进</button>
@@ -342,7 +437,7 @@
           <button id="closeAbout" class="secondary compact" data-i18n="close">关闭</button>
         </div>
         <div class="help-body">
-          <p data-i18n="aboutIntro">面向 Windows PC 应用的自动化测试 IDE，支持桌面控件检查、操作录制、Python 代码生成、沙箱日志分析与浏览器调试。</p>
+          <p data-i18n="aboutIntro">奥问把桌面自动化测试、网络诊断、运维排障和 Linux 命令速查收在一个轻快入口里。</p>
           <div class="about-grid compact-about">
             <div class="about-card">
               <span data-i18n="version">版本</span>
@@ -379,12 +474,19 @@
           <p class="license-intro" data-i18n="licenseIntro">激活 AutoWin Studio 后可使用窗口识别、元素拾取、录制、代码生成、浏览器调试和沙箱日志分析等全部功能。</p>
           <div class="license-status-card">
             <span id="licenseStatusBadge" class="license-badge">未激活</span>
-            <strong id="licenseStatusText">-</strong>
+            <div class="license-status-copy">
+              <strong id="licenseStatusText">-</strong>
+              <div id="licenseMeta" class="license-meta"></div>
+            </div>
           </div>
           <label class="field-label" for="licenseKeyInput" data-i18n="licenseKey">密钥</label>
           <div class="license-form">
             <input id="licenseKeyInput" spellcheck="false" data-i18n-placeholder="licensePlaceholder" placeholder="例如 AWS1-PRO-20270428-XXXXXXXX-XXXXXXXXXXXX" />
             <button id="activateLicense" class="primary" data-i18n="activate">激活</button>
+          </div>
+          <div class="license-actions">
+            <button id="replaceLicense" class="secondary compact" data-i18n="replaceLicense">更换激活</button>
+            <button id="removeLicense" class="secondary compact danger-action" data-i18n="removeLicense">移除授权</button>
           </div>
           <p id="licenseMessage" class="license-message"></p>
         </div>

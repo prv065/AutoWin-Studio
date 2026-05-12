@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   setTheme: (theme) => ipcRenderer.invoke("settings:setTheme", theme),
   getLicense: () => ipcRenderer.invoke("license:get"),
   activateLicense: (key) => ipcRenderer.invoke("license:activate", key),
+  removeLicense: () => ipcRenderer.invoke("license:remove"),
   startRecorder: (target) => ipcRenderer.invoke("recorder:start", target),
   stopRecorder: () => ipcRenderer.invoke("recorder:stop"),
   onLanguageChanged: (callback) => {

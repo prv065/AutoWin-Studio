@@ -84,7 +84,7 @@ function generateLicenseKey(options = {}) {
 function verifyLicenseKey(key, now = new Date()) {
   const normalized = normalizeLicenseKey(key);
   if (normalized === "AUTOWIN-STUDIO-PRO-2026") {
-    return { ok: true, legacy: true, plan: "PRO", expires: "PERM", expiresAt: "" };
+    return { ok: true, legacy: true, plan: "PRO", expires: "PERM", expiresAt: "", permanent: true };
   }
 
   const parts = normalized.split("-");
