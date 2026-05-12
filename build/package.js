@@ -6,6 +6,8 @@ function parseArgs(argv) {
     const arg = argv[index];
     const next = () => argv[++index];
     if (arg === "--dir") options.dir = true;
+    else if (arg === "--linux") options.platform = "linux";
+    else if (arg === "--win") options.platform = "win";
     else if (arg === "--prepare-only") options.prepareOnly = true;
     else if (arg === "--skip-python") options.skipPython = true;
     else if (arg === "--refresh-python") options.refreshPython = true;
@@ -14,6 +16,11 @@ function parseArgs(argv) {
     else if (arg === "--version") options.version = next();
     else if (arg === "--icon") options.icon = next();
     else if (arg === "--output") options.output = next();
+    else if (arg === "--targets") options.targets = next().split(",").map((item) => item.trim()).filter(Boolean);
+    else if (arg === "--target") {
+      options.targets = options.targets || [];
+      options.targets.push(next());
+    }
   }
   return options;
 }

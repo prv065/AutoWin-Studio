@@ -1,6 +1,6 @@
 # 奥问 / AutoWin Studio
 
-奥问是一个面向 Windows 桌面应用的自动化测试、网络诊断和运维排障工具箱。它把桌面自动化测试能力、NetTools 网络工具、OpstTools 运维工具和实时参考手册集中在一个 Electron 桌面应用里。
+奥问是一个桌面自动化测试、网络诊断和运维排障工具箱。Windows 版提供完整桌面自动化能力；Linux/Ubuntu 首版优先提供 NetTools 网络工具、OpstTools 运维工具、Helm、配置解密、浏览器调试和实时参考手册。
 
 适用对象包括桌面自动化测试工程师、Windows 客户端测试人员、网络运维人员，以及需要快速生成自动化脚本和排障信息的开发者。
 
@@ -181,6 +181,46 @@ Ubuntu 首版建议暂缓这些功能：
 - 高级网络监控中的设备状态细节。
 - IE 外部浏览器调试入口。
 
+### Ubuntu 首版运行与打包
+
+Ubuntu 桌面版建议使用 Ubuntu 22.04 LTS / 24.04 LTS x64 作为基准环境。首次准备：
+
+```bash
+sudo apt update
+sudo apt install -y git curl wget ca-certificates build-essential \
+  python3 python3-pip python3-venv \
+  iputils-ping dnsutils traceroute net-tools iproute2 \
+  libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils fakeroot dpkg rpm
+```
+
+如需使用 Helm Chart 生成器中的本机校验和打包能力，额外安装 Helm，并确认 `helm version` 可正常输出：
+
+```bash
+helm version
+```
+
+开发运行：
+
+```bash
+npm install --include=dev
+npm run dev
+```
+
+如果 Electron 提示 `chrome-sandbox` 权限问题，可在项目目录执行：
+
+```bash
+sudo chown root:root node_modules/electron/dist/chrome-sandbox
+sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+```
+
+Linux 打包命令：
+
+```bash
+npm run dist:linux
+```
+
+该命令会跳过 Windows 内置 Python runtime，优先生成 `.AppImage` 和 `.deb`。Ubuntu 首版中，TestTools 的工作台、拾取元素、录制和 Windows 沙箱日志会在界面中标记为 Windows 专属；NetTools、OpstTools、Helm、配置文件解密、Linux 命令库、浏览器调试和纯前端参考工具优先可用。
+
 ## 主题与菜单
 
 - 顶部菜单提供语言、主题、TestTools、NetTools、OpstTools 和帮助入口。
@@ -235,11 +275,15 @@ GUI 打包工具支持：
 
 - 选择版本和源分支。
 - 自定义产品名称、应用 ID 和版本号。
-- 上传 `.ico` 图标。
+- 选择目标平台：Windows 或 Linux / Ubuntu。
+- 上传 `.ico` 或 `.png` 图标，Linux 推荐使用 PNG 图标。
 - 自定义输出目录，支持相对路径或电脑任意绝对路径，也可以在图形界面中选择文件夹。
-- 选择只生成安装包、只生成便携包或两者都生成。
-- 打包完成后可点击“打开安装包路径”按钮定位本次安装包目录，不再自动弹出文件夹。
+- Windows 可选择只生成安装包、只生成便携包或两者都生成。
+- Linux 可选择只生成 AppImage、只生成 deb 或两者都生成。
+- 打包完成后可点击“打开产物路径”按钮定位本次输出目录，不再自动弹出文件夹。
 - 可选择跳过或强制刷新 Python 运行时。
+
+Linux / Ubuntu 桌面版建议在 Ubuntu 环境中运行图形化打包工具并选择 `Linux / Ubuntu` 平台；Windows 环境优先用于打 Windows 安装包和便携包。
 
 ### 命令行打包
 

@@ -4,6 +4,7 @@ const http = require("node:http");
 const https = require("node:https");
 const net = require("node:net");
 const os = require("node:os");
+const fs = require("node:fs");
 const { spawn, spawnSync } = require("node:child_process");
 
 const COMMON_PORTS = [
@@ -68,10 +69,19 @@ function encodePowerShell(script) {
   return Buffer.from(script, "utf16le").toString("base64");
 }
 
+function resolveCommand(command) {
+  const lookup = process.platform === "win32"
+    ? spawnSync("where", [command], { encoding: "utf8", windowsHide: true })
+    : spawnSync("sh", ["-lc", `command -v ${command}`], { encoding: "utf8" });
+  if (lookup.status !== 0) return "";
+  return lookup.stdout.split(/\r?\n/).find(Boolean) || "";
+}
+
 function startPing(_event, payload = {}, getMainWindow) {
   const target = normalizeHostTarget(payload.target);
   const count = clampNumber(payload.count, 1, 100, 4);
   if (!target) return { ok: false, message: "Target is required." };
+  if (process.platform !== "win32") return startPingCli(target, count, getMainWindow);
 
   const sessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const script = `
@@ -178,6 +188,82 @@ for ($i = 1; $i -le $Count; $i++) {
   child.on("close", (code) => {
     pingProcesses.delete(sessionId);
     send(getMainWindow, "nettools:ping:event", { sessionId, type: "done", code });
+  });
+
+  return { ok: true, sessionId, target, count };
+}
+
+function startPingCli(target, count, getMainWindow) {
+  const pingCommand = resolveCommand("ping");
+  if (!pingCommand) return { ok: false, message: "未找到 ping 命令，请安装 iputils-ping。" };
+  const sessionId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const args = ["-c", String(count), "-i", "0.7", target];
+  const child = spawn(pingCommand, args, {
+    env: { ...process.env, LANG: "C", LC_ALL: "C" }
+  });
+  pingProcesses.set(sessionId, child);
+  send(getMainWindow, "nettools:ping:event", { sessionId, type: "started", target, count });
+
+  let stdout = "";
+  let sent = 0;
+  let received = 0;
+  const times = [];
+  const sendStats = (payload) => {
+    const loss = sent > 0 ? Math.round(((sent - received) * 10000) / sent) / 100 : 0;
+    const min = times.length ? Math.min(...times) : null;
+    const max = times.length ? Math.max(...times) : null;
+    const avg = times.length ? Math.round((times.reduce((sum, value) => sum + value, 0) / times.length) * 100) / 100 : null;
+    send(getMainWindow, "nettools:ping:event", {
+      sessionId,
+      ...payload,
+      stats: { sent, received, lost: Math.max(0, sent - received), lossRate: loss, min, max, avg }
+    });
+  };
+
+  child.stdout.on("data", (chunk) => {
+    stdout += chunk.toString("utf8");
+    const lines = stdout.split(/\r?\n/);
+    stdout = lines.pop() || "";
+    for (const line of lines.map((item) => item.trim()).filter(Boolean)) {
+      const seq = Number((line.match(/icmp_seq=(\d+)/i) || [])[1] || 0);
+      const time = Number((line.match(/time[=<]([\d.]+)\s*ms/i) || [])[1] || NaN);
+      const ttl = Number((line.match(/ttl=(\d+)/i) || [])[1] || NaN);
+      const address = (line.match(/from\s+([^\s:]+)/i) || [])[1] || target;
+      if (seq && Number.isFinite(time)) {
+        sent = Math.max(sent, seq);
+        received += 1;
+        times.push(time);
+        sendStats({
+          type: "reply",
+          seq,
+          address,
+          timeMs: time,
+          ttl: Number.isFinite(ttl) ? ttl : "",
+          line: `来自 ${address} 的回复: 时间=${time}ms${Number.isFinite(ttl) ? ` TTL=${ttl}` : ""}`
+        });
+      } else if (/timeout|unreachable|unknown host|name or service not known/i.test(line)) {
+        sent += 1;
+        sendStats({ type: "timeout", seq: sent, line });
+      } else {
+        send(getMainWindow, "nettools:ping:event", { sessionId, type: "line", line });
+      }
+    }
+  });
+
+  child.stderr.on("data", (chunk) => {
+    const line = chunk.toString("utf8").trim();
+    if (line) send(getMainWindow, "nettools:ping:event", { sessionId, type: "line", line });
+  });
+
+  child.on("error", (error) => {
+    pingProcesses.delete(sessionId);
+    send(getMainWindow, "nettools:ping:event", { sessionId, type: "error", message: error.message });
+  });
+
+  child.on("close", (code) => {
+    sent = Math.max(sent, count);
+    pingProcesses.delete(sessionId);
+    sendStats({ type: "done", code });
   });
 
   return { ok: true, sessionId, target, count };
@@ -348,7 +434,7 @@ function parseTraceroute(output) {
       if (!hopMatch) return null;
       const hop = Number.parseInt(hopMatch[1], 10);
       const body = hopMatch[2];
-      const rtts = [...body.matchAll(/<?\s*(\d+)\s*ms/gi)].map((match) => Number.parseInt(match[1], 10));
+      const rtts = [...body.matchAll(/<?\s*(\d+(?:\.\d+)?)\s*ms/gi)].map((match) => Number.parseFloat(match[1]));
       const ips = [...body.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map((match) => match[0]);
       const ip = ips[ips.length - 1] || "";
       const timeout = body.includes("*") && !ip;
@@ -371,11 +457,26 @@ async function traceRoute(_event, payload = {}) {
   if (!target) return { ok: false, hops: [], raw: "", message: "Target is required." };
 
   const isWindows = process.platform === "win32";
-  const command = isWindows ? "tracert" : "traceroute";
-  const args = isWindows ? ["-d", "-h", String(maxHops), target] : ["-n", "-m", String(maxHops), target];
+  const tracerouteCommand = isWindows ? "tracert" : resolveCommand("traceroute");
+  const tracepathCommand = isWindows || tracerouteCommand ? "" : resolveCommand("tracepath");
+  const command = isWindows ? "tracert" : tracerouteCommand || tracepathCommand;
+  const args = isWindows
+    ? ["-d", "-h", String(maxHops), target]
+    : tracerouteCommand
+      ? ["-n", "-m", String(maxHops), target]
+      : ["-n", "-m", String(maxHops), target];
+  if (!command) {
+    return {
+      ok: false,
+      target,
+      hops: [],
+      raw: "",
+      message: "未找到 traceroute 或 tracepath，请安装 traceroute。Ubuntu 可执行：sudo apt install traceroute"
+    };
+  }
 
   return new Promise((resolve) => {
-    const child = spawn(command, args, { windowsHide: true });
+    const child = spawn(command, args, { windowsHide: true, env: { ...process.env, LANG: "C", LC_ALL: "C" } });
     let output = "";
     let errorOutput = "";
     const timer = setTimeout(() => child.kill(), 65000);
@@ -416,16 +517,21 @@ function getInterfaceAddressMap() {
 
 function pingDevice(ip) {
   if (!ip) return { online: false, latency: null };
-  const result = spawnSync("ping.exe", ["-n", "1", "-w", "800", ip], {
+  const isWindows = process.platform === "win32";
+  const command = isWindows ? "ping.exe" : resolveCommand("ping");
+  if (!command) return { online: false, latency: null };
+  const args = isWindows ? ["-n", "1", "-w", "800", ip] : ["-c", "1", "-W", "1", ip];
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     windowsHide: true,
-    timeout: 1600
+    timeout: 1600,
+    env: { ...process.env, LANG: "C", LC_ALL: "C" }
   });
   const output = `${result.stdout || ""}\n${result.stderr || ""}`;
-  const match = output.match(/(?:=|<)\s*(\d+)\s*ms/i);
+  const match = output.match(/(?:=|<)\s*(\d+(?:\.\d+)?)\s*ms/i);
   return {
     online: result.status === 0,
-    latency: match ? Number(match[1]) : result.status === 0 ? 1 : null
+    latency: match ? Number.parseFloat(match[1]) : result.status === 0 ? 1 : null
   };
 }
 
@@ -494,6 +600,82 @@ function getWindowsNetworkDevices() {
   return devices;
 }
 
+function getLinuxNetworkDevices(adapters = []) {
+  if (process.platform !== "linux") return [];
+  const devices = [];
+  const localIp = adapters.flatMap((adapter) => String(adapter.addresses || "").split(/,\s*/)).find((ip) => /^\d+\./.test(ip)) || "";
+  devices.push({
+    name: os.hostname(),
+    type: "本机",
+    ip: localIp,
+    interfaceName: "",
+    online: true,
+    latency: 0
+  });
+
+  const seen = new Set();
+  const addTarget = (ip, type, interfaceName = "") => {
+    const value = String(ip || "").trim();
+    if (!value || seen.has(`${type}:${value}`) || devices.length >= 9) return;
+    seen.add(`${type}:${value}`);
+    const probe = pingDevice(value);
+    devices.push({
+      name: type === "默认网关" ? `${interfaceName || "网络"} 网关` : `${type} ${value}`,
+      type,
+      ip: value,
+      interfaceName,
+      ...probe
+    });
+  };
+
+  try {
+    const route = spawnSync("ip", ["route", "show", "default"], { encoding: "utf8", timeout: 2000 });
+    for (const line of String(route.stdout || "").split(/\r?\n/)) {
+      const gateway = (line.match(/\bvia\s+(\S+)/) || [])[1];
+      const iface = (line.match(/\bdev\s+(\S+)/) || [])[1] || "";
+      addTarget(gateway, "默认网关", iface);
+    }
+  } catch {
+    // Default gateway is nice to have.
+  }
+
+  try {
+    const resolv = fs.readFileSync("/etc/resolv.conf", "utf8");
+    for (const match of resolv.matchAll(/^\s*nameserver\s+(\S+)/gm)) {
+      addTarget(match[1], "DNS服务器");
+    }
+  } catch {
+    // DNS server list is optional.
+  }
+
+  return devices;
+}
+
+function getLinuxNetworkStats(addressMap) {
+  if (process.platform !== "linux" || !fs.existsSync("/proc/net/dev")) return null;
+  const rows = fs.readFileSync("/proc/net/dev", "utf8")
+    .split(/\r?\n/)
+    .slice(2)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [rawName, rawValues = ""] = line.split(":");
+      const name = rawName.trim();
+      const values = rawValues.trim().split(/\s+/).map((value) => Number(value) || 0);
+      return {
+        name,
+        addresses: addressMap.get(name) || "",
+        receivedBytes: values[0] || 0,
+        receivedPackets: values[1] || 0,
+        sentBytes: values[8] || 0,
+        sentPackets: values[9] || 0,
+        online: Boolean(addressMap.get(name)) && name !== "lo"
+      };
+    });
+  const adapters = rows.filter((item) => item.name !== "lo" || item.receivedBytes + item.sentBytes > 0);
+  return { ok: true, sampledAt: Date.now(), adapters, devices: getLinuxNetworkDevices(adapters) };
+}
+
 function getNetworkStats() {
   const addressMap = getInterfaceAddressMap();
   if (process.platform === "win32") {
@@ -522,6 +704,9 @@ function getNetworkStats() {
       return { ok: true, sampledAt: Date.now(), adapters, devices: getWindowsNetworkDevices() };
     }
   }
+
+  const linuxStats = getLinuxNetworkStats(addressMap);
+  if (linuxStats) return linuxStats;
 
   const adapters = Object.entries(os.networkInterfaces()).map(([name, addresses]) => ({
     name,

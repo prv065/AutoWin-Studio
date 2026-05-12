@@ -10,6 +10,10 @@ const { spawn, execSync } = require("node:child_process");
 
 const ROOT = path.join(__dirname, "..");
 
+function normalizePlatform(platform) {
+  return platform === "linux" ? "linux" : "win";
+}
+
 // 创建窗口
 function createWindow() {
   const win = new BrowserWindow({
@@ -145,7 +149,7 @@ async function revealOutputFolder(outputDir, outputFiles, preferSetup, onProgres
   try {
     if (targetFile && fs.existsSync(targetFile)) {
       shell.showItemInFolder(targetFile);
-      onProgress?.(`已打开安装包所在文件夹: ${outputDir}`);
+      onProgress?.(`已打开产物所在文件夹: ${outputDir}`);
       return { ok: true, path: outputDir };
     }
 
@@ -165,16 +169,24 @@ async function revealOutputFolder(outputDir, outputFiles, preferSetup, onProgres
 
 function findCurrentOutputFiles(outputDir, config) {
   if (!fs.existsSync(outputDir)) return [];
+  const platform = normalizePlatform(config.platform);
   const productName = String(config.productName || "").trim();
   const version = String(config.version || "").trim();
   const targetSuffixes = new Set();
-  if (config.targets?.includes("nsis")) targetSuffixes.add("-setup.exe");
-  if (config.targets?.includes("portable")) targetSuffixes.add("-portable.exe");
+  const targetExts = new Set();
+  if (platform === "linux") {
+    if (config.targets?.includes("AppImage")) targetExts.add(".appimage");
+    if (config.targets?.includes("deb")) targetExts.add(".deb");
+  } else {
+    targetExts.add(".exe");
+    if (config.targets?.includes("nsis")) targetSuffixes.add("-setup.exe");
+    if (config.targets?.includes("portable")) targetSuffixes.add("-portable.exe");
+  }
 
   return fs.readdirSync(outputDir)
     .filter((file) => {
       const lower = file.toLowerCase();
-      if (!lower.endsWith(".exe")) return false;
+      if (targetExts.size && !Array.from(targetExts).some((ext) => lower.endsWith(ext))) return false;
       if (productName && version && !file.startsWith(`${productName}-${version}-`)) return false;
       if (targetSuffixes.size && !Array.from(targetSuffixes).some((suffix) => lower.endsWith(suffix))) return false;
       return true;
@@ -228,8 +240,16 @@ ipcMain.handle("run-packager", async (event, config) => {
   };
 
   const originalBranch = getCurrentBranch();
+  config.platform = normalizePlatform(config.platform);
 
   try {
+    if (!Array.isArray(config.targets) || config.targets.length === 0) {
+      return {
+        success: false,
+        error: "请至少选择一个输出产物"
+      };
+    }
+
     // 检查未提交更改
     if (hasUncommittedChanges() && config.branch !== originalBranch) {
       return {
@@ -249,15 +269,16 @@ ipcMain.handle("run-packager", async (event, config) => {
       }
     }
 
-    sendProgress(`准备打包配置: ${config.productName} v${config.version}`);
+    sendProgress(`准备打包配置: ${config.productName} v${config.version} (${config.platform === "linux" ? "Linux" : "Windows"})`);
 
     // 复制图标文件（如果是自定义图标）
     let iconPath = config.icon;
-    if (config.icon && !config.icon.endsWith("app-icon.ico")) {
-      const customIconDest = path.join(ROOT, "build", path.basename(config.icon));
-      if (fs.existsSync(config.icon)) {
-        fs.copyFileSync(config.icon, customIconDest);
-        iconPath = path.basename(config.icon);
+    const iconSource = config.icon ? (path.isAbsolute(config.icon) ? config.icon : path.resolve(ROOT, config.icon)) : "";
+    if (iconSource && path.resolve(iconSource) !== path.resolve(ROOT, "app-icon.ico")) {
+      const customIconDest = path.join(ROOT, "build", path.basename(iconSource));
+      if (fs.existsSync(iconSource)) {
+        fs.copyFileSync(iconSource, customIconDest);
+        iconPath = path.join("build", path.basename(iconSource));
       }
     }
 
@@ -268,6 +289,8 @@ ipcMain.handle("run-packager", async (event, config) => {
       version: config.version,
       icon: iconPath,
       output: config.output,
+      platform: config.platform,
+      targets: config.targets,
       skipPython: config.skipPython,
       refreshPython: config.refreshPython
     };
@@ -282,8 +305,13 @@ ipcMain.handle("run-packager", async (event, config) => {
     // 根据选择的产物设置 target
     if (config.targets && config.targets.length > 0) {
       pkg.build = pkg.build || {};
-      pkg.build.win = pkg.build.win || {};
-      pkg.build.win.target = config.targets;
+      if (config.platform === "linux") {
+        pkg.build.linux = pkg.build.linux || {};
+        pkg.build.linux.target = config.targets;
+      } else {
+        pkg.build.win = pkg.build.win || {};
+        pkg.build.win.target = config.targets;
+      }
     }
 
     fs.writeFileSync(packagePath, JSON.stringify(pkg, null, 2), "utf8");
@@ -319,7 +347,7 @@ ipcMain.handle("run-packager", async (event, config) => {
 
     return {
       success: true,
-      log: `打包成功!\n本次输出文件:\n${outputFiles.map(f => `- ${f}`).join("\n") || "- 未找到本次版本 exe，请检查输出目录"}`,
+      log: `打包成功!\n本次输出文件:\n${outputFiles.map(f => `- ${f}`).join("\n") || "- 未找到本次版本产物，请检查输出目录"}`,
       files: outputFiles,
       outputDir,
       preferSetup: config.targets?.includes("nsis")

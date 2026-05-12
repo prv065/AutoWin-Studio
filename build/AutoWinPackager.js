@@ -14,8 +14,10 @@ class AutoWinPackager {
     this.version = options.version || process.env.AUTOWIN_VERSION || null;
     this.icon = options.icon || process.env.AUTOWIN_ICON || "app-icon.ico";
     this.output = options.output || process.env.AUTOWIN_OUTPUT || "release";
+    this.platform = options.platform || process.env.AUTOWIN_PLATFORM || (process.platform === "linux" ? "linux" : "win");
+    this.targets = this.normalizeTargets(options.targets || process.env.AUTOWIN_TARGETS);
     this.dir = Boolean(options.dir);
-    this.skipPython = Boolean(options.skipPython || process.env.AUTOWIN_SKIP_PYTHON);
+    this.skipPython = Boolean(options.skipPython || process.env.AUTOWIN_SKIP_PYTHON || this.platform === "linux");
     this.prepareOnly = Boolean(options.prepareOnly);
     this.refreshPython = Boolean(options.refreshPython || process.env.AUTOWIN_REFRESH_PYTHON);
   }
@@ -29,7 +31,7 @@ class AutoWinPackager {
 
   ensureIcon() {
     const iconPath = path.resolve(this.root, this.icon);
-    if (!fs.existsSync(iconPath)) {
+    if (!fs.existsSync(iconPath) && this.platform !== "linux") {
       fs.mkdirSync(path.dirname(iconPath), { recursive: true });
       const script = path.join(__dirname, "generate_icon.py");
       const result = spawnSync("python", [script, "--out", iconPath], {
@@ -40,7 +42,7 @@ class AutoWinPackager {
         throw new Error(`Failed to generate icon at ${iconPath}`);
       }
     }
-    this.syncBuildIcon();
+    if (fs.existsSync(iconPath)) this.syncBuildIcon();
   }
 
   syncBuildIcon() {
@@ -220,7 +222,9 @@ class AutoWinPackager {
     pkg.build.directories = { ...(pkg.build.directories || {}), output: this.output, buildResources: "build" };
     pkg.build.files = [...new Set([...(pkg.build.files || []), this.icon])];
     pkg.build.extraResources = [...(pkg.build.extraResources || []).filter((item) => item?.to !== "icon.ico"), { from: this.icon, to: "icon.ico" }];
+    const winTargets = this.platform === "win" && this.targets.length ? this.targets : pkg.build.win?.target;
     pkg.build.win = { ...(pkg.build.win || {}), icon: this.iconForBuilder(), signAndEditExecutable: false };
+    if (winTargets?.length) pkg.build.win.target = winTargets;
     pkg.build.nsis = {
       ...(pkg.build.nsis || {}),
       artifactName: "${productName}-${version}-${arch}-setup.${ext}"
@@ -229,6 +233,22 @@ class AutoWinPackager {
       ...(pkg.build.portable || {}),
       artifactName: "${productName}-${version}-${arch}-portable.${ext}"
     };
+    if (this.platform === "linux") {
+      const linuxIcon = this.linuxIconPath();
+      const linuxTargets = this.targets.length ? this.targets : ["AppImage", "deb"];
+      pkg.build.files = [...new Set([...(pkg.build.files || []).filter((item) => !String(item).startsWith("vendor/")), linuxIcon])];
+      pkg.build.extraResources = [
+        ...(pkg.build.extraResources || []).filter((item) => item?.to !== "icon.png"),
+        { from: linuxIcon, to: "icon.png" }
+      ];
+      pkg.build.linux = {
+        ...(pkg.build.linux || {}),
+        target: linuxTargets,
+        category: "Utility",
+        icon: linuxIcon,
+        artifactName: "${productName}-${version}-${arch}.${ext}"
+      };
+    }
     fs.writeFileSync(this.packagePath, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
     try {
       callback();
@@ -239,6 +259,8 @@ class AutoWinPackager {
 
   runBuilder() {
     const args = ["electron-builder"];
+    if (this.platform === "linux") args.push("--linux");
+    else if (this.platform === "win") args.push("--win");
     if (this.dir) args.push("--dir");
     const env = {
       ...process.env,
@@ -268,6 +290,24 @@ class AutoWinPackager {
 
   iconForBuilder() {
     return path.basename(this.icon);
+  }
+
+  linuxIconPath() {
+    const configuredIcon = path.resolve(this.root, this.icon);
+    if (path.extname(this.icon).toLowerCase() === ".png" && fs.existsSync(configuredIcon)) {
+      return this.icon;
+    }
+    const candidates = [
+      "logo-redesign/app-icon-box-only-light-hollow-v2-512.png",
+      "logo-redesign/app-icon-box-only-light-hollow-v2-256.png"
+    ];
+    return candidates.find((candidate) => fs.existsSync(path.join(this.root, candidate))) || this.icon;
+  }
+
+  normalizeTargets(value) {
+    if (Array.isArray(value)) return value.map(String).map((item) => item.trim()).filter(Boolean);
+    if (typeof value === "string") return value.split(",").map((item) => item.trim()).filter(Boolean);
+    return [];
   }
 }
 

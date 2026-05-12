@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, Menu, screen, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+const os = require("node:os");
 const { spawn, spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const { TextDecoder } = require("node:util");
@@ -201,6 +202,37 @@ function exists(value) {
   return Boolean(value && fs.existsSync(value));
 }
 
+function isWindows() {
+  return process.platform === "win32";
+}
+
+function isLinux() {
+  return process.platform === "linux";
+}
+
+function platformInfo() {
+  return {
+    platform: process.platform,
+    arch: process.arch,
+    release: os.release(),
+    isWindows: isWindows(),
+    isLinux: isLinux(),
+    isMac: process.platform === "darwin",
+    desktopSession: process.env.XDG_SESSION_TYPE || "",
+    display: process.env.DISPLAY || process.env.WAYLAND_DISPLAY || ""
+  };
+}
+
+function unsupportedOnLinux(feature = "该功能") {
+  return {
+    ok: false,
+    platformUnsupported: true,
+    message: `${feature} 当前仅在 Windows 版开放，Linux/Ubuntu 首版先保留网络、运维、Helm、配置解密和浏览器调试能力。`,
+    warnings: [`${feature} 当前仅在 Windows 版开放。`],
+    platform: platformInfo()
+  };
+}
+
 function getAppRootCandidates() {
   const exeDir = process.execPath ? path.dirname(process.execPath) : "";
   const resourcesPath = process.resourcesPath || "";
@@ -243,6 +275,7 @@ function getAppRoot() {
 }
 
 function getBundledPythonCandidates() {
+  if (!isWindows()) return [];
   return uniquePaths(
     getAppRootCandidates().flatMap((root) => [
       path.join(root, "vendor", "python", "python.exe"),
@@ -387,9 +420,16 @@ function requireLicense(fallback = {}) {
 
 function getAppIconPath() {
   const packagedIcon = path.join(process.resourcesPath || "", "icon.ico");
+  const packagedPngIcon = path.join(process.resourcesPath || "", "icon.png");
+  if (fs.existsSync(packagedPngIcon)) return packagedPngIcon;
   if (fs.existsSync(packagedIcon)) return packagedIcon;
   const root = getAppRoot();
-  const devIcons = [path.join(root, "app-icon.ico"), path.join(root, "build", "app-icon.ico"), path.join(root, "build", "icon.ico")];
+  const devIcons = [
+    path.join(root, "logo-redesign", "app-icon-box-only-light-hollow-v2-512.png"),
+    path.join(root, "app-icon.ico"),
+    path.join(root, "build", "app-icon.ico"),
+    path.join(root, "build", "icon.ico")
+  ];
   return devIcons.find((icon) => fs.existsSync(icon));
 }
 
@@ -577,6 +617,12 @@ function getPythonCandidates() {
   add(process.env.AUTOWIN_PYTHON);
   add(process.env.DESKTOP_AUTOPILOT_PYTHON);
 
+  if (!isWindows()) {
+    add("python3");
+    add("python");
+    return candidates;
+  }
+
   const localAppData = process.env.LOCALAPPDATA;
   const programFiles = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].filter(Boolean);
   const commonRoots = [
@@ -624,7 +670,7 @@ function getPythonEnv() {
   const paths = [process.env.PATH || ""];
   const bundledPython = getBundledPythonPath();
   const bundledRoot = bundledPython ? path.dirname(bundledPython) : "";
-  if (bundledPython) {
+  if (isWindows() && bundledPython) {
     paths.unshift(
       bundledRoot,
       path.join(bundledRoot, "DLLs"),
@@ -793,6 +839,7 @@ function parseJson(text) {
 ipcMain.handle("windows:list", async () => {
   const locked = requireLicense({ windows: [] });
   if (locked) return locked;
+  if (!isWindows()) return { ...unsupportedOnLinux("工作台窗口识别"), windows: [] };
   mainLog("ipc windows:list started");
   const result = await runPython("list_windows.py");
   mainLog("ipc windows:list completed", { ok: result.ok, count: result.data?.windows?.length || 0, stderr: result.stderr });
@@ -802,6 +849,7 @@ ipcMain.handle("windows:list", async () => {
 ipcMain.handle("target:inspect", async (_event, target) => {
   const locked = requireLicense({ elements: [] });
   if (locked) return locked;
+  if (!isWindows()) return { ...unsupportedOnLinux("元素检查"), elements: [] };
   const args = [];
   if (target?.pid) args.push("--pid", String(target.pid));
   if (target?.title) args.push("--title", target.title);
@@ -813,6 +861,7 @@ ipcMain.handle("target:inspect", async (_event, target) => {
 ipcMain.handle("target:pickElement", async (_event, target) => {
   const locked = requireLicense({ element: null });
   if (locked) return locked;
+  if (!isWindows()) return { ...unsupportedOnLinux("元素拾取"), element: null };
   const picked = await createOverlayPick();
   if (!picked.ok) return { element: null, canceled: true, warnings: [] };
 
@@ -826,6 +875,7 @@ ipcMain.handle("target:pickElement", async (_event, target) => {
 ipcMain.handle("action:run", async (_event, action) => {
   const locked = requireLicense();
   if (locked) return locked;
+  if (!isWindows()) return unsupportedOnLinux("桌面自动化动作执行");
   const result = await runPython("run_action.py", ["--action", JSON.stringify(action)]);
   return result.data || { ok: false, message: result.stderr || tr("actionFailed") };
 });
@@ -833,6 +883,13 @@ ipcMain.handle("action:run", async (_event, action) => {
 ipcMain.handle("code:generate", async (_event, payload) => {
   const locked = requireLicense({ code: "" });
   if (locked) return locked;
+  if (!isWindows()) {
+    return {
+      ok: true,
+      code: "# Linux/Ubuntu 首版暂未开放桌面 UIA/Win32 自动化脚本生成。\n# 可使用 TestTools 的浏览器调试和 Agent 助手，或后续接入 Linux provider 后生成脚本。\n",
+      warnings: ["Linux/Ubuntu 首版暂未开放桌面自动化脚本生成。"]
+    };
+  }
   const result = await runPython("codegen.py", ["--payload", JSON.stringify(payload)]);
   return result.data || { code: "", warnings: [result.stderr || tr("codegenFailed")] };
 });
@@ -859,6 +916,7 @@ ipcMain.handle("project:saveScript", async (_event, payload) => {
 ipcMain.handle("recorder:start", async (_event, target) => {
   const locked = requireLicense();
   if (locked) return locked;
+  if (!isWindows()) return unsupportedOnLinux("录制");
   if (recorderProcess) return { ok: true, alreadyRunning: true };
 
   const args = [];
@@ -904,7 +962,8 @@ ipcMain.handle("recorder:stop", async () => {
 
 ipcMain.handle("settings:get", async () => ({
   ...settings,
-  license: getLicenseState()
+  license: getLicenseState(),
+  platform: platformInfo()
 }));
 
 ipcMain.handle("settings:setTheme", async (_event, theme) => {
@@ -943,6 +1002,15 @@ ipcMain.handle("logs:export", async () => {
 ipcMain.handle("sandboxLog:read", async (_event, requestedPath) => {
   const locked = requireLicense({ text: "", path: requestedPath || "", defaultPath: defaultSandboxLogPath() });
   if (locked) return locked;
+  if (!isWindows()) {
+    return {
+      ...unsupportedOnLinux("Windows 沙箱日志分析"),
+      text: "",
+      path: requestedPath || "",
+      defaultPath: "",
+      error: "Linux/Ubuntu 首版暂不支持 Windows 沙箱日志分析。"
+    };
+  }
   const filePath = requestedPath === "__DEFAULT__" ? defaultSandboxLogPath() : requestedPath || settings.sandboxLogPath || defaultSandboxLogPath();
   settings.sandboxLogPath = filePath;
   saveSettings();
@@ -952,6 +1020,15 @@ ipcMain.handle("sandboxLog:read", async (_event, requestedPath) => {
 ipcMain.handle("sandboxLog:select", async () => {
   const locked = requireLicense({ text: "", path: settings.sandboxLogPath || defaultSandboxLogPath(), defaultPath: defaultSandboxLogPath() });
   if (locked) return locked;
+  if (!isWindows()) {
+    return {
+      ...unsupportedOnLinux("Windows 沙箱日志分析"),
+      text: "",
+      path: "",
+      defaultPath: "",
+      error: "Linux/Ubuntu 首版暂不支持 Windows 沙箱日志分析。"
+    };
+  }
   const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
     title: "选择 Windows 沙箱 main.log",
     defaultPath: settings.sandboxLogPath || defaultSandboxLogPath(),
@@ -1147,6 +1224,7 @@ ipcMain.handle("app:info", async () => ({
   appId: APP_ID,
   userData: app.getPath("userData"),
   iconPath: getAppIconPath() || "",
+  platform: platformInfo(),
   license: getLicenseState()
 }));
 
@@ -1157,8 +1235,9 @@ ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
   const engine = payload.engine || "default";
   if (!url) return { ok: false, message: "URL is required." };
   try {
-    if (engine === "firefox") return launchBrowser(["firefox.exe"], url);
+    if (engine === "firefox") return launchBrowser(isWindows() ? ["firefox.exe"] : ["firefox", "firefox-esr"], url);
     if (engine === "ie") {
+      if (!isWindows()) return { ok: false, message: "IE 仅 Windows 可用，Linux/Ubuntu 请使用 Chromium、Chrome 或 Firefox。" };
       return launchBrowser(
         [
           path.join(process.env.ProgramFiles || "", "Internet Explorer", "iexplore.exe"),
@@ -1170,11 +1249,13 @@ ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
     }
     if (engine === "chrome") {
       return launchBrowser(
-        [
-          path.join(process.env.ProgramFiles || "", "Google", "Chrome", "Application", "chrome.exe"),
-          path.join(process.env["ProgramFiles(x86)"] || "", "Google", "Chrome", "Application", "chrome.exe"),
-          "chrome.exe"
-        ],
+        isWindows()
+          ? [
+              path.join(process.env.ProgramFiles || "", "Google", "Chrome", "Application", "chrome.exe"),
+              path.join(process.env["ProgramFiles(x86)"] || "", "Google", "Chrome", "Application", "chrome.exe"),
+              "chrome.exe"
+            ]
+          : ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"],
         url
       );
     }

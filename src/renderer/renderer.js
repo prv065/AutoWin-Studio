@@ -119,6 +119,10 @@ const i18n = {
     activated: "已激活",
     notActivated: "未激活",
     activationRequired: "请先在帮助菜单中注册密钥，激活后可使用全部功能。",
+    linuxDesktopAutomationUnavailable: "Linux/Ubuntu 首版暂未开放桌面窗口识别、元素树、拾取和录制；请先使用浏览器调试、Agent 助手、NetTools 与 OpstTools。",
+    linuxSandboxUnavailable: "Windows 沙箱日志分析仅适用于 Windows 客户端日志，Linux/Ubuntu 首版暂未开放。",
+    windowsOnly: "Windows 专属",
+    ubuntuPreview: "Ubuntu 预览",
     licenseInvalid: "密钥无效，请检查后重试。",
     licenseActivated: "激活成功",
     licenseExpired: "授权已过期",
@@ -209,6 +213,7 @@ const i18n = {
         <li>三个工具箱使用统一的深蓝/浅色主题、左侧工具菜单、顶部搜索栏和工具卡片布局。</li>
         <li>TestTools 和 OpstTools 的下钻页面提供返回按钮，可快速回到对应工具箱首页。</li>
         <li>终端、代码、配置输出区域会跟随浅色/深色主题切换。</li>
+        <li>Linux/Ubuntu 首版保留网络、运维、Helm、配置解密、浏览器调试和参考工具；Windows 桌面自动化与沙箱日志会标记为 Windows 专属。</li>
       </ul>
       <h3>TestTools</h3>
       <ul>
@@ -357,6 +362,10 @@ const i18n = {
     activated: "Activated",
     notActivated: "Not activated",
     activationRequired: "Register a license key from the Help menu to unlock all features.",
+    linuxDesktopAutomationUnavailable: "Desktop window discovery, element trees, picking, and recording are not enabled in the Linux/Ubuntu preview. Use Browser Lab, Agent Kit, NetTools, and OpstTools first.",
+    linuxSandboxUnavailable: "Windows sandbox log analysis applies to Windows client logs only and is not enabled in the Linux/Ubuntu preview.",
+    windowsOnly: "Windows only",
+    ubuntuPreview: "Ubuntu preview",
     licenseInvalid: "Invalid license key. Check it and try again.",
     licenseActivated: "Activated",
     licenseExpired: "License expired",
@@ -447,6 +456,7 @@ const i18n = {
         <li>The three tool suites share the same deep-blue/light theme, left tool menu, top search, and tool-card layout.</li>
         <li>Drill-down pages in TestTools and OpstTools include back buttons to return to their suite home pages.</li>
         <li>Terminal, code, and configuration output areas follow the active light or dark theme.</li>
+        <li>The Linux/Ubuntu preview keeps network, ops, Helm, config decryption, browser debugging, and reference tools; Windows desktop automation and sandbox logs are marked as Windows-only.</li>
       </ul>
       <h3>TestTools</h3>
       <ul>
@@ -749,6 +759,28 @@ function t(key, ...args) {
   return typeof value === "function" ? value(...args) : value;
 }
 
+function platformState() {
+  return state.appInfo?.platform || {};
+}
+
+function isLinuxPlatform() {
+  const platform = platformState();
+  return platform.isLinux || platform.platform === "linux";
+}
+
+function isWindowsPlatform() {
+  const platform = platformState();
+  return platform.isWindows || platform.platform === "win32" || !platform.platform;
+}
+
+function isDesktopAutomationAvailable() {
+  return isWindowsPlatform();
+}
+
+function desktopAutomationUnavailableMessage() {
+  return isLinuxPlatform() ? t("linuxDesktopAutomationUnavailable") : "";
+}
+
 function applyLanguage(language) {
   state.language = language === "en" ? "en" : "zh";
   document.documentElement.lang = state.language === "zh" ? "zh-CN" : "en";
@@ -795,6 +827,10 @@ function openNetToolsFromMenu(toolId = "dashboard") {
 function openTestToolsFromMenu(value = "dashboard") {
   if (value && value !== "dashboard") {
     switchView(value);
+    if (["workspace", "picked"].includes(value) && !isDesktopAutomationAvailable()) {
+      renderWarnings([desktopAutomationUnavailableMessage()]);
+      setStatus("ready", "linuxDesktopAutomationUnavailable", false);
+    }
     return;
   }
   switchView("testtools");
@@ -803,6 +839,9 @@ function openTestToolsFromMenu(value = "dashboard") {
 function openOpsToolsFromMenu(value = "dashboard") {
   if (value === "sandboxLogs" || value === "configDecrypt") {
     switchView(value);
+    if (value === "sandboxLogs" && isLinuxPlatform()) {
+      setStatus("ready", "linuxSandboxUnavailable", false);
+    }
     return;
   }
   state.opsTools.active = ["linux", "helm"].includes(value) ? value : "dashboard";
@@ -814,15 +853,16 @@ function suiteIcon(name) {
 }
 
 function renderSuiteToolCard(tool, actionAttr) {
+  const disabled = Boolean(tool.disabled);
   return `
-    <article class="suite-tool-card">
+    <article class="suite-tool-card ${disabled ? "disabled" : ""}">
       <div class="suite-card-top">
         <div class="suite-tool-icon">${suiteIcon(tool.icon)}</div>
         <span class="suite-tag">${escapeHtml(tool.tag)}</span>
       </div>
       <h4>${escapeHtml(tool.title)}</h4>
       <p>${escapeHtml(tool.desc)}</p>
-      <button class="suite-link" ${actionAttr}>打开 →</button>
+      <button class="suite-link" ${disabled ? "disabled" : actionAttr}>${disabled ? t("windowsOnly") : "打开 →"}</button>
     </article>
   `;
 }
@@ -889,7 +929,18 @@ async function loadHomeWeather() {
 function renderTestTools() {
   if (!els.testtoolsApp) return;
   const query = state.testTools.search.trim().toLowerCase();
-  const visibleTools = testTools.filter((tool) => !query || `${tool.title} ${tool.tag} ${tool.desc}`.toLowerCase().includes(query));
+  const tools = testTools.map((tool) => {
+    if (isLinuxPlatform() && ["workspace", "picked"].includes(tool.id)) {
+      return {
+        ...tool,
+        tag: t("windowsOnly"),
+        desc: t("linuxDesktopAutomationUnavailable"),
+        disabled: true
+      };
+    }
+    return tool;
+  });
+  const visibleTools = tools.filter((tool) => !query || `${tool.title} ${tool.tag} ${tool.desc}`.toLowerCase().includes(query));
   els.testtoolsApp.innerHTML = `
     <aside class="suite-sidebar">
       <div class="suite-brand">
@@ -898,9 +949,9 @@ function renderTestTools() {
       </div>
       <nav class="suite-nav">
         <button class="suite-nav-btn active" data-test-view="testtools">${suiteIcon("dashboard")} 首页</button>
-        ${testTools.map((tool) => `<button class="suite-nav-btn" data-test-view="${tool.view}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+        ${tools.map((tool) => `<button class="suite-nav-btn ${tool.disabled ? "disabled" : ""}" ${tool.disabled ? "disabled" : `data-test-view="${tool.view}"`}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
       </nav>
-      <div class="suite-status"><strong>测试套件</strong><span>工作台 / 拾取 / 浏览器 / Agent</span></div>
+      <div class="suite-status"><strong>测试套件</strong><span>${isLinuxPlatform() ? "浏览器 / Agent / Linux 预览" : "工作台 / 拾取 / 浏览器 / Agent"}</span></div>
     </aside>
     <main class="suite-main">
       <header class="suite-topbar">
@@ -908,7 +959,7 @@ function renderTestTools() {
           <input id="testToolsSearch" class="suite-search" value="${escapeAttr(state.testTools.search)}" placeholder="搜索测试工具..." />
         </div>
         <span></span>
-        <span class="suite-pill">TestTools</span>
+        <span class="suite-pill">${isLinuxPlatform() ? t("ubuntuPreview") : "TestTools"}</span>
       </header>
       <div class="suite-content">
         <section class="suite-hero">
@@ -917,9 +968,9 @@ function renderTestTools() {
             <div><h1>TestTools</h1><p>桌面自动化测试相关能力已集中到一个入口。</p></div>
           </div>
           <div class="suite-stat-grid">
-            <div class="suite-stat"><span>工具数量</span><strong>${testTools.length}</strong></div>
+            <div class="suite-stat"><span>工具数量</span><strong>${tools.length}</strong></div>
             <div class="suite-stat"><span>脚本输出</span><strong>Python</strong></div>
-            <div class="suite-stat"><span>目标窗口</span><strong>${escapeHtml(state.target?.title || "未选择")}</strong></div>
+            <div class="suite-stat"><span>目标窗口</span><strong>${escapeHtml(isDesktopAutomationAvailable() ? state.target?.title || "未选择" : "Linux 暂缓")}</strong></div>
           </div>
         </section>
         <div class="suite-dashboard-grid">
@@ -936,7 +987,7 @@ function renderTestTools() {
             <section class="suite-panel">
               <h3>快捷入口</h3>
               <ul class="suite-quick-list">
-                ${testTools.map((tool) => `<li><button data-test-view="${tool.view}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
+                ${tools.map((tool) => `<li><button ${tool.disabled ? "disabled" : `data-test-view="${tool.view}"`}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
               </ul>
             </section>
           </aside>
@@ -949,6 +1000,12 @@ function renderTestTools() {
 function renderOpsTools() {
   if (!els.opstoolsApp) return;
   const active = state.opsTools.active || "dashboard";
+  const tools = opsTools.map((tool) => {
+    if (isLinuxPlatform() && tool.id === "sandboxLogs") {
+      return { ...tool, tag: t("windowsOnly"), desc: t("linuxSandboxUnavailable"), disabled: true };
+    }
+    return tool;
+  });
   const searchValue = active === "linux" ? state.opsTools.linux.search : active === "helm" ? "" : state.opsTools.search;
   const title = active === "linux" ? "Linux 常见命令" : active === "helm" ? "Helm Chart 生成器" : "OpstTools";
   const searchPlaceholder = active === "linux" ? "搜索 Linux 命令、参数或示例..." : active === "helm" ? "修改表单后实时生成 Helm Chart..." : "搜索运维工具...";
@@ -960,7 +1017,7 @@ function renderOpsTools() {
       </div>
       <nav class="suite-nav">
         <button class="suite-nav-btn ${active === "dashboard" ? "active" : ""}" data-ops-tool="dashboard">${suiteIcon("dashboard")} 首页</button>
-        ${opsTools.map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""}" data-ops-tool="${tool.id}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+        ${tools.map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""} ${tool.disabled ? "disabled" : ""}" ${tool.disabled ? "disabled" : `data-ops-tool="${tool.id}"`}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
       </nav>
       <div class="suite-status"><strong>运维套件</strong><span>日志 / 解密 / Linux / Helm</span></div>
     </aside>
@@ -973,15 +1030,15 @@ function renderOpsTools() {
         <span class="suite-pill">${escapeHtml(title)}</span>
       </header>
       <div class="suite-content">
-        ${active === "linux" ? renderLinuxCommands() : active === "helm" ? renderHelmGenerator() : renderOpsDashboard(title)}
+        ${active === "linux" ? renderLinuxCommands() : active === "helm" ? renderHelmGenerator() : renderOpsDashboard(title, tools)}
       </div>
     </main>
   `;
 }
 
-function renderOpsDashboard() {
+function renderOpsDashboard(_title = "OpstTools", tools = opsTools) {
   const query = state.opsTools.search.trim().toLowerCase();
-  const visibleTools = opsTools.filter((tool) => !query || `${tool.title} ${tool.tag} ${tool.desc}`.toLowerCase().includes(query));
+  const visibleTools = tools.filter((tool) => !query || `${tool.title} ${tool.tag} ${tool.desc}`.toLowerCase().includes(query));
   return `
     <section class="suite-hero">
       <div class="suite-hero-title">
@@ -989,7 +1046,7 @@ function renderOpsDashboard() {
         <div><h1>OpstTools</h1><p>把排障、解密和 Linux 命令速查放在同一个运维入口。</p></div>
       </div>
       <div class="suite-stat-grid">
-        <div class="suite-stat"><span>内置模块</span><strong>${opsTools.length}</strong></div>
+        <div class="suite-stat"><span>内置模块</span><strong>${tools.length}</strong></div>
         <div class="suite-stat"><span>Linux 命令</span><strong>${linuxCommands.length}</strong></div>
         <div class="suite-stat"><span>支持包管理</span><strong>yum / apt</strong></div>
       </div>
@@ -1008,7 +1065,7 @@ function renderOpsDashboard() {
         <section class="suite-panel">
           <h3>快捷入口</h3>
           <ul class="suite-quick-list">
-            ${opsTools.map((tool) => `<li><button data-ops-tool="${tool.id}">${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
+            ${tools.map((tool) => `<li><button ${tool.disabled ? "disabled" : `data-ops-tool="${tool.id}"`}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
           </ul>
         </section>
       </aside>
@@ -2041,8 +2098,10 @@ function renderLicense() {
 
 function applyLicenseGate() {
   const activated = Boolean(state.license?.activated);
+  const desktopAvailable = isDesktopAutomationAvailable();
+  const sandboxAvailable = isWindowsPlatform();
   document.body.classList.toggle("license-locked", !activated);
-  [
+  const gatedNodes = [
     els.refreshWindows,
     els.inspectTarget,
     els.addAssert,
@@ -2069,10 +2128,52 @@ function applyLicenseGate() {
     els.browserDevTools,
     els.copyPlaywright,
     els.copyAgentPrompt
-  ].filter(Boolean).forEach((node) => {
+  ].filter(Boolean);
+  gatedNodes.forEach((node) => {
     node.disabled = !activated;
     node.title = activated ? "" : t("activationRequired");
   });
+
+  [
+    els.refreshWindows,
+    els.inspectTarget,
+    els.addAssert,
+    els.addWait,
+    els.recordToggle,
+    els.generateCode,
+    els.saveCode,
+    els.pickElement,
+    els.addType,
+    els.addPress,
+    els.clearActions,
+    els.clearPicked
+  ].filter(Boolean).forEach((node) => {
+    if (!desktopAvailable) {
+      node.disabled = true;
+      node.title = desktopAutomationUnavailableMessage();
+    }
+  });
+
+  [
+    els.selectSandboxLog,
+    els.useDefaultSandboxLog,
+    els.toggleSandboxAutoRefresh,
+    els.refreshSandboxLog
+  ].filter(Boolean).forEach((node) => {
+    if (!sandboxAvailable) {
+      node.disabled = true;
+      node.title = t("linuxSandboxUnavailable");
+    }
+  });
+
+  if (els.browserEngine) {
+    const ieOption = els.browserEngine.querySelector('option[value="ie"]');
+    if (ieOption) ieOption.disabled = !isWindowsPlatform();
+    if (!isWindowsPlatform() && els.browserEngine.value === "ie") {
+      els.browserEngine.value = "chromium";
+      state.browser.engine = "chromium";
+    }
+  }
 }
 
 function handleLicenseRequired(result) {
@@ -2084,12 +2185,25 @@ function handleLicenseRequired(result) {
 }
 
 function activeTargetFromSelect() {
+  if (!isDesktopAutomationAvailable()) {
+    state.target = null;
+    els.targetSummary.textContent = "Linux 暂未开放桌面自动化";
+    return;
+  }
   const index = Number(els.targetSelect.value);
   state.target = state.windows[index] || null;
   els.targetSummary.textContent = state.target ? `${state.target.title} · PID ${state.target.pid}` : t("noTarget");
 }
 
 async function loadWindows() {
+  if (!isDesktopAutomationAvailable()) {
+    state.windows = [];
+    els.targetSelect.innerHTML = "";
+    activeTargetFromSelect();
+    renderWarnings([desktopAutomationUnavailableMessage()]);
+    setStatus("ready", "linuxDesktopAutomationUnavailable", false);
+    return;
+  }
   if (!state.license?.activated) {
     openLicenseDialog(t("activationRequired"));
     return;
@@ -2107,6 +2221,11 @@ async function loadWindows() {
 }
 
 async function inspectTarget() {
+  if (!isDesktopAutomationAvailable()) {
+    renderWarnings([desktopAutomationUnavailableMessage()]);
+    setStatus("ready", "linuxDesktopAutomationUnavailable", false);
+    return;
+  }
   if (!state.license?.activated) {
     openLicenseDialog(t("activationRequired"));
     return;
@@ -2122,6 +2241,11 @@ async function inspectTarget() {
 }
 
 async function pickElement() {
+  if (!isDesktopAutomationAvailable()) {
+    renderWarnings([desktopAutomationUnavailableMessage()]);
+    setStatus("ready", "linuxDesktopAutomationUnavailable", false);
+    return;
+  }
   if (!state.license?.activated) {
     openLicenseDialog(t("activationRequired"));
     return;
@@ -2342,6 +2466,12 @@ function addPickedClickAction(element) {
 }
 
 async function refreshGeneratedCode() {
+  if (!isDesktopAutomationAvailable()) {
+    state.code = "# Linux/Ubuntu 首版暂未开放桌面 UIA/Win32 自动化脚本生成。\n# 可使用浏览器调试的 Playwright 片段，或在 Agent 助手中整理测试思路。\n";
+    els.codeOutput.value = state.code;
+    renderAgentPrompt();
+    return;
+  }
   if (!state.license?.activated) {
     state.code = "";
     els.codeOutput.value = "";
@@ -2433,6 +2563,11 @@ function renderAbout() {
 }
 
 async function toggleRecording() {
+  if (!isDesktopAutomationAvailable()) {
+    renderWarnings([desktopAutomationUnavailableMessage()]);
+    setStatus("ready", "linuxDesktopAutomationUnavailable", false);
+    return;
+  }
   if (!state.license?.activated) {
     openLicenseDialog(t("activationRequired"));
     return;
@@ -2558,6 +2693,17 @@ const sandboxLogRules = [
 ];
 
 async function refreshSandboxLog(path) {
+  if (isLinuxPlatform()) {
+    renderSandboxLog({
+      ok: false,
+      path: "",
+      defaultPath: "",
+      text: "",
+      error: t("linuxSandboxUnavailable")
+    });
+    setStatus("ready", "linuxSandboxUnavailable", false);
+    return;
+  }
   if (!state.license?.activated) {
     renderSandboxLog({
       ok: false,
@@ -2779,6 +2925,10 @@ function switchView(viewName) {
     item.classList.toggle("active", item.dataset.view === suiteNavView);
   });
   els.workspaceTopbar.classList.toggle("hidden", viewName !== "workspace");
+  if (["workspace", "picked"].includes(viewName) && !isDesktopAutomationAvailable()) {
+    renderWarnings([desktopAutomationUnavailableMessage()]);
+    setStatus("ready", "linuxDesktopAutomationUnavailable", false);
+  }
   if (viewName === "testtools") renderTestTools();
   if (viewName === "opstools") renderOpsTools();
   if (viewName === "sandboxLogs") refreshSandboxLog();
@@ -3074,6 +3224,10 @@ els.exportLogs.addEventListener("click", async () => {
 });
 els.refreshSandboxLog.addEventListener("click", () => refreshSandboxLog());
 els.selectSandboxLog.addEventListener("click", async () => {
+  if (isLinuxPlatform()) {
+    refreshSandboxLog();
+    return;
+  }
   const result = await api.selectSandboxLog();
   if (handleLicenseRequired(result)) return;
   renderSandboxLog(result);
@@ -3394,6 +3548,7 @@ async function bootstrap() {
   applyLanguage(current.language || "zh");
   applyTheme(current.theme || "system");
   state.appInfo = await api.getAppInfo();
+  document.documentElement.dataset.platform = state.appInfo?.platform?.platform || "unknown";
   state.license = state.appInfo.license || state.license;
   renderAbout();
   renderLicense();
@@ -3406,9 +3561,15 @@ async function bootstrap() {
   renderOpsTools();
   renderHomeWeather();
   loadHomeWeather();
-  await loadWindows();
+  if (isDesktopAutomationAvailable()) await loadWindows();
+  else {
+    state.windows = [];
+    activeTargetFromSelect();
+    renderWarnings([desktopAutomationUnavailableMessage()]);
+  }
   await refreshGeneratedCode();
-  await refreshSandboxLog();
+  if (isWindowsPlatform()) await refreshSandboxLog();
+  else renderSandboxLog({ ok: false, path: "", defaultPath: "", text: "", error: t("linuxSandboxUnavailable") });
   renderPlaywrightSnippet();
 }
 
