@@ -9,7 +9,7 @@ const i18n = {
     navOpsTools: "OpstTools",
     navWorkspace: "工作台",
     navPicked: "拾取元素名称",
-    navRuntime: "运行状态",
+    navRuntime: "监控平台",
     navLogs: "日志",
     navSandboxLogs: "沙箱日志分析",
     navConfigDecrypt: "配置文件解密",
@@ -254,7 +254,7 @@ const i18n = {
     navOpsTools: "OpstTools",
     navWorkspace: "Workspace",
     navPicked: "Picked Element Names",
-    navRuntime: "Status",
+    navRuntime: "Monitor",
     navLogs: "Logs",
     navSandboxLogs: "Sandbox Logs",
     navConfigDecrypt: "Config Decryption",
@@ -600,6 +600,16 @@ const state = {
       selectedFile: "values.yaml"
     }
   },
+  packager: {
+    tab: "electron",
+    building: false,
+    buildId: "",
+    startTime: 0,
+    elapsedTimer: null,
+    unsubscribeBuildLog: null,
+    artifactsOutputDir: "",
+    artifacts: []
+  },
   statusKey: { title: "idle", text: "ready" }
 };
 
@@ -694,6 +704,30 @@ const els = {
   homeWeatherCard: document.querySelector("#homeWeatherCard"),
   testtoolsApp: document.querySelector("#testtoolsApp"),
   opstoolsApp: document.querySelector("#opstoolsApp"),
+  packagerTabElectron: document.querySelector("#packagerTabElectron"),
+  packagerTabWeb: document.querySelector("#packagerTabWeb"),
+  packagerElectronForm: document.querySelector("#packagerElectronForm"),
+  packagerWebForm: document.querySelector("#packagerWebForm"),
+  pkgProductName: document.querySelector("#pkgProductName"),
+  pkgAppId: document.querySelector("#pkgAppId"),
+  pkgPlatform: document.querySelector("#pkgPlatform"),
+  pkgVersion: document.querySelector("#pkgVersion"),
+  pkgBranch: document.querySelector("#pkgBranch"),
+  pkgOutputDir: document.querySelector("#pkgOutputDir"),
+  pkgTargetSetup: document.querySelector("#pkgTargetSetup"),
+  pkgTargetPortable: document.querySelector("#pkgTargetPortable"),
+  pkgSkipPython: document.querySelector("#pkgSkipPython"),
+  pkgRefreshPython: document.querySelector("#pkgRefreshPython"),
+  pkgWebProductName: document.querySelector("#pkgWebProductName"),
+  pkgWebVersion: document.querySelector("#pkgWebVersion"),
+  pkgStartBuild: document.querySelector("#pkgStartBuild"),
+  pkgCancelBuild: document.querySelector("#pkgCancelBuild"),
+  pkgBuildStatus: document.querySelector("#pkgBuildStatus"),
+  pkgLogArea: document.querySelector("#pkgLogArea"),
+  pkgLogOutput: document.querySelector("#pkgLogOutput"),
+  pkgBuildElapsed: document.querySelector("#pkgBuildElapsed"),
+  pkgArtifacts: document.querySelector("#pkgArtifacts"),
+  pkgArtifactList: document.querySelector("#pkgArtifactList"),
   workGrid: document.querySelector(".work-grid")
 };
 
@@ -855,6 +889,7 @@ function platformState() {
 }
 
 function isLinuxPlatform() {
+  if (window.__AUTOWIN_WEB_EDITION__) return true;
   const platform = platformState();
   return platform.isLinux || platform.platform === "linux";
 }
@@ -897,6 +932,7 @@ function applyLanguage(language) {
   renderLicense();
   if (document.querySelector("#testtoolsView")?.classList.contains("active")) renderTestTools();
   if (document.querySelector("#opstoolsView")?.classList.contains("active")) renderOpsTools();
+  if (document.querySelector("#packagerView")?.classList.contains("active")) renderPackagerUi();
   applyLicenseGate();
 }
 
@@ -2950,7 +2986,9 @@ function applyLicenseGate() {
     els.browserReload,
     els.browserDevTools,
     els.copyPlaywright,
-    els.copyAgentPrompt
+    els.copyAgentPrompt,
+    els.pkgStartBuild,
+    els.pkgCancelBuild
   ].filter(Boolean);
   gatedNodes.forEach((node) => {
     node.disabled = !activated;
@@ -2997,6 +3035,252 @@ function applyLicenseGate() {
       state.browser.engine = "chromium";
     }
   }
+}
+
+function formatElapsed(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function renderPackagerUi() {
+  if (!els.packagerTabElectron) return;
+  const isWeb = state.packager.tab === "web";
+  els.packagerTabElectron.className = isWeb ? "secondary" : "primary";
+  els.packagerTabWeb.className = isWeb ? "primary" : "secondary";
+  if (els.packagerElectronForm) els.packagerElectronForm.style.display = isWeb ? "none" : "";
+  if (els.packagerWebForm) els.packagerWebForm.style.display = isWeb ? "" : "none";
+}
+
+function appendPackagerLog(line) {
+  if (!els.pkgLogOutput) return;
+  const text = String(line || "");
+  els.pkgLogOutput.textContent = `${els.pkgLogOutput.textContent || ""}${text}\n`;
+  els.pkgLogOutput.scrollTop = els.pkgLogOutput.scrollHeight;
+}
+
+function clearPackagerArtifacts() {
+  state.packager.artifacts = [];
+  state.packager.artifactsOutputDir = "";
+  if (els.pkgArtifacts) els.pkgArtifacts.style.display = "none";
+  if (els.pkgArtifactList) els.pkgArtifactList.innerHTML = "";
+}
+
+function renderPackagerArtifacts(files, outputDir) {
+  if (!els.pkgArtifactList || !els.pkgArtifacts) return;
+  const list = Array.isArray(files) ? files : [];
+  state.packager.artifacts = list;
+  state.packager.artifactsOutputDir = outputDir || "";
+  if (!list.length) {
+    els.pkgArtifacts.style.display = "none";
+    els.pkgArtifactList.innerHTML = "";
+    return;
+  }
+  els.pkgArtifactList.innerHTML = list.map((fullPath) => {
+    const fileName = String(fullPath).split(/[\\/]/).pop() || fullPath;
+    return `
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--line);">
+        <code>${escapeHtml(fileName)}</code>
+        <button class="secondary compact" data-packager-download="${escapeAttr(fileName)}">下载</button>
+      </div>
+    `;
+  }).join("");
+  els.pkgArtifacts.style.display = "";
+}
+
+function stopPackagerElapsed() {
+  if (state.packager.elapsedTimer) {
+    clearInterval(state.packager.elapsedTimer);
+    state.packager.elapsedTimer = null;
+  }
+}
+
+function startPackagerElapsed() {
+  stopPackagerElapsed();
+  state.packager.elapsedTimer = setInterval(() => {
+    if (!state.packager.building || !els.pkgBuildElapsed) return;
+    els.pkgBuildElapsed.textContent = formatElapsed(Date.now() - state.packager.startTime);
+  }, 1000);
+}
+
+function setPackagerBuilding(isBuilding) {
+  state.packager.building = Boolean(isBuilding);
+  if (els.pkgStartBuild) els.pkgStartBuild.disabled = !state.license?.activated || state.packager.building;
+  if (els.pkgCancelBuild) {
+    els.pkgCancelBuild.style.display = state.packager.building ? "" : "none";
+    els.pkgCancelBuild.disabled = !state.packager.building;
+  }
+}
+
+function collectElectronTargets() {
+  const targets = [];
+  if (els.pkgPlatform?.value === "linux") {
+    if (els.pkgTargetSetup?.checked) targets.push("AppImage");
+    if (els.pkgTargetPortable?.checked) targets.push("deb");
+  } else {
+    if (els.pkgTargetSetup?.checked) targets.push("nsis");
+    if (els.pkgTargetPortable?.checked) targets.push("portable");
+  }
+  return targets;
+}
+
+function buildElectronPackagerPayload() {
+  return {
+    productName: (els.pkgProductName?.value || "AutoWin Studio").trim() || "AutoWin Studio",
+    appId: (els.pkgAppId?.value || "com.autowin.studio").trim() || "com.autowin.studio",
+    platform: (els.pkgPlatform?.value || "win").trim() || "win",
+    version: (els.pkgVersion?.value || "1.1.1").trim() || "1.1.1",
+    branch: (els.pkgBranch?.value || "").trim(),
+    output: (els.pkgOutputDir?.value || "release").trim() || "release",
+    targets: collectElectronTargets(),
+    skipPython: Boolean(els.pkgSkipPython?.checked),
+    refreshPython: Boolean(els.pkgRefreshPython?.checked)
+  };
+}
+
+function buildWebPackagerPayload() {
+  return {
+    productName: (els.pkgWebProductName?.value || "autowin-studio-server").trim() || "autowin-studio-server",
+    version: (els.pkgWebVersion?.value || "1.1.1").trim() || "1.1.1",
+    output: (els.pkgOutputDir?.value || "release").trim() || "release"
+  };
+}
+
+function cleanupBuildLogSubscription() {
+  if (typeof state.packager.unsubscribeBuildLog === "function") {
+    try { state.packager.unsubscribeBuildLog(); } catch {}
+  }
+  state.packager.unsubscribeBuildLog = null;
+}
+
+function bindBuildLogStream() {
+  cleanupBuildLogSubscription();
+  state.packager.unsubscribeBuildLog = api.onBuildLog((event) => {
+    if (!event) return;
+    if (event.type === "log") {
+      appendPackagerLog(event.text || "");
+      return;
+    }
+    if (event.type === "error") {
+      appendPackagerLog(event.message || "构建失败");
+      if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = event.message || "构建失败";
+      setPackagerBuilding(false);
+      stopPackagerElapsed();
+      cleanupBuildLogSubscription();
+      return;
+    }
+    if (event.type === "complete") {
+      if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = "构建完成";
+      appendPackagerLog("构建完成");
+      renderPackagerArtifacts(event.files || [], event.outputDir || "");
+      setPackagerBuilding(false);
+      stopPackagerElapsed();
+      cleanupBuildLogSubscription();
+    }
+  });
+}
+
+async function loadPackagerDefaults() {
+  if (!api.getPackagerDefaults) return;
+  const defaults = await api.getPackagerDefaults();
+  if (!defaults || defaults.ok === false) return;
+  if (els.pkgProductName && defaults.productName) els.pkgProductName.value = defaults.productName;
+  if (els.pkgAppId && defaults.appId) els.pkgAppId.value = defaults.appId;
+  if (els.pkgVersion && defaults.version) els.pkgVersion.value = defaults.version;
+  if (els.pkgWebVersion && defaults.version) els.pkgWebVersion.value = defaults.version;
+  if (els.pkgPlatform && defaults.platform) els.pkgPlatform.value = defaults.platform;
+  if (els.pkgOutputDir && defaults.output) els.pkgOutputDir.value = defaults.output;
+}
+
+async function loadPackagerBranches() {
+  if (!api.getPackagerBranches || !els.pkgBranch) return;
+  const result = await api.getPackagerBranches();
+  if (!result || result.ok === false) return;
+  const branches = Array.isArray(result.branches) ? result.branches : [];
+  els.pkgBranch.innerHTML = branches.map((branch) => {
+    const selected = branch === result.current ? " selected" : "";
+    return `<option value="${escapeAttr(branch)}"${selected}>${escapeHtml(branch)}</option>`;
+  }).join("") || '<option value="">main</option>';
+}
+
+async function startPackagerBuild() {
+  if (!state.license?.activated) {
+    openLicenseDialog(t("activationRequired"));
+    return;
+  }
+  if (state.packager.building) return;
+  const isWeb = state.packager.tab === "web";
+  const canBuildElectron = typeof api.startElectronBuild === "function";
+  const canBuildWeb = typeof api.startWebBuild === "function";
+  if ((isWeb && !canBuildWeb) || (!isWeb && !canBuildElectron)) {
+    const message = "当前运行环境不支持可视化打包，请使用 Web 服务器版。";
+    if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = message;
+    appendPackagerLog(message);
+    return;
+  }
+  const payload = isWeb ? buildWebPackagerPayload() : buildElectronPackagerPayload();
+  if (!isWeb && (!payload.targets || payload.targets.length === 0)) {
+    if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = "请至少选择一个输出产物";
+    return;
+  }
+
+  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = "正在启动构建...";
+  if (els.pkgLogArea) els.pkgLogArea.style.display = "";
+  if (els.pkgLogOutput) els.pkgLogOutput.textContent = "";
+  if (els.pkgBuildElapsed) els.pkgBuildElapsed.textContent = "00:00";
+  clearPackagerArtifacts();
+
+  setPackagerBuilding(true);
+  state.packager.startTime = Date.now();
+  startPackagerElapsed();
+  bindBuildLogStream();
+
+  const result = isWeb ? await api.startWebBuild(payload) : await api.startElectronBuild(payload);
+  if (!result?.ok) {
+    appendPackagerLog(result?.message || "启动构建失败");
+    if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = result?.message || "启动构建失败";
+    setPackagerBuilding(false);
+    stopPackagerElapsed();
+    cleanupBuildLogSubscription();
+    return;
+  }
+  state.packager.buildId = result.buildId || "";
+  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = "构建中...";
+}
+
+async function cancelPackagerBuild() {
+  if (!state.packager.building || !state.packager.buildId || !api.cancelBuild) return;
+  const result = await api.cancelBuild(state.packager.buildId);
+  appendPackagerLog(result?.ok ? "已请求取消构建" : (result?.message || "取消构建失败"));
+  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = result?.ok ? "已取消" : (result?.message || "取消失败");
+  setPackagerBuilding(false);
+  stopPackagerElapsed();
+  cleanupBuildLogSubscription();
+}
+
+function downloadPackagerArtifact(fileName) {
+  const outputDir = state.packager.artifactsOutputDir || (els.pkgOutputDir?.value || "release");
+  const url = `/api/packager/artifacts/${encodeURIComponent(fileName)}?output=${encodeURIComponent(outputDir)}`;
+  window.open(url, "_blank");
+}
+
+function updatePackagerTargetsByPlatform() {
+  if (!els.pkgPlatform || !els.pkgTargetSetup || !els.pkgTargetPortable) return;
+  const isLinux = els.pkgPlatform.value === "linux";
+  const setupLabel = document.getElementById("pkgTargetSetupLabel");
+  const portableLabel = document.getElementById("pkgTargetPortableLabel");
+  if (setupLabel) setupLabel.textContent = isLinux ? "AppImage (.AppImage)" : "安装包 (setup.exe)";
+  if (portableLabel) portableLabel.textContent = isLinux ? "Deb 包 (.deb)" : "便携包 (portable.exe)";
+}
+
+async function initPackager() {
+  if (!els.packagerTabElectron) return;
+  renderPackagerUi();
+  await loadPackagerDefaults();
+  await loadPackagerBranches();
+  updatePackagerTargetsByPlatform();
+  setPackagerBuilding(false);
 }
 
 function handleLicenseRequired(result) {
@@ -3348,7 +3632,7 @@ async function openBrowserUrl() {
   state.browser.engine = els.browserEngine.value;
   els.browserUrl.value = url;
   if (state.browser.engine === "chromium") {
-    els.debugWebview.src = url;
+    if (els.debugWebview) els.debugWebview.src = url;
   } else {
     const result = await api.openExternalBrowser({ url, engine: state.browser.engine });
     if (handleLicenseRequired(result)) return;
@@ -3412,9 +3696,14 @@ async function toggleRecording() {
 }
 
 let lastDoctorChecks = [];
+let monitorTimer = null;
 
 async function runDoctor() {
   switchView("doctor");
+  const doctorList = document.getElementById("doctorList");
+  const monitorDash = document.getElementById("monitorDashboard");
+  if (doctorList) { doctorList.style.display = ""; }
+  if (monitorDash) { monitorDash.style.display = "none"; }
   setStatus("checking", "runtimeDeps");
   const result = await api.runDoctor();
   lastDoctorChecks = result.checks || [];
@@ -3434,6 +3723,69 @@ function renderDoctorCards() {
     `
     )
     .join("");
+}
+
+async function refreshMonitor() {
+  const container = document.getElementById("monitorDashboard");
+  if (!container) return;
+  const doctorList = document.getElementById("doctorList");
+  if (doctorList) doctorList.style.display = "none";
+  container.style.display = "";
+  try {
+    const [sysRes, svcRes] = await Promise.all([
+      api.getMonitoringSystem(),
+      api.getMonitoringServices()
+    ]);
+    container.innerHTML = renderMonitorDashboard(sysRes, svcRes);
+  } catch (err) {
+    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-secondary);">监控数据加载失败: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderMonitorDashboard(sysRes, svcRes) {
+  if (!sysRes.ok) return `<div style="text-align:center;padding:40px;color:var(--text-secondary);">监控数据不可用</div>`;
+  const sys = sysRes.system || {};
+  const cpu = sysRes.cpu || {};
+  const mem = sysRes.memory || {};
+  const disk = sysRes.disk || [];
+  const procs = sysRes.processes || [];
+  const services = (svcRes.services || []);
+  const uptimeH = Math.floor(sys.uptime / 3600);
+  const uptimeM = Math.floor((sys.uptime % 3600) / 60);
+  const cpuUsage = cpu.usage || 0;
+  const memUsage = mem.usagePercent || 0;
+  const cpuColor = cpuUsage > 80 ? "#ef4444" : cpuUsage > 60 ? "#f59e0b" : "#22c55e";
+  const memColor = memUsage > 80 ? "#ef4444" : memUsage > 60 ? "#f59e0b" : "#22c55e";
+  return `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:20px;">
+      ${mCard("主机名", sys.hostname || "-")}
+      ${mCard("系统", `${sys.platform || ""} ${sys.release || ""} ${sys.arch || ""}`)}
+      ${mCard("运行时间", `${uptimeH}小时 ${uptimeM}分钟`)}
+      ${mCard("负载", (cpu.loadAvg || []).map(v => v.toFixed(2)).join(" / ") || "-")}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:20px;">
+      ${resBar("CPU", cpuUsage, cpuColor, `${cpuUsage.toFixed(1)}% (${cpu.cores || 0}核)`, cpu.model || "")}
+      ${resBar("内存", memUsage, memColor, `${formatBytes(mem.used || 0)} / ${formatBytes(mem.total || 0)}`, memUsage > 0 ? `${memUsage.toFixed(1)}%` : "")}
+    </div>
+    ${disk.length ? `<div style="margin-bottom:20px;"><h3 style="font-size:15px;margin:0 0 10px;">磁盘</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">${disk.map(d => resBar(d.mount || d.filesystem, parseFloat(d.usePercent) || 0, parseFloat(d.usePercent) > 80 ? "#ef4444" : parseFloat(d.usePercent) > 60 ? "#f59e0b" : "#22c55e", `${d.used}B / ${d.size}B`, d.usePercent)).join("")}</div></div>` : ""}
+    <div style="margin-bottom:20px;">
+      <h3 style="font-size:15px;margin:0 0 10px;">服务状态</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+        ${services.map(s => `<div style="padding:10px 14px;border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.status === "active" ? "#22c55e" : s.status === "failed" ? "#ef4444" : "#888"};"></span><span>${escapeHtml(s.name)}</span><span style="margin-left:auto;font-size:12px;color:var(--text-secondary);">${escapeHtml(s.status)}</span></div>`).join("")}
+      </div>
+    </div>
+    ${procs.length ? `<div><h3 style="font-size:15px;margin:0 0 10px;">Top 进程</h3><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:6px 8px;">PID</th><th style="text-align:left;padding:6px 8px;">${procs[0].user !== undefined ? "用户" : ""}</th><th style="text-align:right;padding:6px 8px;">CPU%</th><th style="text-align:right;padding:6px 8px;">MEM%</th><th style="text-align:left;padding:6px 8px;">命令</th></tr></thead><tbody>${procs.slice(0, 15).map(p => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:5px 8px;">${p.pid}</td>${p.user !== undefined ? `<td style="padding:5px 8px;">${escapeHtml(p.user)}</td>` : ""}<td style="padding:5px 8px;text-align:right;">${p.cpu}</td><td style="padding:5px 8px;text-align:right;">${p.memMB ? p.memMB + " MB" : p.mem}</td><td style="padding:5px 8px;max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
+    <div style="margin-top:14px;font-size:12px;color:var(--text-secondary);">数据实时刷新中</div>
+  `;
+}
+
+function mCard(label, value) {
+  return `<div style="padding:14px;border-radius:8px;background:var(--card);"><div style="font-size:12px;color:var(--text-secondary);margin-bottom:3px;">${escapeHtml(label)}</div><div style="font-size:14px;font-weight:600;">${escapeHtml(String(value))}</div></div>`;
+}
+
+function resBar(label, percent, color, detail, extra) {
+  const pct = Math.min(100, Math.max(0, percent));
+  return `<div style="padding:14px;border-radius:8px;background:var(--card);"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-size:13px;font-weight:600;">${escapeHtml(label)}</span><span style="font-size:12px;color:var(--text-secondary);">${escapeHtml(extra || "")}</span></div><div style="height:8px;border-radius:4px;background:var(--border);overflow:hidden;"><div style="height:100%;border-radius:4px;background:${color};width:${pct}%;transition:width 0.3s;"></div></div><div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${escapeHtml(detail)}</div></div>`;
 }
 
 async function refreshLogs() {
@@ -3755,6 +4107,14 @@ function switchView(viewName) {
   if (viewName === "testtools") renderTestTools();
   if (viewName === "opstools") renderOpsTools();
   if (viewName === "sandboxLogs") refreshSandboxLog();
+  if (viewName === "monitorServer") { if (typeof initServerMonitor === "function") initServerMonitor(); }
+  if (viewName === "doctor") {
+    if (monitorTimer) clearInterval(monitorTimer);
+    refreshMonitor();
+    monitorTimer = setInterval(refreshMonitor, 5000);
+  } else {
+    if (monitorTimer) { clearInterval(monitorTimer); monitorTimer = null; }
+  }
 }
 
 function restoreLayout() {
@@ -4029,6 +4389,9 @@ els.addPress.addEventListener("click", () => {
 els.recordToggle.addEventListener("click", toggleRecording);
 els.runDoctor.addEventListener("click", runDoctor);
 els.doctorRefresh.addEventListener("click", runDoctor);
+document.addEventListener("click", (e) => {
+  if (e.target && e.target.id === "monitorRefreshBtn") refreshMonitor();
+});
 els.refreshLogs.addEventListener("click", refreshLogs);
 els.copyLogs.addEventListener("click", async () => {
   await refreshLogs();
@@ -4084,10 +4447,10 @@ els.browserEngine.addEventListener("change", () => {
   state.browser.engine = els.browserEngine.value;
   renderPlaywrightSnippet();
 });
-els.browserBack.addEventListener("click", () => els.debugWebview.canGoBack() && els.debugWebview.goBack());
-els.browserForward.addEventListener("click", () => els.debugWebview.canGoForward() && els.debugWebview.goForward());
-els.browserReload.addEventListener("click", () => els.debugWebview.reload());
-els.browserDevTools.addEventListener("click", () => els.debugWebview.openDevTools());
+els.browserBack.addEventListener("click", () => els.debugWebview && els.debugWebview.canGoBack() && els.debugWebview.goBack());
+els.browserForward.addEventListener("click", () => els.debugWebview && els.debugWebview.canGoForward() && els.debugWebview.goForward());
+els.browserReload.addEventListener("click", () => els.debugWebview && els.debugWebview.reload());
+els.browserDevTools.addEventListener("click", () => els.debugWebview && els.debugWebview.openDevTools());
 els.copyPlaywright.addEventListener("click", () => navigator.clipboard.writeText(els.playwrightSnippet.value));
 els.copyAgentPrompt.addEventListener("click", () => navigator.clipboard.writeText(els.agentPrompt.value));
 els.closeHelp.addEventListener("click", closeHelp);
@@ -4115,6 +4478,21 @@ els.licenseOverlay.addEventListener("click", (event) => {
 });
 document.querySelectorAll(".nav-item").forEach((item) => {
   item.addEventListener("click", () => switchView(item.dataset.view));
+});
+document.querySelector("#packagerTabs")?.addEventListener("click", (event) => {
+  const tabButton = event.target.closest("[data-packager-tab]");
+  if (!tabButton || state.packager.building) return;
+  const tab = tabButton.dataset.packagerTab === "web" ? "web" : "electron";
+  state.packager.tab = tab;
+  renderPackagerUi();
+});
+els.pkgPlatform?.addEventListener("change", updatePackagerTargetsByPlatform);
+els.pkgStartBuild?.addEventListener("click", startPackagerBuild);
+els.pkgCancelBuild?.addEventListener("click", cancelPackagerBuild);
+els.pkgArtifactList?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-packager-download]");
+  if (!btn) return;
+  downloadPackagerArtifact(btn.dataset.packagerDownload || "");
 });
 document.addEventListener("click", (event) => {
   const backButton = event.target.closest("[data-back-view]");
@@ -4470,6 +4848,80 @@ api.onRecorderStopped(() => {
   setStatus("ready", "recorderStopped", false);
 });
 
+// --- Server Monitoring ---
+let serverMonitorTimer = null;
+
+function initServerMonitor() {
+  if (serverMonitorTimer) clearInterval(serverMonitorTimer);
+  refreshServerMonitor();
+  serverMonitorTimer = setInterval(refreshServerMonitor, 5000);
+}
+
+async function refreshServerMonitor() {
+  const container = document.getElementById("monitorServerContent");
+  if (!container) return;
+  try {
+    const [sysRes, svcRes] = await Promise.all([
+      fetch("/api/monitoring/system", { credentials: "same-origin" }).then((r) => r.json()),
+      fetch("/api/monitoring/services", { credentials: "same-origin" }).then((r) => r.json())
+    ]);
+    container.innerHTML = renderServerMonitorContent(sysRes, svcRes);
+  } catch (err) {
+    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-secondary);">监控数据加载失败: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function renderServerMonitorContent(sysRes, svcRes) {
+  if (!sysRes.ok) return `<div style="text-align:center;padding:40px;color:var(--text-secondary);">监控数据不可用</div>`;
+  const sys = sysRes.system || {};
+  const cpu = sysRes.cpu || {};
+  const mem = sysRes.memory || {};
+  const disk = sysRes.disk || [];
+  const procs = sysRes.processes || [];
+  const services = (svcRes.services || []);
+  const uptimeH = Math.floor(sys.uptime / 3600);
+  const uptimeM = Math.floor((sys.uptime % 3600) / 60);
+  const cpuUsage = cpu.usage || 0;
+  const memUsage = mem.usagePercent || 0;
+  const cpuColor = cpuUsage > 80 ? "#ef4444" : cpuUsage > 60 ? "#f59e0b" : "#22c55e";
+  const memColor = memUsage > 80 ? "#ef4444" : memUsage > 60 ? "#f59e0b" : "#22c55e";
+  return `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:24px;">
+      ${monitorCard("主机名", sys.hostname || "-")}
+      ${monitorCard("系统", `${sys.platform || ""} ${sys.release || ""} ${sys.arch || ""}`)}
+      ${monitorCard("运行时间", `${uptimeH}小时 ${uptimeM}分钟`)}
+      ${monitorCard("负载", (cpu.loadAvg || []).map((v) => v.toFixed(2)).join(" / ") || "-")}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:24px;">
+      ${resourceBar("CPU", cpuUsage, cpuColor, `${cpuUsage}% (${cpu.cores || 0}核)`, cpu.model || "")}
+      ${resourceBar("内存", memUsage, memColor, `${formatBytes(mem.used || 0)} / ${formatBytes(mem.total || 0)}`, memUsage > 0 ? `${memUsage}%` : "")}
+    </div>
+    <div style="margin-bottom:24px;">
+      <h3 style="font-size:15px;margin:0 0 12px;">磁盘</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
+        ${disk.map((d) => resourceBar(d.mount || d.filesystem, parseFloat(d.usePercent) || 0, parseFloat(d.usePercent) > 80 ? "#ef4444" : parseFloat(d.usePercent) > 60 ? "#f59e0b" : "#22c55e", `${d.used}B / ${d.size}B`, d.usePercent)).join("")}
+      </div>
+    </div>
+    <div style="margin-bottom:24px;">
+      <h3 style="font-size:15px;margin:0 0 12px;">服务状态</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+        ${services.map((s) => `<div style="padding:12px 16px;border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.status === "active" ? "#22c55e" : s.status === "failed" ? "#ef4444" : "#888"};"></span><span>${escapeHtml(s.name)}</span><span style="margin-left:auto;font-size:12px;color:var(--text-secondary);">${escapeHtml(s.status)}</span></div>`).join("")}
+      </div>
+    </div>
+    ${procs.length ? `<div><h3 style="font-size:15px;margin:0 0 12px;">Top 进程</h3><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:8px;">PID</th><th style="text-align:left;padding:8px;">用户</th><th style="text-align:right;padding:8px;">CPU%</th><th style="text-align:right;padding:8px;">MEM%</th><th style="text-align:left;padding:8px;">命令</th></tr></thead><tbody>${procs.slice(0, 15).map((p) => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:6px 8px;">${p.pid}</td><td style="padding:6px 8px;">${escapeHtml(p.user)}</td><td style="padding:6px 8px;text-align:right;">${p.cpu}</td><td style="padding:6px 8px;text-align:right;">${p.mem}</td><td style="padding:6px 8px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
+    <div style="margin-top:16px;font-size:12px;color:var(--text-secondary);">每 5 秒自动刷新</div>
+  `;
+}
+
+function monitorCard(label, value) {
+  return `<div style="padding:16px;border-radius:8px;background:var(--card);"><div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px;">${escapeHtml(label)}</div><div style="font-size:15px;font-weight:600;">${escapeHtml(value)}</div></div>`;
+}
+
+function resourceBar(label, percent, color, detail, extra) {
+  const pct = Math.min(100, Math.max(0, percent));
+  return `<div style="padding:16px;border-radius:8px;background:var(--card);"><div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="font-size:13px;font-weight:600;">${escapeHtml(label)}</span><span style="font-size:12px;color:var(--text-secondary);">${escapeHtml(extra || "")}</span></div><div style="height:8px;border-radius:4px;background:var(--border);overflow:hidden;"><div style="height:100%;border-radius:4px;background:${color};width:${pct}%;transition:width 0.3s;"></div></div><div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${escapeHtml(detail)}</div></div>`;
+}
+
 async function bootstrap() {
   const current = await api.getSettings();
   state.license = current.license || (await api.getLicense());
@@ -4484,6 +4936,7 @@ async function bootstrap() {
   restoreLayout();
   setupSplitters();
   setupSandboxLogAutoRefresh();
+  await initPackager();
   clearConfigDecryptResult();
   renderTestTools();
   renderOpsTools();
@@ -4499,6 +4952,9 @@ async function bootstrap() {
   if (isWindowsPlatform()) await refreshSandboxLog();
   else renderSandboxLog({ ok: false, path: "", defaultPath: "", text: "", error: t("linuxSandboxUnavailable") });
   renderPlaywrightSnippet();
+  if (window.__AUTOWIN_WEB_EDITION__) {
+    document.querySelectorAll(".nav-monitor-server").forEach((el) => { el.style.display = ""; });
+  }
 }
 
 bootstrap();

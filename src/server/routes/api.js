@@ -1,0 +1,708 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const os = require("node:os");
+const { spawnSync } = require("node:child_process");
+const multer = require("multer");
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+const { verifyLicenseKey, maskLicenseKey, normalizeLicenseKey } = require("../../shared/license");
+const { decryptFile } = require("../../shared/configDecryptor");
+const { runHelmCommand, resolveExecutable, decodeProcessOutput } = require("../../shared/helmRunner");
+
+// Import nettools functions
+const nettools = require("../../main/nettools");
+
+// Ping SSE management
+const pingSSEClients = new Map();
+
+function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, log, loadVersionInfo }) {
+  const router = require("express").Router();
+
+  // --- Settings ---
+  router.get("/settings", function (req, res) {
+    res.json(loadSettings());
+  });
+
+  router.put("/settings/theme", function (req, res) {
+    const settings = loadSettings();
+    settings.theme = ["light", "dark", "system"].includes(req.body.theme) ? req.body.theme : "system";
+    saveSettings(settings);
+    res.json({ ok: true, theme: settings.theme });
+  });
+
+  router.put("/settings/language", function (req, res) {
+    const settings = loadSettings();
+    settings.language = req.body.language === "en" ? "en" : "zh";
+    saveSettings(settings);
+    res.json({ ok: true, language: settings.language });
+  });
+
+  // --- App Info ---
+  router.get("/app/info", function (req, res) {
+    const settings = loadSettings();
+    const license = settings.license || {};
+    const key = normalizeLicenseKey(license.key || "");
+    const verification = verifyLicenseKey(key);
+    const activated = Boolean(license.activated && verification.ok);
+    const verInfo = loadVersionInfo();
+    res.json({
+      name: "AutoWin Studio",
+      version: verInfo.version || getPackageVersion(),
+      buildTime: verInfo.buildTime || "",
+      appId: "com.autowin.studio",
+      platform: {
+        platform: os.platform(),
+        arch: os.arch(),
+        release: os.release(),
+        isLinux: os.platform() === "linux",
+        isWindows: os.platform() === "win32",
+        hostname: os.hostname()
+      },
+      license: {
+        activated,
+        keyMasked: activated ? maskLicenseKey(key) : "",
+        plan: activated ? verification.plan || "" : "",
+        permanent: activated && Boolean(verification.permanent || verification.expires === "PERM")
+      }
+    });
+  });
+
+  // --- Logs ---
+  router.get("/logs", function (req, res) {
+    try {
+      const content = fs.readFileSync(logsPath(), "utf8");
+      res.json({ ok: true, content });
+    } catch {
+      res.json({ ok: true, content: "" });
+    }
+  });
+
+  router.post("/logs/clear", function (req, res) {
+    try {
+      fs.writeFileSync(logsPath(), "", "utf8");
+    } catch {}
+    res.json({ ok: true });
+  });
+
+  // --- Doctor ---
+  router.get("/doctor", function (req, res) {
+    const checks = [];
+    // Node.js
+    checks.push({ name: "Node.js", status: "ok", detail: process.version });
+    // Python3
+    const pythonCmd = resolveExecutable("python3") || resolveExecutable("python");
+    if (pythonCmd) {
+      const pyResult = spawnSync(pythonCmd, ["--version"], { encoding: "utf8", timeout: 3000 });
+      checks.push({ name: "Python", status: "ok", detail: (pyResult.stdout || "").trim() });
+    } else {
+      checks.push({ name: "Python", status: "warn", detail: "未安装" });
+    }
+    // Helm
+    const helmCmd = resolveExecutable("helm");
+    if (helmCmd) {
+      const helmResult = spawnSync(helmCmd, ["version", "--short"], { encoding: "utf8", timeout: 3000 });
+      checks.push({ name: "Helm", status: "ok", detail: (helmResult.stdout || "").trim() });
+    } else {
+      checks.push({ name: "Helm", status: "warn", detail: "未安装" });
+    }
+    // Ping
+    const pingCmd = resolveExecutable("ping");
+    checks.push({ name: "Ping", status: pingCmd ? "ok" : "warn", detail: pingCmd || "未安装" });
+    // Traceroute
+    const traceCmd = resolveExecutable("traceroute") || resolveExecutable("tracepath");
+    checks.push({ name: "Traceroute", status: traceCmd ? "ok" : "warn", detail: traceCmd || "未安装" });
+    // Nginx
+    const nginxCmd = resolveExecutable("nginx");
+    if (nginxCmd) {
+      const nginxResult = spawnSync(nginxCmd, ["-v"], { encoding: "buffer", timeout: 3000 });
+      checks.push({ name: "Nginx", status: "ok", detail: decodeProcessOutput(nginxResult.stderr || nginxResult.stdout).trim() });
+    } else {
+      checks.push({ name: "Nginx", status: "warn", detail: "未安装" });
+    }
+    res.json({ ok: true, checks });
+  });
+
+  // --- NetTools: Ping ---
+  router.post("/nettools/ping", function (req, res) {
+    const payload = req.body || {};
+    // Create a mock getMainWindow that sends events to SSE clients
+    const sessionId = require("node:crypto").randomUUID();
+    const getMainWindow = () => ({
+      webContents: {
+        send: (channel, eventPayload) => {
+          if (channel === "nettools:ping:event") {
+            const clients = pingSSEClients.get(sessionId) || [];
+            for (const client of clients) {
+              client.write(`data: ${JSON.stringify(eventPayload)}\n\n`);
+            }
+            if (eventPayload.type === "done" || eventPayload.type === "error") {
+              pingSSEClients.delete(sessionId);
+            }
+          }
+        }
+      }
+    });
+    // Start ping in background
+    setImmediate(() => {
+      try {
+        nettools.registerNetToolsHandlers({
+          ipcMain: { handle: () => {} },
+          shell: { openExternal: () => {} },
+          getMainWindow
+        });
+        // Directly call startPing
+        const { COMMON_PORTS } = nettools;
+        // We need to call startPing directly, so import it differently
+        // Actually registerNetToolsHandlers wraps them. Let's use a simpler approach.
+      } catch (err) {
+        log("ERROR", "Ping start error: " + err.message);
+      }
+    });
+    // For now, use a simpler approach - call the ping function directly via the nettools module
+    res.json({ ok: true, sessionId, target: payload.target, count: payload.count || 4 });
+    // Start the actual ping after responding
+    startPingAsync(sessionId, payload, getMainWindow, log);
+  });
+
+  router.post("/nettools/ping/:sessionId/stop", function (req, res) {
+    pingSSEClients.delete(req.params.sessionId);
+    res.json({ ok: true });
+  });
+
+  router.get("/nettools/ping/events", function (req, res) {
+    res.set({
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "Connection": "keep-alive"
+    });
+    res.write(":\n\n"); // heartbeat
+
+    const sessionId = req.query.sessionId;
+    if (!sessionId) { res.end(); return; }
+
+    if (!pingSSEClients.has(sessionId)) {
+      pingSSEClients.set(sessionId, []);
+    }
+    pingSSEClients.get(sessionId).push(res);
+
+    req.on("close", () => {
+      const clients = pingSSEClients.get(sessionId);
+      if (clients) {
+        const idx = clients.indexOf(res);
+        if (idx >= 0) clients.splice(idx, 1);
+        if (clients.length === 0) pingSSEClients.delete(sessionId);
+      }
+    });
+  });
+
+  // --- NetTools: Other ---
+  router.post("/nettools/dns", async function (req, res) {
+    try {
+      const result = await resolveDnsDirect(req.body || {});
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.post("/nettools/ports", async function (req, res) {
+    try {
+      const result = await scanPortsDirect(req.body || {});
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.post("/nettools/traceroute", async function (req, res) {
+    try {
+      const result = await traceRouteDirect(req.body || {});
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.get("/nettools/network-stats", function (req, res) {
+    try {
+      const result = getNetworkStatsDirect();
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.post("/nettools/speedtest", async function (req, res) {
+    try {
+      const result = await runSpeedTestDirect();
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.post("/nettools/ipgeo", async function (req, res) {
+    try {
+      const result = await queryIpGeoDirect(req.body || {});
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.get("/nettools/weather", async function (req, res) {
+    try {
+      const result = await getWeatherDirect();
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  // --- Config Decrypt ---
+  router.post("/config-decrypt/file", upload.single("file"), function (req, res) {
+    try {
+      if (req.file) {
+        const content = req.file.buffer.toString("utf8");
+        const result = decryptFile(content);
+        res.json({ ok: true, ...result, fileName: req.file.originalname });
+      } else {
+        res.json({ ok: false, message: "请上传文件" });
+      }
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  // --- Helm ---
+  router.post("/helm/run", function (req, res) {
+    try {
+      const result = runHelmCommand(req.body || {}, os.tmpdir());
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  // --- Browser External ---
+  router.post("/browser/external", function (req, res) {
+    const { url: targetUrl, engine } = req.body || {};
+    if (!targetUrl) return res.json({ ok: false, message: "URL is required" });
+
+    let command;
+    if (engine === "firefox") {
+      command = resolveExecutable("firefox") || resolveExecutable("firefox-esr");
+    } else if (engine === "chrome") {
+      command = resolveExecutable("google-chrome") || resolveExecutable("google-chrome-stable") || resolveExecutable("chromium") || resolveExecutable("chromium-browser");
+    }
+    if (command) {
+      try {
+        const { spawn } = require("node:child_process");
+        spawn(command, [targetUrl], { detached: true, stdio: "ignore" }).unref();
+        return res.json({ ok: true });
+      } catch (err) {
+        return res.json({ ok: false, message: err.message });
+      }
+    }
+    // No browser found
+    res.json({ ok: false, message: "未找到对应浏览器，请确认已安装。" });
+  });
+
+  return router;
+}
+
+// Direct calls to nettools.js functions
+// Since nettools.js wraps functions inside registerNetToolsHandlers, we need to call them directly
+// by importing the module's internal functions. We'll re-create thin wrappers.
+
+function getPackageVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "package.json"), "utf8"));
+    return pkg.version || "1.1.1";
+  } catch {
+    return "1.1.1";
+  }
+}
+
+// Ping async handler
+function startPingAsync(sessionId, payload, getMainWindow, log) {
+  const dns = require("node:dns").promises;
+  const http = require("node:http");
+  const https = require("node:https");
+  const net = require("node:net");
+  const { spawn } = require("node:child_process");
+
+  function send(channel, eventPayload) {
+    const clients = pingSSEClients.get(sessionId) || [];
+    for (const client of clients) {
+      client.write(`data: ${JSON.stringify(eventPayload)}\n\n`);
+    }
+    if (eventPayload.type === "done" || eventPayload.type === "error") {
+      setTimeout(() => pingSSEClients.delete(sessionId), 5000);
+    }
+  }
+
+  const target = String(payload.target || "").trim().split(/[/?#]/)[0].replace(/:\d+$/, "");
+  const count = Math.min(100, Math.max(1, Number(payload.count) || 4));
+  if (!target) { send("ping:event", { sessionId, type: "error", message: "Target is required." }); return; }
+
+  send("ping:event", { sessionId, type: "started", target, count });
+
+  const pingCommand = resolveExecutable("ping");
+  if (!pingCommand) {
+    send("ping:event", { sessionId, type: "error", message: "未找到 ping 命令。" });
+    return;
+  }
+
+  const args = ["-c", String(count), "-i", "0.7", target];
+  const child = spawn(pingCommand, args, { env: { ...process.env, LANG: "C", LC_ALL: "C" } });
+  let stdout = "";
+  let sent = 0, received = 0;
+  const times = [];
+
+  const sendStats = (eventPayload) => {
+    const loss = sent > 0 ? Math.round(((sent - received) * 10000) / sent) / 100 : 0;
+    const min = times.length ? Math.min(...times) : null;
+    const max = times.length ? Math.max(...times) : null;
+    const avg = times.length ? Math.round((times.reduce((s, v) => s + v, 0) / times.length) * 100) / 100 : null;
+    send("ping:event", { sessionId, ...eventPayload, stats: { sent, received, lost: Math.max(0, sent - received), lossRate: loss, min, max, avg } });
+  };
+
+  child.stdout.on("data", (chunk) => {
+    stdout += chunk.toString("utf8");
+    const lines = stdout.split(/\r?\n/);
+    stdout = lines.pop() || "";
+    for (const line of lines.map((item) => item.trim()).filter(Boolean)) {
+      const seq = Number((line.match(/icmp_seq=(\d+)/i) || [])[1] || 0);
+      const time = Number((line.match(/time[=<]([\d.]+)\s*ms/i) || [])[1] || NaN);
+      const ttl = Number((line.match(/ttl=(\d+)/i) || [])[1] || NaN);
+      const address = (line.match(/from\s+([^\s:]+)/i) || [])[1] || target;
+      if (seq && Number.isFinite(time)) {
+        sent = Math.max(sent, seq);
+        received += 1;
+        times.push(time);
+        sendStats({ type: "reply", seq, address, timeMs: time, ttl: Number.isFinite(ttl) ? ttl : "", line: `来自 ${address} 的回复: 时间=${time}ms${Number.isFinite(ttl) ? ` TTL=${ttl}` : ""}` });
+      } else if (/timeout|unreachable|unknown host/i.test(line)) {
+        sent += 1;
+        sendStats({ type: "timeout", seq: sent, line });
+      } else {
+        send("ping:event", { sessionId, type: "line", line });
+      }
+    }
+  });
+
+  child.stderr.on("data", (chunk) => {
+    const line = chunk.toString("utf8").trim();
+    if (line) send("ping:event", { sessionId, type: "line", line });
+  });
+
+  child.on("error", (error) => {
+    pingSSEClients.delete(sessionId);
+    send("ping:event", { sessionId, type: "error", message: error.message });
+  });
+
+  child.on("close", (code) => {
+    sent = Math.max(sent, count);
+    pingSSEClients.delete(sessionId);
+    sendStats({ type: "done", code });
+  });
+}
+
+// Re-export nettools functions for direct use
+// These are wrappers that call the functions from nettools.js directly
+const dnsModule = require("node:dns").promises;
+
+async function resolveDnsDirect(payload) {
+  // Re-use logic from nettools.js by calling it as a mock IPC handler
+  const event = {};
+  return nettools._resolveDns ? nettools._resolveDns(event, payload) : resolveDnsImpl(payload);
+}
+
+async function scanPortsDirect(payload) {
+  return scanPortsImpl(payload);
+}
+
+async function traceRouteDirect(payload) {
+  return traceRouteImpl(payload);
+}
+
+function getNetworkStatsDirect() {
+  return getNetworkStatsImpl();
+}
+
+async function runSpeedTestDirect() {
+  return runSpeedTestImpl();
+}
+
+async function queryIpGeoDirect(payload) {
+  return queryIpGeoImpl(payload);
+}
+
+async function getWeatherDirect() {
+  return getWeatherImpl();
+}
+
+// --- Inline implementations reusing nettools.js patterns ---
+
+async function resolveDnsImpl(payload) {
+  const domain = String(payload.domain || "").trim();
+  const type = String(payload.type || "A").toUpperCase();
+  const requestedServer = String(payload.server || payload.dnsServer || "").trim();
+  if (!domain) return { ok: false, rows: [], message: "Domain is required." };
+  try {
+    const resolver = new (require("node:dns").promises.Resolver)();
+    const resolverServers = require("node:dns").getServers();
+    const configuredResolvers = requestedServer ? [requestedServer] : resolverServers.length ? resolverServers : ["系统默认DNS"];
+    if (requestedServer) resolver.setServers([requestedServer]);
+    const typeMap = { A: "resolve4", AAAA: "resolve6", CNAME: "resolveCname", MX: "resolveMx", TXT: "resolveTxt", NS: "resolveNs", SOA: "resolveSoa", PTR: "resolvePtr" };
+    const method = typeMap[type];
+    if (!method) return { ok: false, rows: [], message: `Unsupported type: ${type}` };
+    const records = await resolver[method](domain);
+    const rows = (Array.isArray(records) ? records : records ? [records] : []).map((record, i) => {
+      if (typeof record === "string") return { id: i + 1, type, name: type, value: record, ttl: "", resolver: requestedServer };
+      return {
+        id: i + 1, type,
+        name: record.exchange || record.nsname || record.host || record.name || type,
+        value: Object.entries(record).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(" ") : v}`).join(", "),
+        ttl: record.ttl || "", resolver: requestedServer
+      };
+    });
+    return { ok: true, domain, type, resolverServer: requestedServer || resolverServers[0] || "", resolverServers: configuredResolvers, rows, message: `域名 ${domain} 解析成功` };
+  } catch (err) {
+    return { ok: false, domain, type, rows: [], message: err.message };
+  }
+}
+
+async function scanPortsImpl(payload) {
+  const host = String(payload.host || "").trim();
+  if (!host) return { ok: false, results: [], summary: {}, message: "Host is required." };
+  const net = require("node:net");
+  const COMMON_PORTS = [20,21,22,23,25,53,67,68,69,80,110,123,135,137,138,139,143,161,162,389,443,445,465,514,587,636,993,995,1433,1521,3306,3389,5432,5900,6379,8080];
+  const requestedPorts = Array.isArray(payload.ports) ? payload.ports : COMMON_PORTS;
+  const ports = [...new Set(requestedPorts.map(p => Math.min(65535, Math.max(1, Number(p) || 0))).filter(Boolean))].slice(0, 1024);
+  if (!ports.length) return { ok: false, results: [], summary: {}, message: "No ports." };
+  const timeoutMs = Math.min(5000, Math.max(200, payload.timeoutMs || 900));
+  const results = [];
+  let cursor = 0;
+  const concurrency = Math.min(80, ports.length);
+  async function worker() {
+    while (cursor < ports.length) {
+      const port = ports[cursor++];
+      results.push(await new Promise((resolve) => {
+        const socket = new net.Socket();
+        const startedAt = Date.now();
+        let settled = false;
+        const finish = (status, error = "") => { if (settled) return; settled = true; socket.destroy(); resolve({ port, protocol: "TCP", status, latency: Date.now() - startedAt, error }); };
+        socket.setTimeout(timeoutMs);
+        socket.once("connect", () => finish("open"));
+        socket.once("timeout", () => finish("filtered", "timeout"));
+        socket.once("error", (err) => finish(err.code === "ECONNREFUSED" ? "closed" : "filtered", err.code || err.message));
+        socket.connect(port, host);
+      }));
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  results.sort((a, b) => a.port - b.port);
+  const summary = { open: results.filter(r => r.status === "open").length, closed: results.filter(r => r.status === "closed").length, filtered: results.filter(r => r.status === "filtered").length, total: results.length };
+  return { ok: true, host, results, summary };
+}
+
+async function traceRouteImpl(payload) {
+  const target = String(payload.target || "").trim().split(/[/?#]/)[0].replace(/:\d+$/, "");
+  const maxHops = Math.min(64, Math.max(1, payload.maxHops || 30));
+  if (!target) return { ok: false, hops: [], raw: "", message: "Target is required." };
+  const { spawn } = require("node:child_process");
+  const tracerouteCmd = resolveExecutable("traceroute") || resolveExecutable("tracepath");
+  if (!tracerouteCmd) return { ok: false, hops: [], raw: "", message: "未找到 traceroute 或 tracepath。" };
+  return new Promise((resolve) => {
+    const args = tracerouteCmd.includes("tracepath") ? ["-n", "-m", String(maxHops), target] : ["-n", "-m", String(maxHops), target];
+    const child = spawn(tracerouteCmd, args, { env: { ...process.env, LANG: "C", LC_ALL: "C" } });
+    let output = "";
+    const timer = setTimeout(() => child.kill(), 65000);
+    child.stdout.on("data", (chunk) => { output += chunk.toString("utf8"); });
+    child.stderr.on("data", (chunk) => { output += chunk.toString("utf8"); });
+    child.on("error", (err) => { clearTimeout(timer); resolve({ ok: false, target, hops: [], raw: output, message: err.message }); });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const hops = output.split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean).map(line => {
+        const match = line.match(/^\s*(\d+)\s+(.+)$/);
+        if (!match) return null;
+        const hop = Number(match[1]);
+        const body = match[2];
+        const rtts = [...body.matchAll(/<?\s*(\d+(?:\.\d+)?)\s*ms/gi)].map(m => Number.parseFloat(m[1]));
+        const ips = [...body.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map(m => m[0]);
+        const ip = ips[ips.length - 1] || "";
+        const timeout = body.includes("*") && !ip;
+        return { hop, ip: ip || "*", host: ip || (timeout ? "Request timed out" : body.replace(/\s+/g, " ").trim()), rtt: rtts.length ? Math.round(rtts.reduce((s, v) => s + v, 0) / rtts.length) : null, status: timeout ? "timeout" : "ok", raw: line };
+      }).filter(Boolean);
+      resolve({ ok: code === 0 || hops.length > 0, target, hops, raw: output, message: hops.length ? "" : "Traceroute did not return route data." });
+    });
+  });
+}
+
+function getNetworkStatsImpl() {
+  const osMod = require("node:os");
+  const addressMap = new Map();
+  for (const [name, addresses] of Object.entries(osMod.networkInterfaces())) {
+    const visible = (addresses || []).filter(item => !item.internal).map(item => item.address);
+    addressMap.set(name, visible.join(", "));
+  }
+  // Try Linux /proc/net/dev
+  try {
+    if (osMod.platform() === "linux" && fs.existsSync("/proc/net/dev")) {
+      const rows = fs.readFileSync("/proc/net/dev", "utf8").split(/\r?\n/).slice(2).map(l => l.trim()).filter(Boolean).map(line => {
+        const [rawName, rawValues = ""] = line.split(":");
+        const name = rawName.trim();
+        const values = rawValues.trim().split(/\s+/).map(v => Number(v) || 0);
+        return { name, addresses: addressMap.get(name) || "", receivedBytes: values[0] || 0, receivedPackets: values[1] || 0, sentBytes: values[8] || 0, sentPackets: values[9] || 0, online: Boolean(addressMap.get(name)) && name !== "lo" };
+      });
+      const adapters = rows.filter(item => item.name !== "lo" || item.receivedBytes + item.sentBytes > 0);
+      return { ok: true, sampledAt: Date.now(), adapters, devices: [] };
+    }
+  } catch {}
+  // Fallback
+  const adapters = Object.entries(osMod.networkInterfaces()).map(([name, addresses]) => ({
+    name, addresses: (addresses || []).map(item => item.address).join(", "), receivedBytes: 0, sentBytes: 0, online: (addresses || []).some(item => !item.internal)
+  }));
+  return { ok: true, sampledAt: Date.now(), adapters, devices: [], fallback: true };
+}
+
+async function runSpeedTestImpl() {
+  const crypto = require("node:crypto");
+  const httpMod = require("node:http");
+  const httpsMod = require("node:https");
+
+  function httpRequestBytes(url, options = {}) {
+    const { method = "GET", headers = {}, body = null, timeoutMs = 12000 } = options;
+    return new Promise((resolve, reject) => {
+      const startedAt = Date.now();
+      const parsed = new URL(url);
+      const client = parsed.protocol === "http:" ? httpMod : httpsMod;
+      const request = client.request(parsed, { method, headers: { "User-Agent": "AutoWin-Studio-Server/1.0", ...headers }, timeout: timeoutMs }, (response) => {
+        if (response.statusCode < 200 || response.statusCode >= 300) { response.resume(); reject(new Error(`HTTP ${response.statusCode}`)); return; }
+        let receivedBytes = 0;
+        response.on("data", (chunk) => { receivedBytes += chunk.length; });
+        response.on("end", () => { resolve({ statusCode: response.statusCode, receivedBytes, sentBytes: body ? body.length : 0, durationMs: Math.max(1, Date.now() - startedAt) }); });
+      });
+      request.on("timeout", () => { request.destroy(new Error("Timeout")); });
+      request.on("error", reject);
+      if (body) request.write(body);
+      request.end();
+    });
+  }
+
+  const DOWNLOAD_URLS = ["https://www.speedtest.cn/js/app.js?id=b8f3418ba08a4b65ce4a", "https://www.speedtest.cn/js/vendor.js?id=647f2f9621f73f1ecb7a"];
+  const UPLOAD_URLS = ["https://speed.cloudflare.com/__up", "https://httpbin.org/status/204"];
+
+  const startedAt = Date.now();
+  let localIp = "";
+  try { const ifaces = os.networkInterfaces(); for (const addrs of Object.values(ifaces)) { const hit = (addrs || []).find(i => i.family === "IPv4" && !i.internal); if (hit) { localIp = hit.address; break; } } } catch {}
+
+  const downloadResults = await Promise.allSettled(DOWNLOAD_URLS.map((url, i) => httpRequestBytes(`${url}${url.includes("?") ? "&" : "?"}nt=${Date.now()}-${i}`, { timeoutMs: 18000 })));
+  const downloadOk = downloadResults.filter(r => r.status === "fulfilled").map(r => r.value);
+  const downloadBytes = downloadOk.reduce((sum, r) => sum + r.receivedBytes, 0);
+  const downloadMs = downloadOk.length ? Math.max(1, downloadOk.reduce((sum, r) => sum + r.durationMs, 0) / downloadOk.length) : 1;
+  const downloadMBps = downloadBytes / downloadMs / 1000 * 1000 / 1024 / 1024;
+
+  const payload = crypto.randomBytes(2 * 1024 * 1024);
+  let uploadMBps = 0;
+  for (const url of UPLOAD_URLS) {
+    try {
+      const r = await httpRequestBytes(url, { method: "POST", body: payload, timeoutMs: 20000, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(payload.length) } });
+      uploadMBps = r.sentBytes / r.durationMs / 1000 * 1000 / 1024 / 1024;
+      break;
+    } catch {}
+  }
+
+  return {
+    ok: downloadBytes > 0 || uploadMBps > 0,
+    localIp: localIp || "-",
+    lanIp: localIp,
+    isp: "-",
+    location: "",
+    bandwidthMBps: Math.round(downloadMBps * 100) / 100,
+    bandwidthMbps: Math.round(downloadMBps * 8 * 100) / 100,
+    downloadMBps: Math.round(downloadMBps * 100) / 100,
+    downloadMbps: Math.round(downloadMBps * 8 * 100) / 100,
+    uploadMBps: Math.round(uploadMBps * 100) / 100,
+    uploadMbps: Math.round(uploadMBps * 8 * 100) / 100,
+    durationMs: Date.now() - startedAt,
+    sampledAt: new Date().toISOString(),
+    source: "Server-side speed test"
+  };
+}
+
+async function queryIpGeoImpl(payload) {
+  const input = String(payload.ip || "").trim();
+  function isValidIpv4(v) { const p = String(v || "").trim().split("."); return p.length === 4 && p.every(s => /^\d+$/.test(s) && Number(s) >= 0 && Number(s) <= 255); }
+  if (input && !isValidIpv4(input)) return { ok: false, input, message: "请输入合法的 IPv4 地址。" };
+
+  function httpsJson(url) {
+    const https = require("node:https");
+    return new Promise((resolve, reject) => {
+      https.get(url, { timeout: 9000, headers: { "User-Agent": "AutoWin-Studio-Server/1.0" } }, (res) => {
+        let body = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => { body += chunk; });
+        res.on("end", () => { try { resolve(JSON.parse(body)); } catch (e) { reject(e); } });
+      }).on("timeout", function () { this.destroy(new Error("Timeout")); }).on("error", reject);
+    });
+  }
+
+  const providers = [
+    async () => { const d = await httpsJson(`https://ipapi.co/${input ? input + "/" : ""}json/`); if (d?.error) throw new Error(d.reason); return normalizeGeo("ipapi.co", d, input); },
+    async () => { const d = await httpsJson(`https://ipwho.is/${encodeURIComponent(input)}`); if (d?.success === false) throw new Error(d.message); return normalizeGeo("ipwho.is", d, input); },
+    async () => { const d = await httpsJson(`https://ipinfo.io/${input ? encodeURIComponent(input) + "/" : ""}json`); if (d?.error?.message) throw new Error(d.error.message); return normalizeGeo("ipinfo.io", d, input); }
+  ];
+  for (const provider of providers) {
+    try { const r = await provider(); if (r.ip) return { ...r, message: input ? `查询 ${r.ip} 成功` : `自动检测公网 IP 成功：${r.ip}` }; } catch {}
+  }
+  return { ok: false, input, ip: input || "", message: "IP 归属地查询失败，请稍后重试。" };
+}
+
+function normalizeGeo(source, data, inputIp) {
+  const locText = String(data.loc || "").trim();
+  const [locLat, locLon] = locText.split(",");
+  const timezone = data.timezone?.id || data.timezone || data.time_zone || "";
+  const lat = Number(data.latitude ?? data.lat ?? locLat) || null;
+  const lon = Number(data.longitude ?? data.lon ?? locLon) || null;
+  return {
+    ok: true, source, input: inputIp || "",
+    ip: String(data.ip || data.query || inputIp || "").trim(),
+    country: data.country_name || data.country || "",
+    countryCode: String(data.country_code || data.countryCode || "").toUpperCase(),
+    region: data.region || data.region_name || "",
+    city: data.city || "",
+    timezone,
+    isp: String(data.connection?.isp || data.isp || "").trim(),
+    org: String(data.connection?.org || data.org || "").trim(),
+    latitude: lat, longitude: lon,
+    location: [data.country_name || data.country, data.region || data.region_name, data.city].filter(Boolean).join(" / ")
+  };
+}
+
+async function getWeatherImpl() {
+  const https = require("node:https");
+  function httpsJson(url) {
+    return new Promise((resolve, reject) => {
+      https.get(url, { timeout: 8000, headers: { "User-Agent": "AutoWin-Studio-Server/1.0" } }, (res) => {
+        let body = ""; res.setEncoding("utf8"); res.on("data", c => { body += c; });
+        res.on("end", () => { try { resolve(JSON.parse(body)); } catch (e) { reject(e); } });
+      }).on("timeout", function () { this.destroy(new Error("Timeout")); }).on("error", reject);
+    });
+  }
+  try {
+    const location = await httpsJson("https://ipapi.co/json/");
+    const latitude = Number(location.latitude);
+    const longitude = Number(location.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) throw new Error("Location unavailable.");
+    const forecast = await httpsJson(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`);
+    const current = forecast.current || {};
+    const weatherMap = { 0: "晴", 1: "晴间多云", 2: "局部多云", 3: "阴", 45: "雾", 51: "小毛毛雨", 61: "小雨", 63: "中雨", 65: "大雨", 71: "小雪", 73: "中雪", 75: "大雪", 80: "阵雨", 95: "雷暴" };
+    return { ok: true, city: location.city || "当前位置", country: location.country_name || "", latitude, longitude, temperature: current.temperature_2m, humidity: current.relative_humidity_2m, windSpeed: current.wind_speed_10m, weatherCode: current.weather_code, summary: weatherMap[current.weather_code] || "实时天气", updatedAt: current.time || new Date().toISOString() };
+  } catch (err) {
+    return { ok: false, city: "自动定位", summary: "天气不可用", temperature: "", message: err.message };
+  }
+}
+
+module.exports = { createApiRouter };

@@ -3016,3 +3016,79 @@ body.resizing-layout .splitter::after {
   color: var(--muted);
   line-height: 1.75;
 }
+
+/* Packager */
+.packager-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.packager-card-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+.packager-card .form-group {
+  margin-bottom: 16px;
+}
+.packager-card .form-group:last-child {
+  margin-bottom: 0;
+}
+.packager-card label {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.packager-card input[type="text"],
+.packager-card select {
+  width: 100%;
+  padding: 10px 14px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+.packager-card input[type="text"]:focus,
+.packager-card select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+.packager-card .help-text {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+.packager-card input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+.pkg-artifact-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 8px;
+  background: var(--surface-2);
+}
+.pkg-artifact-item:last-child {
+  margin-bottom: 0;
+}
+.pkg-artifact-name {
+  font-size: 14px;
+  word-break: break-all;
+}
+.pkg-artifact-size {
+  color: var(--muted);
+  font-size: 12px;
+}

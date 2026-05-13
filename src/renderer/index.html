@@ -89,7 +89,9 @@
           <button class="nav-item" data-view="nettools">NetTools</button>
           <button class="nav-item" data-view="opstools" data-i18n="navOpsTools">OpstTools</button>
           <button class="nav-item" data-view="logs" data-i18n="navLogs">日志</button>
+          <button class="nav-item nav-monitor-server" data-view="monitorServer" data-i18n="navMonitorServer" style="display:none;">服务器监控</button>
           <button class="nav-item" data-view="doctor" data-i18n="navRuntime">运行状态</button>
+          <button class="nav-item" data-view="packager" data-i18n="navPackager">打包工具</button>
         </nav>
 
         <div class="sidebar-section status-card">
@@ -265,13 +267,21 @@
         </section>
 
         <section id="doctorView" class="view">
-          <section class="panel full-panel">
-            <div class="panel-header">
-              <h2 data-i18n="runtimeHealth">运行环境检查</h2>
-              <button id="doctorRefresh" class="primary" data-i18n="runChecks">开始检查</button>
+          <div style="padding:24px;max-width:1200px;margin:0 auto;">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+              <svg viewBox="0 0 24 24" style="width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;" aria-hidden="true"><path d="M3 12h4l2-7 5 14 3-7h4"></path></svg>
+              <h2 style="margin:0;font-size:20px;" data-i18n="monitorPlatform">监控平台</h2>
             </div>
-            <div id="doctorList" class="check-grid"></div>
-          </section>
+            <p style="margin:0 0 20px;color:var(--text-secondary);font-size:13px;" data-i18n="monitorDesc">实时监控系统性能、服务状态和运行环境</p>
+            <div style="display:flex;gap:12px;margin-bottom:20px;">
+              <button id="doctorRefresh" class="primary" data-i18n="runChecks">环境检查</button>
+              <button id="monitorRefreshBtn" class="secondary">刷新监控</button>
+            </div>
+            <div id="doctorList" class="check-grid" style="display:none;"></div>
+            <div id="monitorDashboard">
+              <div style="text-align:center;padding:40px;color:var(--text-secondary);">加载中...</div>
+            </div>
+          </div>
         </section>
 
         <section id="agentView" class="view">
@@ -408,6 +418,148 @@
 
         <section id="nettoolsView" class="view">
           <div id="nettoolsApp" class="nettools-shell"></div>
+        </section>
+
+        <section id="monitorServerView" class="view">
+          <div id="monitorServerApp" style="padding:24px;max-width:1200px;margin:0 auto;">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+              <svg viewBox="0 0 24 24" style="width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+              <div>
+                <h2 style="margin:0;font-size:20px;">服务器监控</h2>
+                <p style="margin:0;color:var(--text-secondary);font-size:13px;">实时监控服务器性能、服务状态和系统资源</p>
+              </div>
+            </div>
+            <div id="monitorServerContent">
+              <div style="text-align:center;padding:40px;color:var(--text-secondary);">加载中...</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="packagerView" class="view">
+          <div id="packagerApp" style="padding:24px;max-width:900px;margin:0 auto;">
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
+              <svg viewBox="0 0 24 24" style="width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <div>
+                <h2 style="margin:0;font-size:20px;" data-i18n="packagerTitle">可视化打包平台</h2>
+                <p style="margin:0;color:var(--text-secondary);font-size:13px;" data-i18n="packagerDesc">构建 Electron 桌面安装包或 Web 服务器部署包</p>
+              </div>
+            </div>
+
+            <div id="packagerTabs" style="display:flex;gap:8px;margin-bottom:20px;">
+              <button class="primary" id="packagerTabElectron" data-packager-tab="electron" data-i18n="packagerTabElectron">Electron 桌面包</button>
+              <button class="secondary" id="packagerTabWeb" data-packager-tab="web" data-i18n="packagerTabWeb">Web 服务器包</button>
+            </div>
+
+            <div id="packagerElectronForm">
+              <div class="packager-card">
+                <div class="packager-card-title" data-i18n="packagerBasicInfo">基本信息</div>
+                <div class="form-group">
+                  <label data-i18n="packagerProductName">产品名称</label>
+                  <input type="text" id="pkgProductName" value="AutoWin Studio" placeholder="产品名称">
+                  <div class="help-text" data-i18n="packagerProductNameHint">最终生成产物文件名会包含此名称</div>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="packagerAppId">应用 ID</label>
+                  <input type="text" id="pkgAppId" value="com.autowin.studio" placeholder="应用标识符">
+                </div>
+                <div class="form-group">
+                  <label data-i18n="packagerPlatform">目标平台</label>
+                  <select id="pkgPlatform">
+                    <option value="win">Windows</option>
+                    <option value="linux">Linux / Ubuntu</option>
+                  </select>
+                  <div class="help-text" data-i18n="packagerPlatformHint">Windows 输出安装包/便携包；Linux 输出 AppImage/deb。</div>
+                </div>
+                <div style="display:flex;gap:12px;">
+                  <div class="form-group" style="flex:1;">
+                    <label data-i18n="packagerVersion">版本号</label>
+                    <input type="text" id="pkgVersion" value="1.1.1" placeholder="如 1.1.1">
+                  </div>
+                  <div class="form-group" style="flex:1;">
+                    <label data-i18n="packagerBranch">源分支</label>
+                    <select id="pkgBranch"><option value="">加载中...</option></select>
+                    <div class="help-text" id="pkgBranchHint" data-i18n="packagerBranchHint">打包时会切换到此分支</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="packager-card">
+                <div class="packager-card-title" data-i18n="packagerOutputConfig">输出配置</div>
+                <div class="form-group">
+                  <label data-i18n="packagerOutputDir">输出目录</label>
+                  <input type="text" id="pkgOutputDir" value="release" placeholder="输出目录路径">
+                  <div class="help-text" data-i18n="packagerOutputDirHint">支持相对路径或绝对路径</div>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="packagerTargets">输出产物</label>
+                  <div id="pkgTargetsGroup" style="display:flex;gap:16px;flex-wrap:wrap;">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                      <input type="checkbox" id="pkgTargetSetup" checked> <span id="pkgTargetSetupLabel">安装包 (setup.exe)</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                      <input type="checkbox" id="pkgTargetPortable" checked> <span id="pkgTargetPortableLabel">便携包 (portable.exe)</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div class="packager-card">
+                <div class="packager-card-title" data-i18n="packagerAdvanced">高级选项</div>
+                <div style="display:flex;gap:16px;flex-wrap:wrap;">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                    <input type="checkbox" id="pkgSkipPython"> <span data-i18n="packagerSkipPython">跳过 Python 运行时准备</span>
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                    <input type="checkbox" id="pkgRefreshPython"> <span data-i18n="packagerRefreshPython">强制刷新 Python 运行时</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div id="packagerWebForm" style="display:none;">
+              <div class="packager-card">
+                <div class="packager-card-title" data-i18n="packagerWebConfig">Web 服务器包配置</div>
+                <div class="form-group">
+                  <label data-i18n="packagerProductName">产品名称</label>
+                  <input type="text" id="pkgWebProductName" value="autowin-studio-server" placeholder="产品名称">
+                </div>
+                <div class="form-group">
+                  <label data-i18n="packagerVersion">版本号</label>
+                  <input type="text" id="pkgWebVersion" value="1.1.1" placeholder="如 1.1.1">
+                </div>
+                <p style="color:var(--text-secondary);font-size:13px;margin-top:8px;" data-i18n="packagerWebNote">
+                  Web 服务器包会将 src/server、src/renderer、src/shared、deploy 等目录打包为 Linux x64 部署用的 tar.gz 文件。
+                </p>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:12px;margin-top:20px;align-items:center;">
+              <button class="primary" id="pkgStartBuild" data-i18n="packagerStartBuild">开始打包</button>
+              <button class="secondary" id="pkgCancelBuild" style="display:none;" data-i18n="packagerCancelBuild">取消打包</button>
+              <span id="pkgBuildStatus" style="color:var(--text-secondary);font-size:13px;"></span>
+            </div>
+
+            <div id="pkgLogArea" style="display:none;margin-top:20px;">
+              <div class="packager-card" style="padding:16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                  <strong data-i18n="packagerBuildLog">构建日志</strong>
+                  <span id="pkgBuildElapsed" style="color:var(--text-secondary);font-size:12px;"></span>
+                </div>
+                <div id="pkgLogOutput" style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font-family:Consolas,Monaco,monospace;font-size:13px;white-space:pre-wrap;word-break:break-all;max-height:400px;overflow-y:auto;color:var(--muted);"></div>
+              </div>
+            </div>
+
+            <div id="pkgArtifacts" style="display:none;margin-top:20px;">
+              <div class="packager-card" style="padding:16px;">
+                <div class="packager-card-title" data-i18n="packagerArtifacts">构建产物</div>
+                <div id="pkgArtifactList"></div>
+              </div>
+            </div>
+          </div>
         </section>
       </main>
     </div>

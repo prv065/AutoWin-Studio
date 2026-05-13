@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   runAction: (action) => ipcRenderer.invoke("action:run", action),
   generateCode: (payload) => ipcRenderer.invoke("code:generate", payload),
   runDoctor: () => ipcRenderer.invoke("doctor:run"),
+  getMonitoringSystem: () => ipcRenderer.invoke("monitoring:system"),
+  getMonitoringServices: () => ipcRenderer.invoke("monitoring:services"),
   readLogs: () => ipcRenderer.invoke("logs:read"),
   clearLogs: () => ipcRenderer.invoke("logs:clear"),
   exportLogs: () => ipcRenderer.invoke("logs:export"),

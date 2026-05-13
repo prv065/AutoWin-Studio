@@ -1,0 +1,18 @@
+[Unit]
+Description=AutoWin Studio Server
+After=network.target
+
+[Service]
+Type=simple
+User=autowin-server
+Group=autowin-server
+WorkingDirectory=/opt/autowin-server
+ExecStart=/usr/bin/node src/server/server.js
+Restart=on-failure
+RestartSec=5
+Environment=NODE_ENV=production
+Environment=AUTOWIN_PORT=8680
+Environment=AUTOWIN_DATA_DIR=/var/lib/autowin-server
+
+[Install]
+WantedBy=multi-user.target

@@ -900,6 +900,159 @@ ipcMain.handle("doctor:run", async () => {
   return result.data || { checks: [], warnings: [result.stderr || tr("doctorFailed")] };
 });
 
+ipcMain.handle("monitoring:system", async () => {
+  const osMod = require("node:os");
+  const fs = require("node:fs");
+  const { spawnSync } = require("node:child_process");
+  try {
+    const cpu = getCpuUsage();
+    const mem = getMemoryInfo(osMod, fs);
+    const disk = getDiskInfo(spawnSync);
+    const procs = getTopProcesses(spawnSync);
+    return {
+      ok: true,
+      system: { hostname: osMod.hostname(), platform: osMod.type(), release: osMod.release(), arch: osMod.arch(), uptime: osMod.uptime() },
+      cpu, memory: mem, disk, processes: procs
+    };
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
+});
+
+ipcMain.handle("monitoring:services", async () => {
+  const { spawnSync } = require("node:child_process");
+  if (process.platform === "linux") {
+    const services = ["nginx", "sshd", "docker", "containerd"].map(getServiceStatus);
+    return { ok: true, services };
+  }
+  const services = [
+    { name: "AutoWin Studio", status: "active" },
+    getServiceStatusWindows("Winmgmt"),
+    getServiceStatusWindows("TermService"),
+    getServiceStatusWindows("EventLog"),
+    getServiceStatusWindows("Dnscache")
+  ];
+  return { ok: true, services };
+});
+
+function getCpuUsage() {
+  const osMod = require("node:os");
+  const cpus = osMod.cpus();
+  if (process.platform === "win32") {
+    try {
+      const result = spawnSync("powershell.exe", ["-NoProfile", "-Command",
+        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
+        "$p=(Get-Counter '\\Processor(_Total)\\% Processor Time' -SampleInterval 1 -MaxSamples 2);" +
+        "$p.CounterSamplesCookedValue | Select-Object -Last 1"
+      ], { encoding: "utf8", windowsHide: true, timeout: 8000 });
+      const val = parseFloat((result.stdout || "").trim());
+      if (Number.isFinite(val)) return { usage: Math.round(val * 100) / 100, cores: cpus.length, model: cpus[0]?.model || "", loadAvg: osMod.loadavg().map(v => Math.round(v * 100) / 100) };
+    } catch {}
+  }
+  // Linux fallback: read /proc/stat
+  try {
+    const readStat = () => { const l = fs.readFileSync("/proc/stat", "utf8").split("\n")[0].trim().split(/\s+/); const v = l.slice(1).map(Number); return { idle: v[3] + (v[4] || 0), total: v.reduce((s, x) => s + x, 0) }; };
+    const s1 = readStat();
+    const { execSync } = require("node:child_process");
+    execSync("sleep 0.2", { timeout: 1000 });
+    const s2 = readStat();
+    const td = s2.total - s1.total;
+    const id = s2.idle - s1.idle;
+    const usage = td > 0 ? Math.round(((td - id) / td) * 10000) / 100 : 0;
+    return { usage, cores: cpus.length, model: cpus[0]?.model || "", loadAvg: osMod.loadavg().map(v => Math.round(v * 100) / 100) };
+  } catch {}
+  return { usage: 0, cores: cpus.length, model: cpus[0]?.model || "", loadAvg: osMod.loadavg().map(v => Math.round(v * 100) / 100) };
+}
+
+function getMemoryInfo(osMod, fsMod) {
+  const total = osMod.totalmem();
+  const free = osMod.freemem();
+  let buffers = 0, cached = 0;
+  if (process.platform === "linux") {
+    try {
+      const meminfo = fsMod.readFileSync("/proc/meminfo", "utf8");
+      const gv = (k) => { const m = meminfo.match(new RegExp(`${k}:\\s+(\\d+)`)); return m ? Number(m[1]) * 1024 : 0; };
+      buffers = gv("Buffers"); cached = gv("Cached") + gv("SReclaimable");
+    } catch {}
+  }
+  const used = total - free - buffers - cached;
+  return { total, used: used > 0 ? used : total - free, free, buffers, cached, usagePercent: total > 0 ? Math.round((used > 0 ? used : total - free) / total * 10000) / 100 : 0 };
+}
+
+function getDiskInfo(spawnSyncFn) {
+  try {
+    if (process.platform === "win32") {
+      const r = spawnSyncFn("powershell.exe", ["-NoProfile", "-Command",
+        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
+        "Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID,Size,FreeSpace,FileSystem | ConvertTo-Json -Compress"
+      ], { encoding: "utf8", windowsHide: true, timeout: 5000 });
+      const parsed = JSON.parse(r.stdout || "[]");
+      const disks = (Array.isArray(parsed) ? parsed : [parsed]);
+      return disks.map(d => {
+        const size = Number(d.Size) || 0;
+        const free = Number(d.FreeSpace) || 0;
+        const used = size - free;
+        return { filesystem: d.DeviceID || "", size: formatBytes(size), used: formatBytes(used), available: formatBytes(free), usePercent: size > 0 ? Math.round(used / size * 100) + "%" : "0%", mount: d.DeviceID || "" };
+      });
+    }
+    const r = spawnSyncFn("df", ["-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"], { encoding: "utf8", timeout: 3000 });
+    if (r.status !== 0 || !r.stdout) return [];
+    return r.stdout.trim().split("\n").slice(1).map(line => {
+      const p = line.trim().split(/\s+/);
+      return { filesystem: p[0] || "", size: p[1] || "", used: p[2] || "", available: p[3] || "", usePercent: p[4] || "", mount: p[5] || "/" };
+    }).filter(d => d.mount);
+  } catch { return []; }
+}
+
+function getTopProcesses(spawnSyncFn) {
+  try {
+    if (process.platform === "win32") {
+      const r = spawnSyncFn("powershell.exe", ["-NoProfile", "-Command",
+        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
+        "Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 20 Name,Id,CPU,WorkingSet64 | ConvertTo-Json -Compress"
+      ], { encoding: "utf8", windowsHide: true, timeout: 5000 });
+      const parsed = JSON.parse(r.stdout || "[]");
+      return (Array.isArray(parsed) ? parsed : [parsed]).map(p => ({
+        pid: p.Id, user: "", cpu: Math.round(Number(p.CPU || 0) * 100) / 100, mem: 0,
+        memMB: Math.round(Number(p.WorkingSet64 || 0) / 1024 / 1024),
+        command: p.Name || ""
+      }));
+    }
+    const r = spawnSyncFn("ps", ["aux", "--sort=-%mem"], { encoding: "utf8", timeout: 3000 });
+    if (!r.stdout) return [];
+    return r.stdout.trim().split("\n").slice(1, 21).map(line => {
+      const p = line.trim().split(/\s+/);
+      return { user: p[0] || "", pid: Number(p[1]) || 0, cpu: Number(p[2]) || 0, mem: Number(p[3]) || 0, command: p.slice(10).join(" ").slice(0, 120) || "" };
+    });
+  } catch { return []; }
+}
+
+function getServiceStatus(name) {
+  try {
+    const r = spawnSync("systemctl", ["is-active", name], { encoding: "utf8", timeout: 3000 });
+    const s = (r.stdout || "").trim();
+    return { name, status: ["active", "inactive", "failed"].includes(s) ? s : "unknown" };
+  } catch { return { name, status: "unknown" }; }
+}
+
+function getServiceStatusWindows(name) {
+  try {
+    const r = spawnSync("powershell.exe", ["-NoProfile", "-Command",
+      `(Get-Service -Name '${name}' -ErrorAction SilentlyContinue).Status.ToString()`
+    ], { encoding: "utf8", windowsHide: true, timeout: 3000 });
+    const s = (r.stdout || "").trim().toLowerCase();
+    return { name, status: s === "running" ? "active" : s === "stopped" ? "inactive" : "unknown" };
+  } catch { return { name, status: "unknown" }; }
+}
+
+function formatBytes(value) {
+  const bytes = Number(value || 0);
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${bytes} B`;
+}
+
 ipcMain.handle("project:saveScript", async (_event, payload) => {
   const locked = requireLicense();
   if (locked) return locked;

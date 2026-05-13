@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -214,7 +214,7 @@
       <div class="form-group">
         <label>产品名称</label>
         <input type="text" id="productName" value="AutoWin Studio" placeholder="产品名称">
-        <div class="help-text">最终生成产物文件名会包含此名称</div>
+        <div class="help-text">最终生成的产物文件名会包含此名称</div>
       </div>
       <div class="form-group">
         <label>应用 ID</label>
@@ -225,8 +225,9 @@
         <select id="targetPlatform">
           <option value="win">Windows</option>
           <option value="linux">Linux / Ubuntu</option>
+          <option value="web">Web Server (Linux x64)</option>
         </select>
-        <div class="help-text">Windows 输出安装包/便携包；Linux 输出 AppImage/deb。</div>
+        <div class="help-text">Windows 输出安装包/便携包；Linux 输出 AppImage/deb；Web 输出 tar.gz 服务部署包。</div>
       </div>
       <div class="version-row">
         <div class="form-group">
@@ -263,7 +264,7 @@
           <input type="text" id="outputDir" value="release" placeholder="输出目录路径">
           <button class="btn btn-secondary" id="btnChooseOutput" type="button">选择文件夹</button>
         </div>
-        <div class="help-text">支持相对路径或电脑任意绝对路径，例如 release、dist、桌面目录等</div>
+        <div class="help-text">支持相对路径或任意绝对路径，例如 release、dist、桌面目录等</div>
       </div>
       <div class="form-group">
         <label>输出产物</label>
@@ -310,227 +311,310 @@
   </div>
 
   <script>
-    const electron = require('electron');
-    const { ipcRenderer } = electron;
-    const path = require('path');
-    const fs = require('fs');
-    let lastOutput = null;
+  const electron = require('electron');
+  const { ipcRenderer } = electron;
 
-    // 初始化
-    document.getElementById('iconPreviewImg').src = '../app-icon.ico';
-    if (process.platform === 'linux') {
-      document.getElementById('targetPlatform').value = 'linux';
+  let lastOutput = null;
+
+  document.getElementById('iconPreviewImg').src = '../app-icon.ico';
+  if (process.platform === 'linux') {
+    document.getElementById('targetPlatform').value = 'linux';
+  }
+  ensureRuntimeHintElement();
+  syncPlatformUi();
+
+  async function loadBranches() {
+    const select = document.getElementById('branch');
+    try {
+      const info = await ipcRenderer.invoke('get-branches');
+      select.innerHTML = '';
+      for (const branch of info.branches) {
+        const option = document.createElement('option');
+        option.value = branch;
+        option.textContent = branch === info.current ? `${branch} (当前)` : branch;
+        if (branch === info.current) option.selected = true;
+        select.appendChild(option);
+      }
+      if (info.hasChanges) {
+        const help = select.nextElementSibling;
+        if (help) help.textContent = '当前有未提交更改，切换分支打包前请先提交';
+      }
+    } catch (err) {
+      select.innerHTML = '<option value="main">main</option>';
     }
-    syncPlatformUi();
+  }
+  loadBranches();
 
-    // 加载分支列表
-    async function loadBranches() {
-      const select = document.getElementById('branch');
-      try {
-        const info = await ipcRenderer.invoke('get-branches');
-        select.innerHTML = '';
-        for (const branch of info.branches) {
-          const option = document.createElement('option');
-          option.value = branch;
-          option.textContent = branch === info.current ? `${branch} (当前)` : branch;
-          if (branch === info.current) option.selected = true;
-          select.appendChild(option);
-        }
-        if (info.hasChanges) {
-          const help = select.nextElementSibling;
-          if (help) help.textContent = '当前有未提交更改，切换分支打包前请先提交';
-        }
-      } catch (err) {
-        select.innerHTML = '<option value="main">main</option>';
-      }
-    }
-    loadBranches();
+  document.getElementById('targetPlatform').addEventListener('change', syncPlatformUi);
 
-    document.getElementById('targetPlatform').addEventListener('change', syncPlatformUi);
+  function syncPlatformUi() {
+    const platform = document.getElementById('targetPlatform').value;
+    const isLinux = platform === 'linux';
+    const isWeb = platform === 'web';
 
-    function syncPlatformUi() {
-      const platform = document.getElementById('targetPlatform').value;
-      const isLinux = platform === 'linux';
-      document.getElementById('outputSetupLabel').textContent = isLinux ? 'AppImage (.AppImage)' : '安装包 (setup.exe)';
-      document.getElementById('outputPortableLabel').textContent = isLinux ? 'Debian 包 (.deb)' : '便携包 (portable.exe)';
-      document.getElementById('iconLabel').textContent = isLinux ? '应用图标 (.png 推荐，也可选择 .ico)' : '应用图标 (.ico / .png 文件)';
+    const setupLabel = document.getElementById('outputSetupLabel');
+    const portableLabel = document.getElementById('outputPortableLabel');
+    const iconLabel = document.getElementById('iconLabel');
+    const iconPreviewText = document.getElementById('iconPreviewText');
 
-      const skipPython = document.getElementById('skipPython');
-      const refreshPython = document.getElementById('refreshPython');
-      if (isLinux) {
-        skipPython.checked = true;
-        refreshPython.checked = false;
-        refreshPython.disabled = true;
-        document.getElementById('iconPreviewText').textContent =
-          document.getElementById('iconFile').files[0]?.name || 'Linux 推荐使用 PNG 图标';
-      } else {
-        refreshPython.disabled = false;
-        document.getElementById('iconPreviewText').textContent =
-          document.getElementById('iconFile').files[0]?.name || '当前使用: app-icon.ico';
-      }
+    const skipPython = document.getElementById('skipPython');
+    const refreshPython = document.getElementById('refreshPython');
+    const outputSetup = document.getElementById('outputSetup');
+    const outputPortable = document.getElementById('outputPortable');
+    const appIdInput = document.getElementById('appId');
+    const iconInput = document.getElementById('iconFile');
+    const runtimeHint = document.getElementById('runtimeHint');
+
+    if (isLinux) {
+      setupLabel.textContent = 'AppImage (.AppImage)';
+      portableLabel.textContent = 'Debian 包 (.deb)';
+      iconLabel.textContent = '应用图标 (.png，推荐优先于 .ico)';
+
+      skipPython.checked = true;
+      refreshPython.checked = false;
+      refreshPython.disabled = true;
+
+      outputSetup.disabled = false;
+      outputPortable.disabled = false;
+      appIdInput.disabled = false;
+      iconInput.disabled = false;
+
+      iconPreviewText.textContent = document.getElementById('iconFile').files[0]?.name || 'Linux 推荐 PNG 图标';
+      if (runtimeHint) runtimeHint.textContent = '打 Linux 包：请在 Linux / Ubuntu 系统上运行。';
+      return;
     }
 
-    // 图标预览
-    document.getElementById('iconFile').addEventListener('change', function(e) {
-      const file = e.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = function(ev) {
-          document.getElementById('iconPreviewImg').src = ev.target.result;
-          document.getElementById('iconPreviewText').textContent = file.name;
-        };
-        reader.readAsDataURL(file);
-      }
-    });
+    if (isWeb) {
+      setupLabel.textContent = 'Web 包 (.tar.gz)';
+      portableLabel.textContent = '不适用';
+      iconLabel.textContent = '应用图标 (Web 打包不使用图标)';
 
-    document.getElementById('btnChooseOutput').addEventListener('click', async function() {
-      const currentPath = document.getElementById('outputDir').value.trim();
-      const result = await ipcRenderer.invoke('select-output-dir', currentPath);
-      if (!result.canceled && result.path) {
-        document.getElementById('outputDir').value = result.path;
-      }
-    });
+      skipPython.checked = true;
+      refreshPython.checked = false;
+      refreshPython.disabled = true;
 
-    // 预览配置
-    document.getElementById('btnPreview').addEventListener('click', function() {
-      const config = getConfig();
-      const preview = [
-        '打包配置预览:',
-        `- 产品名称: ${config.productName}`,
-        `- 应用 ID: ${config.appId}`,
-        `- 目标平台: ${config.platform === 'linux' ? 'Linux / Ubuntu' : 'Windows'}`,
-        `- 版本号: ${config.version}`,
-        `- 源分支: ${config.branch}`,
-        `- 图标: ${config.icon}`,
-        `- 输出目录: ${config.output}`,
-        `- 输出产物: ${config.targets.join(', ')}`,
-        config.skipPython ? '- 跳过 Python 运行时' : '',
-        config.refreshPython ? '- 强制刷新 Python 运行时' : ''
-      ].filter(Boolean).join('\n');
-      showLog(preview, false);
-    });
+      outputSetup.checked = true;
+      outputSetup.disabled = true;
+      outputPortable.checked = false;
+      outputPortable.disabled = true;
+      appIdInput.disabled = true;
+      iconInput.disabled = true;
 
-    // 开始打包
-    document.getElementById('btnBuild').addEventListener('click', async function() {
-      const btn = this;
-      btn.disabled = true;
-      document.getElementById('btnPreview').disabled = true;
+      iconPreviewText.textContent = 'Web 模式不会使用图标文件';
+      if (runtimeHint) runtimeHint.textContent = '打 Web 包：可在 Windows 或 Linux / Ubuntu 上运行（产物为 Linux x64 server tar.gz）。';
+      return;
+    }
 
-      const config = getConfig();
-      if (!config.targets.length) {
-        showLog('请至少选择一个输出产物', false, true);
-        btn.disabled = false;
-        document.getElementById('btnPreview').disabled = false;
-        return;
-      }
-      hideOpenOutputButton();
-      showProgress(true);
-      showLog('正在准备打包...\n', false);
+    setupLabel.textContent = '安装包 (setup.exe)';
+    portableLabel.textContent = '便携包 (portable.exe)';
+    iconLabel.textContent = '应用图标 (.ico / .png 文件)';
 
-      try {
-        const result = await ipcRenderer.invoke('run-packager', config);
-        if (result.success) {
-          showLog(result.log, true);
-          lastOutput = {
-            outputDir: result.outputDir || config.output,
-            files: result.files || [],
-            preferSetup: Boolean(result.preferSetup)
-          };
-          showOpenOutputButton();
-        } else {
-          showLog(result.error || result.log, false, true);
-        }
-      } catch (err) {
-        showLog('打包失败: ' + err.message, false, true);
-      }
+    refreshPython.disabled = false;
+    outputSetup.disabled = false;
+    outputPortable.disabled = false;
+    appIdInput.disabled = false;
+    iconInput.disabled = false;
 
-      showProgress(false);
+    iconPreviewText.textContent = document.getElementById('iconFile').files[0]?.name || '当前使用: app-icon.ico';
+    if (runtimeHint) runtimeHint.textContent = '打 Windows 包：请在 Windows 系统上运行。';
+  }
+
+  function ensureRuntimeHintElement() {
+    if (document.getElementById('runtimeHint')) return;
+    const platformSelect = document.getElementById('targetPlatform');
+    if (!platformSelect) return;
+    const container = platformSelect.parentElement;
+    if (!container) return;
+    const hint = document.createElement('div');
+    hint.className = 'help-text';
+    hint.id = 'runtimeHint';
+    container.appendChild(hint);
+  }
+
+  function validateBeforeBuild(config) {
+    if (!config.productName) return '产品名称不能为空';
+    if (!config.version) return '版本号不能为空';
+    if (!config.output) return '输出目录不能为空';
+    if (!config.branch) return '请选择源分支';
+    if (!Array.isArray(config.targets) || config.targets.length === 0) return '请至少选择一个输出产物';
+    if (config.platform !== 'web' && !config.appId) return '应用 ID 不能为空';
+
+    const isWinHost = process.platform === 'win32';
+    const isLinuxHost = process.platform === 'linux';
+    if (config.platform === 'win' && !isWinHost) {
+      return '当前不是 Windows 环境，无法打 Windows 包';
+    }
+    if (config.platform === 'linux' && !isLinuxHost) {
+      return '当前不是 Linux / Ubuntu 环境，无法打 Linux 包';
+    }
+    if (config.platform === 'web' && !isWinHost && !isLinuxHost) {
+      return 'Web 打包仅支持 Windows 或 Linux / Ubuntu 环境';
+    }
+
+    return '';
+  }
+
+  document.getElementById('iconFile').addEventListener('change', function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      document.getElementById('iconPreviewImg').src = ev.target.result;
+      document.getElementById('iconPreviewText').textContent = file.name;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById('btnChooseOutput').addEventListener('click', async function () {
+    const currentPath = document.getElementById('outputDir').value.trim();
+    const result = await ipcRenderer.invoke('select-output-dir', currentPath);
+    if (!result.canceled && result.path) {
+      document.getElementById('outputDir').value = result.path;
+    }
+  });
+
+  document.getElementById('btnPreview').addEventListener('click', function () {
+    const config = getConfig();
+    const preview = [
+      '打包配置预览:',
+      `- 产品名称: ${config.productName}`,
+      `- 应用 ID: ${config.appId || '(web 模式可留空)'}`,
+      `- 平台: ${config.platform === 'linux' ? 'Linux / Ubuntu' : (config.platform === 'web' ? 'Web Server' : 'Windows')}`,
+      `- 版本号: ${config.version}`,
+      `- 源分支: ${config.branch}`,
+      `- 图标: ${config.icon}`,
+      `- 输出目录: ${config.output}`,
+      `- 输出产物: ${config.targets.join(', ')}`,
+      config.skipPython ? '- 跳过 Python 运行时准备' : '',
+      config.refreshPython ? '- 强制刷新 Python 运行时' : ''
+    ].filter(Boolean).join('\n');
+    showLog(preview, false);
+  });
+
+  document.getElementById('btnBuild').addEventListener('click', async function () {
+    const btn = this;
+    btn.disabled = true;
+    document.getElementById('btnPreview').disabled = true;
+
+    const config = getConfig();
+    const precheckError = validateBeforeBuild(config);
+    if (precheckError) {
+      showLog(`打包前检查未通过: ${precheckError}`, false, true);
       btn.disabled = false;
       document.getElementById('btnPreview').disabled = false;
-    });
+      return;
+    }
 
-    function getConfig() {
-      const productName = document.getElementById('productName').value.trim();
-      const appId = document.getElementById('appId').value.trim();
-      const platform = document.getElementById('targetPlatform').value;
-      const version = document.getElementById('version').value.trim();
-      const branch = document.getElementById('branch').value;
-      const iconFile = document.getElementById('iconFile').files[0];
-      const output = document.getElementById('outputDir').value.trim();
-      const outputSetup = document.getElementById('outputSetup').checked;
-      const outputPortable = document.getElementById('outputPortable').checked;
-      const skipPython = document.getElementById('skipPython').checked;
-      const refreshPython = document.getElementById('refreshPython').checked;
+    hideOpenOutputButton();
+    showProgress(true);
+    showLog('正在准备打包...\n', false);
 
-      const targets = [];
-      if (platform === 'linux') {
-        if (outputSetup) targets.push('AppImage');
-        if (outputPortable) targets.push('deb');
+    try {
+      const result = await ipcRenderer.invoke('run-packager', config);
+      if (result.success) {
+        showLog(result.log, true);
+        lastOutput = {
+          outputDir: result.outputDir || config.output,
+          files: result.files || [],
+          preferSetup: Boolean(result.preferSetup)
+        };
+        showOpenOutputButton();
       } else {
-        if (outputSetup) targets.push('nsis');
-        if (outputPortable) targets.push('portable');
+        showLog(result.error || result.log, false, true);
       }
-
-      return {
-        productName,
-        appId,
-        platform,
-        version,
-        branch,
-        icon: iconFile ? iconFile.path : 'app-icon.ico',
-        output,
-        targets,
-        skipPython,
-        refreshPython
-      };
+    } catch (err) {
+      showLog('打包失败: ' + err.message, false, true);
     }
 
-    document.getElementById('btnOpenOutput').addEventListener('click', async function() {
-      if (!lastOutput) return;
-      const result = await ipcRenderer.invoke('open-output-folder', lastOutput);
-      if (!result.ok) {
-        showLog(`打开产物路径失败: ${result.error || '未知错误'}`, false, true);
-      }
-    });
+    showProgress(false);
+    btn.disabled = false;
+    document.getElementById('btnPreview').disabled = false;
+  });
 
-    function showLog(text, success = false, error = false) {
-      const log = document.getElementById('outputLog');
-      log.textContent = text;
-      log.classList.add('active');
-      log.classList.remove('success', 'error');
-      if (success) log.classList.add('success');
-      if (error) log.classList.add('error');
+  function getConfig() {
+    const productName = document.getElementById('productName').value.trim();
+    const appId = document.getElementById('appId').value.trim();
+    const platform = document.getElementById('targetPlatform').value;
+    const version = document.getElementById('version').value.trim();
+    const branch = document.getElementById('branch').value;
+    const iconFile = document.getElementById('iconFile').files[0];
+    const output = document.getElementById('outputDir').value.trim();
+    const outputSetup = document.getElementById('outputSetup').checked;
+    const outputPortable = document.getElementById('outputPortable').checked;
+    const skipPython = document.getElementById('skipPython').checked;
+    const refreshPython = document.getElementById('refreshPython').checked;
+
+    const targets = [];
+    if (platform === 'linux') {
+      if (outputSetup) targets.push('AppImage');
+      if (outputPortable) targets.push('deb');
+    } else if (platform === 'web') {
+      targets.push('tar.gz');
+    } else {
+      if (outputSetup) targets.push('nsis');
+      if (outputPortable) targets.push('portable');
     }
 
-    function showOpenOutputButton() {
-      document.getElementById('outputActions').classList.add('active');
-    }
+    return {
+      productName,
+      appId,
+      platform,
+      version,
+      branch,
+      icon: iconFile ? iconFile.path : 'app-icon.ico',
+      output,
+      targets,
+      skipPython,
+      refreshPython
+    };
+  }
 
-    function hideOpenOutputButton() {
-      lastOutput = null;
-      document.getElementById('outputActions').classList.remove('active');
+  document.getElementById('btnOpenOutput').addEventListener('click', async function () {
+    if (!lastOutput) return;
+    const result = await ipcRenderer.invoke('open-output-folder', lastOutput);
+    if (!result.ok) {
+      showLog(`打开产物路径失败: ${result.error || '未知错误'}`, false, true);
     }
+  });
 
-    function showProgress(show) {
-      const bar = document.getElementById('progressBar');
-      const fill = document.getElementById('progressFill');
-      if (show) {
-        bar.classList.add('active');
-        fill.style.width = '30%';
-        setTimeout(() => fill.style.width = '60%', 500);
-        setTimeout(() => fill.style.width = '90%', 1000);
-      } else {
-        fill.style.width = '100%';
-        setTimeout(() => bar.classList.remove('active'), 300);
-      }
+  function showLog(text, success = false, error = false) {
+    const log = document.getElementById('outputLog');
+    log.textContent = text;
+    log.classList.add('active');
+    log.classList.remove('success', 'error');
+    if (success) log.classList.add('success');
+    if (error) log.classList.add('error');
+  }
+
+  function showOpenOutputButton() {
+    document.getElementById('outputActions').classList.add('active');
+  }
+
+  function hideOpenOutputButton() {
+    lastOutput = null;
+    document.getElementById('outputActions').classList.remove('active');
+  }
+
+  function showProgress(show) {
+    const bar = document.getElementById('progressBar');
+    const fill = document.getElementById('progressFill');
+    if (show) {
+      bar.classList.add('active');
+      fill.style.width = '30%';
+      setTimeout(() => { fill.style.width = '60%'; }, 500);
+      setTimeout(() => { fill.style.width = '90%'; }, 1000);
+    } else {
+      fill.style.width = '100%';
+      setTimeout(() => { bar.classList.remove('active'); }, 300);
     }
+  }
 
-    // IPC 进度更新
-    ipcRenderer.on('packager-progress', (event, data) => {
-      const log = document.getElementById('outputLog');
-      log.textContent += data.message + '\n';
-      log.scrollTop = log.scrollHeight;
-    });
-  </script>
+  ipcRenderer.on('packager-progress', (event, data) => {
+    const log = document.getElementById('outputLog');
+    log.textContent += data.message + '\n';
+    log.scrollTop = log.scrollHeight;
+  });
+</script>
 </body>
 </html>
