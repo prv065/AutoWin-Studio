@@ -92,7 +92,7 @@ const i18n = {
     version: "版本",
     userData: "用户数据",
     coreFeatures: "核心能力",
-    aboutFeatureDesktop: "TestTools 集成工作台、拾取元素、浏览器调试和 Agent 助手。",
+    aboutFeatureDesktop: "TestTools 集成工作台、拾取元素、浏览器调试、Agent 助手、JSON、SQL、密码和代码加解密工具。",
     aboutFeatureSandbox: "NetTools 集成 Ping、DNS、端口扫描、Traceroute、测速、监控和网络参考。",
     aboutFeatureBrowser: "OpstTools 集成沙箱日志分析、配置文件解密、Linux 常见命令库和 Helm Chart 生成器。",
     aboutFeatureAgent: "固定左侧导航、首页天气、主题跟随和统一工具箱搜索。",
@@ -221,6 +221,8 @@ const i18n = {
         <li>拾取元素支持开发者工具式控件识别，拾取行为不会污染录制步骤。</li>
         <li>浏览器调试支持内嵌 Chromium 和外部 IE/Chrome/Firefox 调用。</li>
         <li>Agent 助手可导出给 Claude Code 等 agent 使用的上下文和提示词。</li>
+        <li>JSON 工具箱支持格式化、压缩、转义、树形查看、JSON 比对，以及 XML、CSV、Go Struct、C# Class 转换。</li>
+        <li>SQL 格式化、密码生成器和代码加解密工具都在前端本地运行，Linux/Ubuntu 版同样可用。</li>
       </ul>
       <h3>NetTools</h3>
       <ul>
@@ -232,7 +234,7 @@ const i18n = {
       <ul>
         <li>沙箱日志分析支持读取 Windows 沙箱 main.log 并定位关键流程节点。</li>
         <li>配置文件解密支持选择文件和拖拽上传，自动识别多种常见编码/加密格式。</li>
-        <li>Linux 常见命令库支持单列浏览、每页数量设置、动态分页、搜索、首字母筛选、参数说明、示例和 yum/apt 安装命令。</li>
+        <li>Linux 常见命令库支持类型筛选、单列浏览、每页数量设置、动态分页、搜索、右侧首字母跳转、参数说明、示例和 yum/apt 安装命令。</li>
         <li>Helm Chart 生成器支持表单生成 Chart 文件、导入已有 YAML、生成多环境 values、选择模板变量化程度，并调用本机 helm lint/template/package。</li>
       </ul>
       <h3>授权管理</h3>
@@ -335,7 +337,7 @@ const i18n = {
     version: "Version",
     userData: "User Data",
     coreFeatures: "Core Features",
-    aboutFeatureDesktop: "TestTools combines Workspace, Pick Element, Browser Lab, and Agent Kit.",
+    aboutFeatureDesktop: "TestTools combines Workspace, Pick Element, Browser Lab, Agent Kit, JSON, SQL, password, and code crypto tools.",
     aboutFeatureSandbox: "NetTools combines Ping, DNS, port scan, Traceroute, speed test, monitoring, and references.",
     aboutFeatureBrowser: "OpstTools combines sandbox log analysis, config decryption, the Linux command library, and the Helm Chart generator.",
     aboutFeatureAgent: "Fixed left navigation, Home weather, theme support, and unified suite search.",
@@ -464,6 +466,8 @@ const i18n = {
         <li>Pick Element works like a developer-tool picker and does not pollute recorded steps.</li>
         <li>Browser Lab supports embedded Chromium plus external IE, Chrome, and Firefox launching.</li>
         <li>Agent Kit exports context and prompts for Claude Code and similar agents.</li>
+        <li>JSON Toolkit includes format/minify/escape, tree viewing, JSON diffing, and conversion with XML, CSV, Go Struct, and C# Class.</li>
+        <li>SQL Formatter, Password Generator, and Code Crypto tools run locally in the renderer and are available in the Linux preview.</li>
       </ul>
       <h3>NetTools</h3>
       <ul>
@@ -475,7 +479,7 @@ const i18n = {
       <ul>
         <li>Sandbox log analysis reads Windows sandbox main.log and highlights key flow checkpoints.</li>
         <li>Config decryption supports file selection and drag-and-drop with automatic format detection.</li>
-        <li>The Linux command library supports one-column browsing, page-size selection, dynamic pagination, search, first-letter filters, parameters, examples, and yum/apt install commands.</li>
+        <li>The Linux command library supports type filters, one-column browsing, page-size selection, dynamic pagination, search, right-side first-letter jumps, parameters, examples, and yum/apt install commands.</li>
         <li>The Helm Chart generator creates Chart files, imports existing YAML, generates multi-environment values files, controls template variable depth, and calls local helm lint/template/package.</li>
       </ul>
       <h3>License management</h3>
@@ -507,11 +511,46 @@ const state = {
   configDecrypt: { path: "", text: "", algorithm: "", size: 0 },
   browser: { url: "https://example.com", engine: "chromium" },
   homeWeather: { loading: false, data: null },
-  testTools: { search: "" },
+  testTools: {
+    active: "dashboard",
+    search: "",
+    json: {
+      tab: "format",
+      input: '{\n  "name": "AutoWin Studio",\n  "tools": ["json", "sql", "linux"],\n  "enabled": true\n}',
+      output: "",
+      left: '{\n  "name": "api",\n  "replicas": 2\n}',
+      right: '{\n  "name": "api",\n  "replicas": 3,\n  "image": "nginx:1.25"\n}',
+      convertMode: "json-to-xml"
+    },
+    sql: {
+      input: "select id,name from users where status='active' order by created_at desc",
+      output: "",
+      uppercase: true
+    },
+    password: {
+      length: 16,
+      count: 5,
+      lower: true,
+      upper: true,
+      numbers: true,
+      symbols: true,
+      excludeSimilar: true,
+      output: []
+    },
+    crypto: {
+      algorithm: "base64",
+      operation: "encrypt",
+      input: "AutoWin Studio",
+      key: "change-me",
+      iv: "1234567890abcdef",
+      output: "",
+      error: ""
+    }
+  },
   opsTools: {
     active: "dashboard",
     search: "",
-    linux: { search: "", letter: "全部", page: 1, selected: "ls", pageSize: 10 },
+    linux: { search: "", letter: "全部", types: [], page: 1, selected: "ls", pageSize: 10 },
     helm: {
       chartName: "my-app",
       namespace: "default",
@@ -665,6 +704,10 @@ const suiteIcons = {
   picked: `<path d="M12 3v6M12 15v6M3 12h6M15 12h6"></path><circle cx="12" cy="12" r="3"></circle>`,
   browser: `<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 9h18M7 7h.01M10 7h.01"></path>`,
   agent: `<path d="M12 4a4 4 0 0 1 4 4v2h1a2 2 0 0 1 2 2v5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-5a2 2 0 0 1 2-2h1V8a4 4 0 0 1 4-4Z"></path><path d="M9 15h.01M15 15h.01"></path>`,
+  json: `<path d="M8 4 4 8l4 4"></path><path d="m16 4 4 4-4 4"></path><path d="M9 20h6"></path><path d="m14 13-4 7"></path>`,
+  sql: `<ellipse cx="12" cy="5" rx="7" ry="3"></ellipse><path d="M5 5v10c0 1.7 3.1 3 7 3s7-1.3 7-3V5"></path><path d="M5 10c0 1.7 3.1 3 7 3s7-1.3 7-3"></path>`,
+  password: `<path d="M7 11V8a5 5 0 0 1 10 0v3"></path><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M9 16h.01M12 16h.01M15 16h.01"></path>`,
+  crypto: `<path d="M12 3 4 7v6c0 5 3.4 8 8 8s8-3 8-8V7l-8-4Z"></path><path d="M9 12h6M12 9v6"></path>`,
   sandboxLogs: `<path d="M5 4h14v16H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path>`,
   configDecrypt: `<path d="M7 11V8a5 5 0 0 1 10 0v3"></path><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M12 15v2"></path>`,
   linux: `<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m7 10 3 2-3 2M12 15h5"></path>`,
@@ -675,7 +718,11 @@ const testTools = [
   { id: "workspace", title: "工作台", view: "workspace", icon: "workspace", tag: "录制编排", desc: "检查目标窗口、编排动作步骤并生成 Python 自动化脚本。" },
   { id: "picked", title: "拾取元素", view: "picked", icon: "picked", tag: "元素识别", desc: "像开发者工具一样拾取控件信息，不污染录制步骤。" },
   { id: "browser", title: "浏览器调试", view: "browser", icon: "browser", tag: "兼容验证", desc: "内嵌 Chromium 调试页面，也可外部启动 IE/Chrome/Firefox。" },
-  { id: "agent", title: "Agent 助手", view: "agent", icon: "agent", tag: "提示词", desc: "导出面向 Claude Code 等 agent 的脚本上下文和提示词。" }
+  { id: "agent", title: "Agent 助手", view: "agent", icon: "agent", tag: "提示词", desc: "导出面向 Claude Code 等 agent 的脚本上下文和提示词。" },
+  { id: "json", title: "JSON 工具箱", icon: "json", tag: "数据处理", desc: "格式化、压缩、转义、树形查看、JSON 比对，以及 XML/CSV/Go/C# 转换。" },
+  { id: "sql", title: "SQL 格式化", icon: "sql", tag: "SQL", desc: "美化、压缩 SQL 语句，并支持关键字大写。" },
+  { id: "password", title: "密码生成器", icon: "password", tag: "安全", desc: "按长度、字符集和数量生成安全随机密码。" },
+  { id: "crypto", title: "代码加解密", icon: "crypto", tag: "编码加密", desc: "支持 Base64、URL、Hex、XOR、AES-CBC、AES-GCM 和 SHA-256。" }
 ];
 
 const opsTools = [
@@ -744,6 +791,34 @@ const linuxCommands = [
   linuxCommand("sudo", "以其他用户权限执行命令", "权限", "sudo", ["-u 指定用户", "-i 登录 shell", "-l 查看权限", "-k 失效缓存"], ["sudo systemctl restart nginx", "sudo -u nginx whoami"], "sudo yum install sudo", "sudo apt install sudo"),
   linuxCommand("tee", "把输出同时写入文件和屏幕", "文本处理", "coreutils", ["-a 追加写入", "-i 忽略中断信号"], ["echo ok | sudo tee /tmp/flag", "command | tee output.log"], "sudo yum install coreutils", "sudo apt install coreutils"),
   linuxCommand("uniq", "过滤相邻重复行", "文本处理", "coreutils", ["-c 统计次数", "-d 只显示重复", "-u 只显示唯一"], ["sort access.log | uniq -c", "uniq -d names.txt"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("docker-compose", "通过 Compose 编排多个容器服务", "容器", "docker-compose / docker compose plugin", ["up -d 后台启动", "down 停止并移除", "logs 查看日志", "ps 查看服务"], ["docker compose up -d", "docker compose logs -f api"], "sudo yum install docker-compose-plugin", "sudo apt install docker-compose-plugin"),
+  linuxCommand("ethtool", "查看和调整网卡链路参数", "网络", "ethtool", ["网卡名 查看链路", "-S 查看统计", "-i 查看驱动", "-s 修改速率"], ["ethtool eth0", "ethtool -S eth0"], "sudo yum install ethtool", "sudo apt install ethtool"),
+  linuxCommand("file", "识别文件类型", "文件查看", "file", ["-b 简洁输出", "-i MIME 类型", "-L 跟随软链"], ["file app.bin", "file -i upload.dat"], "sudo yum install file", "sudo apt install file"),
+  linuxCommand("gcc", "GNU C/C++ 编译器", "开发工具", "gcc", ["-o 输出文件", "-Wall 打开警告", "-g 调试信息", "-O2 优化"], ["gcc main.c -o app", "gcc -Wall -g main.c"], "sudo yum install gcc", "sudo apt install gcc"),
+  linuxCommand("gzip", "gzip 压缩和解压文件", "压缩归档", "gzip", ["-d 解压", "-k 保留源文件", "-9 最高压缩率", "-l 查看信息"], ["gzip -k app.log", "gzip -d app.log.gz"], "sudo yum install gzip", "sudo apt install gzip"),
+  linuxCommand("helm", "Kubernetes Helm 包管理器", "容器", "helm", ["install 安装 release", "upgrade 升级", "rollback 回滚", "template 本地渲染"], ["helm lint ./chart", "helm template my-app ./chart"], "sudo yum install helm", "sudo apt install helm"),
+  linuxCommand("iostat", "查看 CPU 和磁盘 IO 统计", "系统状态", "sysstat", ["-x 扩展统计", "-d 只看磁盘", "间隔 次数", "-m MB 单位"], ["iostat -x 1 5", "iostat -dm"], "sudo yum install sysstat", "sudo apt install sysstat"),
+  linuxCommand("java", "运行 Java 应用和查看 JVM 版本", "开发工具", "java", ["-version 查看版本", "-jar 运行 jar", "-Xms 初始堆", "-Xmx 最大堆"], ["java -version", "java -jar app.jar"], "sudo yum install java-17-openjdk", "sudo apt install openjdk-17-jre"),
+  linuxCommand("kubectl", "管理 Kubernetes 集群资源", "容器", "kubectl", ["get 查看资源", "describe 查看详情", "logs 查看日志", "apply 应用清单"], ["kubectl get pods -A", "kubectl logs -f deploy/api"], "sudo yum install kubectl", "sudo apt install kubectl"),
+  linuxCommand("locate", "通过索引快速查找文件", "文件查找", "mlocate / plocate", ["关键词 查找路径", "-i 忽略大小写", "-n 限制条数"], ["locate nginx.conf", "locate -i app.log | head"], "sudo yum install mlocate", "sudo apt install plocate"),
+  linuxCommand("make", "按 Makefile 构建项目", "开发工具", "make", ["目标名 执行目标", "-j 并行构建", "-C 指定目录"], ["make", "make -j4 build", "make -C src test"], "sudo yum install make", "sudo apt install make"),
+  linuxCommand("mvn", "Maven Java 项目构建工具", "开发工具", "maven", ["clean 清理", "package 打包", "test 运行测试", "-DskipTests 跳过测试"], ["mvn clean package", "mvn test"], "sudo yum install maven", "sudo apt install maven"),
+  linuxCommand("node", "运行 Node.js 脚本和服务", "开发工具", "nodejs", ["-v 查看版本", "script.js 运行脚本", "--inspect 调试"], ["node -v", "node server.js"], "sudo yum install nodejs", "sudo apt install nodejs"),
+  linuxCommand("npm", "Node.js 包管理工具", "开发工具", "npm", ["install 安装依赖", "run 运行脚本", "ci 干净安装", "view 查看包信息"], ["npm install", "npm run dev", "npm ci"], "sudo yum install npm", "sudo apt install npm"),
+  linuxCommand("nslookup", "交互式 DNS 查询工具", "网络", "bind-utils / dnsutils", ["域名 查询默认记录", "server 指定 DNS", "set type=MX 设置类型"], ["nslookup example.com", "nslookup example.com 8.8.8.8"], "sudo yum install bind-utils", "sudo apt install dnsutils"),
+  linuxCommand("passwd", "修改用户密码和密码状态", "权限", "passwd", ["用户名 修改指定用户", "-l 锁定", "-u 解锁", "-S 查看状态"], ["passwd", "sudo passwd app"], "sudo yum install passwd", "sudo apt install passwd"),
+  linuxCommand("pip", "Python 包管理器", "开发工具", "python3-pip", ["install 安装包", "freeze 导出依赖", "show 查看包", "-r requirements"], ["pip install requests", "pip install -r requirements.txt"], "sudo yum install python3-pip", "sudo apt install python3-pip"),
+  linuxCommand("podman", "无守护进程容器管理工具", "容器", "podman", ["ps 查看容器", "run 运行容器", "logs 查看日志", "build 构建镜像"], ["podman ps", "podman run --rm nginx"], "sudo yum install podman", "sudo apt install podman"),
+  linuxCommand("python3", "运行 Python 3 脚本和模块", "开发工具", "python3", ["-V 查看版本", "-m 运行模块", "-c 执行代码", "-m venv 创建虚拟环境"], ["python3 -V", "python3 -m venv .venv"], "sudo yum install python3", "sudo apt install python3"),
+  linuxCommand("route", "查看或维护传统路由表", "网络", "net-tools", ["-n 不解析名称", "add 添加路由", "del 删除路由"], ["route -n", "sudo route add default gw 192.168.1.1"], "sudo yum install net-tools", "sudo apt install net-tools"),
+  linuxCommand("sar", "采集和查看历史系统性能", "系统状态", "sysstat", ["-u CPU", "-r 内存", "-n DEV 网络", "间隔 次数"], ["sar -u 1 5", "sar -n DEV 1 3"], "sudo yum install sysstat", "sudo apt install sysstat"),
+  linuxCommand("stat", "查看文件详细元数据", "文件查看", "coreutils", ["文件名 查看元数据", "-c 自定义格式", "-f 查看文件系统"], ["stat app.log", "stat -c '%a %U %G' app.log"], "sudo yum install coreutils", "sudo apt install coreutils"),
+  linuxCommand("tcpdump", "抓取和分析网络数据包", "网络", "tcpdump", ["-i 指定网卡", "-nn 不解析", "-w 写入文件", "port 端口过滤"], ["sudo tcpdump -i eth0 -nn port 443", "sudo tcpdump -w capture.pcap"], "sudo yum install tcpdump", "sudo apt install tcpdump"),
+  linuxCommand("traceroute", "追踪到目标主机的网络路径", "网络", "traceroute", ["-n 不解析名称", "-m 最大跳数", "-I 使用 ICMP", "-T 使用 TCP"], ["traceroute example.com", "traceroute -n -m 20 8.8.8.8"], "sudo yum install traceroute", "sudo apt install traceroute"),
+  linuxCommand("unzip", "解压 zip 压缩包", "压缩归档", "unzip", ["-l 列出文件", "-d 指定目录", "-o 覆盖", "-q 静默"], ["unzip app.zip -d /opt/app", "unzip -l app.zip"], "sudo yum install unzip", "sudo apt install unzip"),
+  linuxCommand("uptime", "查看系统运行时间和负载", "系统状态", "procps-ng / procps", ["-p 易读运行时间", "-s 启动时间"], ["uptime", "uptime -p"], "sudo yum install procps-ng", "sudo apt install procps"),
+  linuxCommand("useradd", "新增系统用户", "权限", "shadow-utils / passwd", ["-m 创建家目录", "-s 指定 shell", "-G 附加组", "-u 指定 UID"], ["sudo useradd -m -s /bin/bash app", "sudo useradd -G docker app"], "sudo yum install shadow-utils", "sudo apt install passwd"),
+  linuxCommand("vmstat", "查看虚拟内存、CPU 和 IO 概览", "系统状态", "procps-ng / procps", ["间隔 次数", "-s 汇总", "-d 磁盘统计"], ["vmstat 1 5", "vmstat -s"], "sudo yum install procps-ng", "sudo apt install procps"),
   linuxCommand("wc", "统计行数、词数和字节数", "文本处理", "coreutils", ["-l 行数", "-w 词数", "-c 字节数"], ["wc -l app.log", "find . -type f | wc -l"], "sudo yum install coreutils", "sudo apt install coreutils"),
   linuxCommand("which", "查找命令所在路径", "诊断", "which / debianutils", ["命令名 查找可执行文件", "-a 显示全部匹配"], ["which nginx", "which -a python"], "sudo yum install which", "sudo apt install debianutils"),
   linuxCommand("xargs", "把标准输入转换为命令参数", "文本处理", "findutils", ["-n 每次参数数量", "-I 占位符", "-0 读取 NUL 分隔"], ["find . -name '*.log' | xargs grep ERROR", "printf '%s\\0' *.log | xargs -0 rm"], "sudo yum install findutils", "sudo apt install findutils"),
@@ -751,7 +826,23 @@ const linuxCommands = [
 ].sort((left, right) => left.name.localeCompare(right.name));
 
 function linuxCommand(name, summary, category, pkg, params, examples, yum, apt) {
-  return { name, summary, category, package: pkg, params, examples, install: { yum, apt } };
+  return { name, summary, category, type: linuxCommandType(category, name), package: pkg, params, examples, install: { yum, apt } };
+}
+
+const linuxCommandTypes = ["文件操作", "系统管理", "网络", "开发工具", "容器", "包管理", "数据库", "日志文本", "权限安全"];
+
+function linuxCommandType(category, name) {
+  if (["文件操作", "文件查看", "文件查找", "文件同步", "压缩归档", "编辑器"].includes(category)) return "文件操作";
+  if (["系统状态", "服务", "进程", "任务调度", "诊断"].includes(category)) return "系统管理";
+  if (["网络"].includes(category)) return "网络";
+  if (["开发", "开发工具"].includes(category)) return "开发工具";
+  if (["容器", "Kubernetes"].includes(category)) return "容器";
+  if (["包管理"].includes(category)) return "包管理";
+  if (["数据库"].includes(category)) return "数据库";
+  if (["日志", "文本处理"].includes(category)) return "日志文本";
+  if (["权限", "权限安全", "安全"].includes(category)) return "权限安全";
+  if (["docker", "kubectl", "helm", "podman", "crictl", "ctr"].includes(name)) return "容器";
+  return "系统管理";
 }
 
 function t(key, ...args) {
@@ -825,6 +916,16 @@ function openNetToolsFromMenu(toolId = "dashboard") {
 }
 
 function openTestToolsFromMenu(value = "dashboard") {
+  if (["json", "sql", "password", "crypto"].includes(value)) {
+    state.testTools.active = value;
+    switchView("testtools");
+    return;
+  }
+  if (value === "dashboard") {
+    state.testTools.active = "dashboard";
+    switchView("testtools");
+    return;
+  }
   if (value && value !== "dashboard") {
     switchView(value);
     if (["workspace", "picked"].includes(value) && !isDesktopAutomationAvailable()) {
@@ -833,6 +934,7 @@ function openTestToolsFromMenu(value = "dashboard") {
     }
     return;
   }
+  state.testTools.active = "dashboard";
   switchView("testtools");
 }
 
@@ -928,6 +1030,7 @@ async function loadHomeWeather() {
 
 function renderTestTools() {
   if (!els.testtoolsApp) return;
+  const active = state.testTools.active || "dashboard";
   const query = state.testTools.search.trim().toLowerCase();
   const tools = testTools.map((tool) => {
     if (isLinuxPlatform() && ["workspace", "picked"].includes(tool.id)) {
@@ -941,6 +1044,9 @@ function renderTestTools() {
     return tool;
   });
   const visibleTools = tools.filter((tool) => !query || `${tool.title} ${tool.tag} ${tool.desc}`.toLowerCase().includes(query));
+  const activeTool = tools.find((tool) => tool.id === active);
+  const title = active === "dashboard" ? "TestTools" : activeTool?.title || "TestTools";
+  const dashboardActive = active === "dashboard";
   els.testtoolsApp.innerHTML = `
     <aside class="suite-sidebar">
       <div class="suite-brand">
@@ -948,53 +1054,740 @@ function renderTestTools() {
         <div><strong>TestTools</strong><span>自动化测试工具箱</span></div>
       </div>
       <nav class="suite-nav">
-        <button class="suite-nav-btn active" data-test-view="testtools">${suiteIcon("dashboard")} 首页</button>
-        ${tools.map((tool) => `<button class="suite-nav-btn ${tool.disabled ? "disabled" : ""}" ${tool.disabled ? "disabled" : `data-test-view="${tool.view}"`}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+        <button class="suite-nav-btn ${dashboardActive ? "active" : ""}" data-test-tool="dashboard">${suiteIcon("dashboard")} 首页</button>
+        ${tools.map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""} ${tool.disabled ? "disabled" : ""}" ${testToolButtonAttr(tool)}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
       </nav>
-      <div class="suite-status"><strong>测试套件</strong><span>${isLinuxPlatform() ? "浏览器 / Agent / Linux 预览" : "工作台 / 拾取 / 浏览器 / Agent"}</span></div>
+      <div class="suite-status"><strong>测试套件</strong><span>${isLinuxPlatform() ? "浏览器 / Agent / JSON / SQL" : "自动化 / JSON / SQL / 安全"}</span></div>
     </aside>
     <main class="suite-main">
       <header class="suite-topbar">
         <div class="suite-search-wrap">
-          <input id="testToolsSearch" class="suite-search" value="${escapeAttr(state.testTools.search)}" placeholder="搜索测试工具..." />
+          <input id="testToolsSearch" class="suite-search" value="${escapeAttr(state.testTools.search)}" placeholder="${dashboardActive ? "搜索测试工具..." : "当前工具为本地前端处理，数据不会离开应用"}" ${dashboardActive ? "" : "readonly"} />
         </div>
-        <span></span>
-        <span class="suite-pill">${isLinuxPlatform() ? t("ubuntuPreview") : "TestTools"}</span>
+        ${dashboardActive ? `<span></span>` : `<button class="suite-back-btn" data-test-tool="dashboard">${suiteIcon("back")} ${t("backToTestTools")}</button>`}
+        <span class="suite-pill">${escapeHtml(title)}</span>
       </header>
       <div class="suite-content">
-        <section class="suite-hero">
-          <div class="suite-hero-title">
-            <div class="suite-mark">TT</div>
-            <div><h1>TestTools</h1><p>桌面自动化测试相关能力已集中到一个入口。</p></div>
-          </div>
-          <div class="suite-stat-grid">
-            <div class="suite-stat"><span>工具数量</span><strong>${tools.length}</strong></div>
-            <div class="suite-stat"><span>脚本输出</span><strong>Python</strong></div>
-            <div class="suite-stat"><span>目标窗口</span><strong>${escapeHtml(isDesktopAutomationAvailable() ? state.target?.title || "未选择" : "Linux 暂缓")}</strong></div>
-          </div>
-        </section>
-        <div class="suite-dashboard-grid">
-          <section>
-            <div class="suite-section-title">
-              <h3>常用工具</h3>
-              <span>共 ${visibleTools.length} 个工具</span>
-            </div>
-            <div class="suite-grid">
-              ${visibleTools.map((tool) => renderSuiteToolCard(tool, `data-test-view="${tool.view}"`)).join("") || `<div class="suite-empty">没有匹配的测试工具。</div>`}
-            </div>
-          </section>
-          <aside class="suite-side-stack">
-            <section class="suite-panel">
-              <h3>快捷入口</h3>
-              <ul class="suite-quick-list">
-                ${tools.map((tool) => `<li><button ${tool.disabled ? "disabled" : `data-test-view="${tool.view}"`}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
-              </ul>
-            </section>
-          </aside>
-        </div>
+        ${dashboardActive ? renderTestToolsDashboard(tools, visibleTools) : renderTestToolPanel(active)}
       </div>
     </main>
   `;
+}
+
+function testToolButtonAttr(tool) {
+  if (tool.disabled) return "disabled";
+  if (tool.view) return `data-test-view="${tool.view}"`;
+  return `data-test-tool="${tool.id}"`;
+}
+
+function renderTestToolsDashboard(tools, visibleTools) {
+  return `
+    <section class="suite-hero">
+      <div class="suite-hero-title">
+        <div class="suite-mark">TT</div>
+        <div><h1>TestTools</h1><p>桌面自动化、数据处理、SQL、安全工具集中到一个入口。</p></div>
+      </div>
+      <div class="suite-stat-grid">
+        <div class="suite-stat"><span>工具数量</span><strong>${tools.length}</strong></div>
+        <div class="suite-stat"><span>纯前端工具</span><strong>JSON / SQL</strong></div>
+        <div class="suite-stat"><span>目标窗口</span><strong>${escapeHtml(isDesktopAutomationAvailable() ? state.target?.title || "未选择" : "Linux 暂缓")}</strong></div>
+      </div>
+    </section>
+    <div class="suite-dashboard-grid">
+      <section>
+        <div class="suite-section-title">
+          <h3>常用工具</h3>
+          <span>共 ${visibleTools.length} 个工具</span>
+        </div>
+        <div class="suite-grid">
+          ${visibleTools.map((tool) => renderSuiteToolCard(tool, testToolButtonAttr(tool))).join("") || `<div class="suite-empty">没有匹配的测试工具。</div>`}
+        </div>
+      </section>
+      <aside class="suite-side-stack">
+        <section class="suite-panel">
+          <h3>快捷入口</h3>
+          <ul class="suite-quick-list">
+            ${tools.map((tool) => `<li><button ${testToolButtonAttr(tool)}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
+          </ul>
+        </section>
+      </aside>
+    </div>
+  `;
+}
+
+function renderTestToolPanel(active) {
+  if (active === "json") return renderJsonToolkit();
+  if (active === "sql") return renderSqlFormatter();
+  if (active === "password") return renderPasswordGenerator();
+  if (active === "crypto") return renderCryptoTool();
+  return renderTestToolsDashboard(testTools, testTools);
+}
+
+function renderJsonToolkit() {
+  const json = state.testTools.json;
+  const tabs = [
+    ["format", "格式化 / 压缩"],
+    ["tree", "可视化树"],
+    ["diff", "JSON 比对"],
+    ["convert", "JSON 转换"]
+  ];
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("json")}</div>
+      <div><h2>JSON 工具箱</h2><p>格式化、压缩、转义、树形查看、差异比对和结构转换都在同一个页面完成。</p></div>
+    </div>
+    <section class="suite-panel suite-stack">
+      <div class="suite-chip-row">
+        ${tabs.map(([id, label]) => `<button class="suite-chip ${json.tab === id ? "active" : ""}" data-json-tab="${id}">${label}</button>`).join("")}
+      </div>
+      ${json.tab === "format" ? renderJsonFormatPanel() : ""}
+      ${json.tab === "tree" ? renderJsonTreePanel() : ""}
+      ${json.tab === "diff" ? renderJsonDiffPanel() : ""}
+      ${json.tab === "convert" ? renderJsonConvertPanel() : ""}
+    </section>
+  `;
+}
+
+function renderJsonFormatPanel() {
+  const json = state.testTools.json;
+  return `
+    <div class="tool-workbench two-col">
+      <label class="tool-field">
+        <span>JSON 输入</span>
+        <textarea class="tool-textarea tall" data-json-field="input" spellcheck="false">${escapeHtml(json.input)}</textarea>
+      </label>
+      <div class="tool-output-card">
+        <div class="tool-output-header">
+          <strong>处理结果</strong>
+          <button class="secondary compact" data-json-action="copy-output">复制</button>
+        </div>
+        <pre class="tool-output">${escapeHtml(json.output || "点击左侧操作按钮生成结果。")}</pre>
+      </div>
+    </div>
+    <div class="tool-action-row">
+      <button class="primary" data-json-action="format">美化</button>
+      <button class="secondary compact" data-json-action="minify">压缩</button>
+      <button class="secondary compact" data-json-action="escape">转义</button>
+      <button class="secondary compact" data-json-action="unescape">反转义</button>
+      <button class="secondary compact" data-json-action="clear">清空</button>
+    </div>
+  `;
+}
+
+function renderJsonTreePanel() {
+  const result = parseJsonValue(state.testTools.json.input);
+  const body = result.ok
+    ? renderJsonTreeNode("root", result.value, "json-root")
+    : `<div class="suite-empty">JSON 解析失败：${escapeHtml(result.error)}</div>`;
+  return `
+    <div class="tool-workbench two-col">
+      <label class="tool-field">
+        <span>JSON 输入</span>
+        <textarea class="tool-textarea tall" data-json-field="input" spellcheck="false">${escapeHtml(state.testTools.json.input)}</textarea>
+      </label>
+      <div class="json-tree-view">${body}</div>
+    </div>
+    <div class="tool-action-row">
+      <button class="primary" data-json-action="refresh">刷新树形视图</button>
+    </div>
+  `;
+}
+
+function renderJsonDiffPanel() {
+  const left = parseJsonValue(state.testTools.json.left);
+  const right = parseJsonValue(state.testTools.json.right);
+  const diffs = left.ok && right.ok ? diffJsonValues(left.value, right.value) : [];
+  return `
+    <div class="tool-workbench two-col">
+      <label class="tool-field">
+        <span>左侧 JSON</span>
+        <textarea class="tool-textarea medium" data-json-field="left" spellcheck="false">${escapeHtml(state.testTools.json.left)}</textarea>
+      </label>
+      <label class="tool-field">
+        <span>右侧 JSON</span>
+        <textarea class="tool-textarea medium" data-json-field="right" spellcheck="false">${escapeHtml(state.testTools.json.right)}</textarea>
+      </label>
+    </div>
+    <div class="tool-action-row">
+      <button class="primary" data-json-action="compare">开始比对</button>
+    </div>
+    <div class="tool-diff-list">
+      ${!left.ok ? `<div class="suite-empty">左侧 JSON 解析失败：${escapeHtml(left.error)}</div>` : ""}
+      ${!right.ok ? `<div class="suite-empty">右侧 JSON 解析失败：${escapeHtml(right.error)}</div>` : ""}
+      ${left.ok && right.ok && !diffs.length ? `<div class="suite-empty">两段 JSON 内容一致。</div>` : ""}
+      ${diffs.map((item) => `
+        <article class="tool-diff-row ${item.type}">
+          <strong>${escapeHtml(item.path)}</strong>
+          <span>${escapeHtml(item.label)}</span>
+          <code>${escapeHtml(item.left)}</code>
+          <code>${escapeHtml(item.right)}</code>
+        </article>
+      `).join("")}
+    </div>
+  `;
+}
+
+function renderJsonConvertPanel() {
+  const options = [
+    ["json-to-xml", "JSON → XML"],
+    ["xml-to-json", "XML → JSON"],
+    ["json-to-csv", "JSON → CSV"],
+    ["csv-to-json", "CSV → JSON"],
+    ["json-to-go", "JSON → Go Struct"],
+    ["json-to-csharp", "JSON → C# Class"]
+  ];
+  return `
+    <div class="tool-form-row">
+      <label class="tool-field compact">
+        <span>转换类型</span>
+        <select data-json-field="convertMode">
+          ${options.map(([value, label]) => `<option value="${value}" ${state.testTools.json.convertMode === value ? "selected" : ""}>${label}</option>`).join("")}
+        </select>
+      </label>
+      <button class="primary" data-json-action="convert">转换</button>
+      <button class="secondary compact" data-json-action="copy-output">复制结果</button>
+    </div>
+    <div class="tool-workbench two-col">
+      <label class="tool-field">
+        <span>输入</span>
+        <textarea class="tool-textarea tall" data-json-field="input" spellcheck="false">${escapeHtml(state.testTools.json.input)}</textarea>
+      </label>
+      <div class="tool-output-card">
+        <div class="tool-output-header"><strong>转换结果</strong></div>
+        <pre class="tool-output">${escapeHtml(state.testTools.json.output || "选择转换类型后点击转换。")}</pre>
+      </div>
+    </div>
+  `;
+}
+
+function renderSqlFormatter() {
+  const sql = state.testTools.sql;
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("sql")}</div>
+      <div><h2>SQL 格式化</h2><p>美化、压缩 SQL 语句，可选择是否将常见关键字转为大写。</p></div>
+    </div>
+    <section class="suite-panel suite-stack">
+      <div class="tool-form-row">
+        <label class="tool-toggle"><input type="checkbox" data-sql-field="uppercase" ${sql.uppercase ? "checked" : ""}> 关键字大写</label>
+        <button class="primary" data-sql-action="format">美化 SQL</button>
+        <button class="secondary compact" data-sql-action="minify">压缩 SQL</button>
+        <button class="secondary compact" data-sql-action="copy-output">复制结果</button>
+      </div>
+      <div class="tool-workbench two-col">
+        <label class="tool-field">
+          <span>SQL 输入</span>
+          <textarea class="tool-textarea tall" data-sql-field="input" spellcheck="false">${escapeHtml(sql.input)}</textarea>
+        </label>
+        <div class="tool-output-card">
+          <div class="tool-output-header"><strong>输出</strong></div>
+          <pre class="tool-output">${escapeHtml(sql.output || "点击美化或压缩生成 SQL。")}</pre>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderPasswordGenerator() {
+  const pwd = state.testTools.password;
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("password")}</div>
+      <div><h2>密码生成器</h2><p>使用浏览器安全随机数生成密码，支持自定义长度、数量和字符规则。</p></div>
+    </div>
+    <section class="suite-panel suite-stack">
+      <div class="tool-form-grid">
+        <label class="tool-field compact"><span>长度</span><input type="number" min="4" max="128" data-password-field="length" value="${Number(pwd.length) || 16}" /></label>
+        <label class="tool-field compact"><span>数量</span><input type="number" min="1" max="50" data-password-field="count" value="${Number(pwd.count) || 5}" /></label>
+        <label class="tool-toggle"><input type="checkbox" data-password-field="lower" ${pwd.lower ? "checked" : ""}> 小写字母</label>
+        <label class="tool-toggle"><input type="checkbox" data-password-field="upper" ${pwd.upper ? "checked" : ""}> 大写字母</label>
+        <label class="tool-toggle"><input type="checkbox" data-password-field="numbers" ${pwd.numbers ? "checked" : ""}> 数字</label>
+        <label class="tool-toggle"><input type="checkbox" data-password-field="symbols" ${pwd.symbols ? "checked" : ""}> 特殊符号</label>
+        <label class="tool-toggle"><input type="checkbox" data-password-field="excludeSimilar" ${pwd.excludeSimilar ? "checked" : ""}> 排除相似字符</label>
+      </div>
+      <div class="tool-action-row">
+        <button class="primary" data-password-action="generate">生成密码</button>
+        <button class="secondary compact" data-password-action="copy">复制全部</button>
+      </div>
+      <div class="password-list">
+        ${pwd.output.length ? pwd.output.map((item) => `<code>${escapeHtml(item)}</code>`).join("") : `<div class="suite-empty">点击“生成密码”创建结果。</div>`}
+      </div>
+    </section>
+  `;
+}
+
+function renderCryptoTool() {
+  const cryptoState = state.testTools.crypto;
+  const algorithms = [
+    ["base64", "Base64"],
+    ["url", "URL 编码"],
+    ["hex", "Hex"],
+    ["xor", "XOR"],
+    ["aes-cbc", "AES-CBC"],
+    ["aes-gcm", "AES-GCM"],
+    ["sha-256", "SHA-256 摘要"]
+  ];
+  const needsKey = ["xor", "aes-cbc", "aes-gcm"].includes(cryptoState.algorithm);
+  const needsIv = ["aes-cbc", "aes-gcm"].includes(cryptoState.algorithm);
+  const digestOnly = cryptoState.algorithm === "sha-256";
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("crypto")}</div>
+      <div><h2>代码加解密</h2><p>常见编码、摘要和对称加密工具，AES 支持向量输入。</p></div>
+    </div>
+    <section class="suite-panel suite-stack">
+      <div class="tool-form-grid">
+        <label class="tool-field compact">
+          <span>规则</span>
+          <select data-crypto-field="algorithm">
+            ${algorithms.map(([value, label]) => `<option value="${value}" ${cryptoState.algorithm === value ? "selected" : ""}>${label}</option>`).join("")}
+          </select>
+        </label>
+        <label class="tool-field compact">
+          <span>操作</span>
+          <select data-crypto-field="operation" ${digestOnly ? "disabled" : ""}>
+            <option value="encrypt" ${cryptoState.operation === "encrypt" ? "selected" : ""}>加密 / 编码</option>
+            <option value="decrypt" ${cryptoState.operation === "decrypt" ? "selected" : ""}>解密 / 解码</option>
+          </select>
+        </label>
+        <label class="tool-field compact ${needsKey ? "" : "muted"}"><span>Key</span><input data-crypto-field="key" value="${escapeAttr(cryptoState.key)}" ${needsKey ? "" : "disabled"} /></label>
+        <label class="tool-field compact ${needsIv ? "" : "muted"}"><span>IV / 向量</span><input data-crypto-field="iv" value="${escapeAttr(cryptoState.iv)}" ${needsIv ? "" : "disabled"} /></label>
+      </div>
+      <div class="tool-action-row">
+        <button class="primary" data-crypto-action="run">${digestOnly ? "生成摘要" : "执行"}</button>
+        <button class="secondary compact" data-crypto-action="copy">复制结果</button>
+      </div>
+      <div class="tool-workbench two-col">
+        <label class="tool-field">
+          <span>输入</span>
+          <textarea class="tool-textarea tall" data-crypto-field="input" spellcheck="false">${escapeHtml(cryptoState.input)}</textarea>
+        </label>
+        <div class="tool-output-card ${cryptoState.error ? "error" : ""}">
+          <div class="tool-output-header"><strong>${cryptoState.error ? "错误" : "输出"}</strong></div>
+          <pre class="tool-output">${escapeHtml(cryptoState.error || cryptoState.output || "点击执行生成结果。")}</pre>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function parseJsonValue(text) {
+  try {
+    return { ok: true, value: JSON.parse(String(text || "")) };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+}
+
+function jsonPrimitiveLabel(value) {
+  if (value === null) return "null";
+  if (typeof value === "string") return `"${value}"`;
+  return String(value);
+}
+
+function renderJsonTreeNode(name, value, id) {
+  const label = escapeHtml(name);
+  if (Array.isArray(value)) {
+    return `
+      <details class="json-tree-node" open>
+        <summary><strong>${label}</strong><span>Array(${value.length})</span></summary>
+        <div class="json-tree-children">
+          ${value.map((item, index) => renderJsonTreeNode(String(index), item, `${id}-${index}`)).join("")}
+        </div>
+      </details>
+    `;
+  }
+  if (value && typeof value === "object") {
+    const keys = Object.keys(value);
+    return `
+      <details class="json-tree-node" open>
+        <summary><strong>${label}</strong><span>Object(${keys.length})</span></summary>
+        <div class="json-tree-children">
+          ${keys.map((key) => renderJsonTreeNode(key, value[key], `${id}-${key}`)).join("")}
+        </div>
+      </details>
+    `;
+  }
+  return `<div class="json-tree-leaf"><strong>${label}</strong><code>${escapeHtml(jsonPrimitiveLabel(value))}</code></div>`;
+}
+
+function diffJsonValues(left, right, pathName = "$", diffs = []) {
+  if (Object.is(left, right)) return diffs;
+  const leftIsObject = left && typeof left === "object";
+  const rightIsObject = right && typeof right === "object";
+  if (!leftIsObject || !rightIsObject || Array.isArray(left) !== Array.isArray(right)) {
+    diffs.push({
+      type: "changed",
+      label: "值不同",
+      path: pathName,
+      left: JSON.stringify(left),
+      right: JSON.stringify(right)
+    });
+    return diffs;
+  }
+  const keys = Array.from(new Set([...Object.keys(left), ...Object.keys(right)])).sort();
+  for (const key of keys) {
+    const nextPath = Array.isArray(left) ? `${pathName}[${key}]` : `${pathName}.${key}`;
+    if (!(key in left)) {
+      diffs.push({ type: "added", label: "右侧新增", path: nextPath, left: "-", right: JSON.stringify(right[key]) });
+      continue;
+    }
+    if (!(key in right)) {
+      diffs.push({ type: "removed", label: "右侧缺失", path: nextPath, left: JSON.stringify(left[key]), right: "-" });
+      continue;
+    }
+    diffJsonValues(left[key], right[key], nextPath, diffs);
+  }
+  return diffs;
+}
+
+function handleJsonAction(action) {
+  const json = state.testTools.json;
+  const parsed = parseJsonValue(json.input);
+  if (action === "clear") {
+    json.input = "";
+    json.output = "";
+    renderTestTools();
+    return;
+  }
+  if (action === "copy-output") {
+    navigator.clipboard.writeText(json.output || "");
+    return;
+  }
+  if (action === "compare" || action === "refresh") {
+    renderTestTools();
+    return;
+  }
+  if (action === "format") {
+    json.output = parsed.ok ? JSON.stringify(parsed.value, null, 2) : `JSON 解析失败：${parsed.error}`;
+  } else if (action === "minify") {
+    json.output = parsed.ok ? JSON.stringify(parsed.value) : `JSON 解析失败：${parsed.error}`;
+  } else if (action === "escape") {
+    json.output = JSON.stringify(json.input);
+  } else if (action === "unescape") {
+    try {
+      json.output = JSON.parse(json.input);
+    } catch (error) {
+      json.output = `反转义失败：${error.message}`;
+    }
+  } else if (action === "convert") {
+    json.output = convertJsonText(json.input, json.convertMode);
+  }
+  renderTestTools();
+}
+
+function convertJsonText(text, mode) {
+  try {
+    if (mode === "xml-to-json") return JSON.stringify(xmlToJson(text), null, 2);
+    if (mode === "csv-to-json") return JSON.stringify(csvToJson(text), null, 2);
+    const parsed = JSON.parse(text);
+    if (mode === "json-to-xml") return jsonToXml(parsed, "root");
+    if (mode === "json-to-csv") return jsonToCsv(parsed);
+    if (mode === "json-to-go") return jsonToGoStruct(parsed, "AutoGenerated");
+    if (mode === "json-to-csharp") return jsonToCSharpClass(parsed, "AutoGenerated");
+    return JSON.stringify(parsed, null, 2);
+  } catch (error) {
+    return `转换失败：${error.message}`;
+  }
+}
+
+function jsonToXml(value, nodeName = "root", level = 0) {
+  const indent = "  ".repeat(level);
+  const safeName = String(nodeName).replace(/[^A-Za-z0-9_-]/g, "_") || "item";
+  if (Array.isArray(value)) {
+    return value.map((item) => jsonToXml(item, safeName, level)).join("\n");
+  }
+  if (value && typeof value === "object") {
+    const inner = Object.entries(value).map(([key, child]) => jsonToXml(child, key, level + 1)).join("\n");
+    return `${indent}<${safeName}>\n${inner}\n${indent}</${safeName}>`;
+  }
+  return `${indent}<${safeName}>${escapeXml(value == null ? "" : value)}</${safeName}>`;
+}
+
+function escapeXml(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+function xmlToJson(text) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(String(text || ""), "application/xml");
+  const parseError = doc.querySelector("parsererror");
+  if (parseError) throw new Error(parseError.textContent.trim().slice(0, 160));
+  const nodeToValue = (node) => {
+    const children = Array.from(node.children);
+    if (!children.length) return node.textContent || "";
+    return children.reduce((acc, child) => {
+      const value = nodeToValue(child);
+      if (child.tagName in acc) {
+        acc[child.tagName] = Array.isArray(acc[child.tagName]) ? [...acc[child.tagName], value] : [acc[child.tagName], value];
+      } else {
+        acc[child.tagName] = value;
+      }
+      return acc;
+    }, {});
+  };
+  return { [doc.documentElement.tagName]: nodeToValue(doc.documentElement) };
+}
+
+function jsonToCsv(value) {
+  const rows = Array.isArray(value) ? value : [value];
+  if (!rows.every((row) => row && typeof row === "object" && !Array.isArray(row))) {
+    throw new Error("JSON → CSV 需要对象或对象数组。");
+  }
+  const headers = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
+  const quote = (cell) => {
+    const text = typeof cell === "object" && cell !== null ? JSON.stringify(cell) : String(cell ?? "");
+    return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  return [headers.join(","), ...rows.map((row) => headers.map((key) => quote(row[key])).join(","))].join("\n");
+}
+
+function csvToJson(text) {
+  const rows = parseCsvRows(text);
+  if (!rows.length) return [];
+  const headers = rows[0].map((item) => item.trim());
+  return rows.slice(1).filter((row) => row.some(Boolean)).map((row) => Object.fromEntries(headers.map((key, index) => [key, row[index] ?? ""])));
+}
+
+function parseCsvRows(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+  const input = String(text || "");
+  for (let index = 0; index < input.length; index += 1) {
+    const char = input[index];
+    if (char === '"' && quoted && input[index + 1] === '"') {
+      cell += '"';
+      index += 1;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (char === "," && !quoted) {
+      row.push(cell);
+      cell = "";
+    } else if ((char === "\n" || char === "\r") && !quoted) {
+      if (char === "\r" && input[index + 1] === "\n") index += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += char;
+    }
+  }
+  row.push(cell);
+  rows.push(row);
+  return rows;
+}
+
+function jsonToGoStruct(value, rootName) {
+  const seen = new Map();
+  const typeFor = (val, name) => {
+    if (Array.isArray(val)) return `[]${val.length ? typeFor(val[0], name) : "interface{}"}`;
+    if (!val || typeof val !== "object") {
+      if (typeof val === "number") return Number.isInteger(val) ? "int" : "float64";
+      if (typeof val === "boolean") return "bool";
+      if (typeof val === "string") return "string";
+      return "interface{}";
+    }
+    const structName = toPascalCase(name || "Item");
+    if (!seen.has(structName)) {
+      const fields = Object.entries(val).map(([key, child]) => {
+        const fieldName = toPascalCase(key);
+        return `  ${fieldName} ${typeFor(child, fieldName)} \`json:"${key}"\``;
+      }).join("\n");
+      seen.set(structName, `type ${structName} struct {\n${fields}\n}`);
+    }
+    return structName;
+  };
+  typeFor(value, rootName);
+  return Array.from(seen.values()).join("\n\n");
+}
+
+function jsonToCSharpClass(value, rootName) {
+  const seen = new Map();
+  const typeFor = (val, name) => {
+    if (Array.isArray(val)) return `List<${val.length ? typeFor(val[0], name) : "object"}>`;
+    if (!val || typeof val !== "object") {
+      if (typeof val === "number") return Number.isInteger(val) ? "int" : "double";
+      if (typeof val === "boolean") return "bool";
+      if (typeof val === "string") return "string";
+      return "object";
+    }
+    const className = toPascalCase(name || "Item");
+    if (!seen.has(className)) {
+      const props = Object.entries(val).map(([key, child]) => `  public ${typeFor(child, key)} ${toPascalCase(key)} { get; set; }`).join("\n");
+      seen.set(className, `public class ${className}\n{\n${props}\n}`);
+    }
+    return className;
+  };
+  typeFor(value, rootName);
+  return "using System.Collections.Generic;\n\n" + Array.from(seen.values()).join("\n\n");
+}
+
+function toPascalCase(value) {
+  const normalized = String(value || "Field").replace(/^[^A-Za-z_]+/, "");
+  const name = normalized.split(/[^A-Za-z0-9]+/).filter(Boolean).map((part) => part[0].toUpperCase() + part.slice(1)).join("");
+  return name || "Field";
+}
+
+function handleSqlAction(action) {
+  const sql = state.testTools.sql;
+  if (action === "copy-output") {
+    navigator.clipboard.writeText(sql.output || "");
+    return;
+  }
+  sql.output = action === "minify" ? minifySql(sql.input, sql.uppercase) : formatSql(sql.input, sql.uppercase);
+  renderTestTools();
+}
+
+function applySqlKeywordCase(text, uppercase) {
+  if (!uppercase) return text;
+  const keywords = ["select", "from", "where", "and", "or", "join", "left", "right", "inner", "outer", "on", "group by", "order by", "having", "limit", "offset", "insert", "into", "values", "update", "set", "delete", "create", "alter", "drop", "case", "when", "then", "else", "end", "as", "distinct", "union"];
+  return keywords.reduce((sql, key) => sql.replace(new RegExp(`\\b${key.replace(" ", "\\s+")}\\b`, "gi"), key.toUpperCase()), text);
+}
+
+function minifySql(text, uppercase) {
+  return applySqlKeywordCase(String(text || "").replace(/\s+/g, " ").trim(), uppercase);
+}
+
+function formatSql(text, uppercase) {
+  let sql = minifySql(text, uppercase);
+  const breaks = ["SELECT", "FROM", "WHERE", "GROUP BY", "ORDER BY", "HAVING", "LIMIT", "OFFSET", "LEFT JOIN", "RIGHT JOIN", "INNER JOIN", "OUTER JOIN", "JOIN", "UNION", "VALUES", "SET"];
+  for (const keyword of breaks) {
+    const pattern = new RegExp(`\\s+${keyword.replace(" ", "\\s+")}\\b`, "gi");
+    sql = sql.replace(pattern, (match) => `\n${uppercase ? keyword : match.trim()}`);
+  }
+  sql = sql.replace(/,\s*/g, ",\n  ");
+  return sql.trim();
+}
+
+function generatePasswords() {
+  const pwd = state.testTools.password;
+  const similar = new Set("Il1O0o");
+  const pools = [
+    pwd.lower ? "abcdefghijklmnopqrstuvwxyz" : "",
+    pwd.upper ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : "",
+    pwd.numbers ? "0123456789" : "",
+    pwd.symbols ? "!@#$%^&*()-_=+[]{};:,.?/|" : ""
+  ].map((pool) => pwd.excludeSimilar ? [...pool].filter((char) => !similar.has(char)).join("") : pool).filter(Boolean);
+  const all = pools.join("");
+  if (!all) {
+    pwd.output = ["请至少选择一种字符类型。"];
+    renderTestTools();
+    return;
+  }
+  const length = Math.min(128, Math.max(4, Number(pwd.length) || 16));
+  const count = Math.min(50, Math.max(1, Number(pwd.count) || 5));
+  pwd.output = Array.from({ length: count }, () => randomPassword(length, pools, all));
+  renderTestTools();
+}
+
+function randomPassword(length, pools, all) {
+  const chars = [];
+  for (const pool of pools) chars.push(randomChar(pool));
+  while (chars.length < length) chars.push(randomChar(all));
+  return shuffleSecure(chars).join("");
+}
+
+function randomChar(pool) {
+  const bytes = new Uint32Array(1);
+  window.crypto.getRandomValues(bytes);
+  return pool[bytes[0] % pool.length];
+}
+
+function shuffleSecure(items) {
+  for (let index = items.length - 1; index > 0; index -= 1) {
+    const bytes = new Uint32Array(1);
+    window.crypto.getRandomValues(bytes);
+    const target = bytes[0] % (index + 1);
+    [items[index], items[target]] = [items[target], items[index]];
+  }
+  return items;
+}
+
+async function runCryptoTool() {
+  const cryptoState = state.testTools.crypto;
+  cryptoState.error = "";
+  try {
+    cryptoState.output = await transformCryptoText(cryptoState);
+  } catch (error) {
+    cryptoState.output = "";
+    cryptoState.error = error.message;
+  }
+  renderTestTools();
+}
+
+async function transformCryptoText(options) {
+  const input = String(options.input || "");
+  const operation = options.algorithm === "sha-256" ? "digest" : options.operation;
+  if (options.algorithm === "base64") return operation === "decrypt" ? bytesToText(base64ToBytes(input)) : bytesToBase64(textToBytes(input));
+  if (options.algorithm === "url") return operation === "decrypt" ? decodeURIComponent(input) : encodeURIComponent(input);
+  if (options.algorithm === "hex") return operation === "decrypt" ? bytesToText(hexToBytes(input)) : bytesToHex(textToBytes(input));
+  if (options.algorithm === "xor") return xorTransform(input, options.key, operation);
+  if (options.algorithm === "sha-256") return bytesToHex(new Uint8Array(await window.crypto.subtle.digest("SHA-256", textToBytes(input))));
+  if (options.algorithm === "aes-cbc" || options.algorithm === "aes-gcm") return aesTransform(options, operation);
+  return input;
+}
+
+function textToBytes(text) {
+  return new TextEncoder().encode(String(text || ""));
+}
+
+function bytesToText(bytes) {
+  return new TextDecoder().decode(bytes);
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary);
+}
+
+function base64ToBytes(text) {
+  const binary = atob(String(text || "").trim());
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBytes(text) {
+  const cleaned = String(text || "").replace(/\s+/g, "");
+  if (cleaned.length % 2 !== 0) throw new Error("Hex 长度必须为偶数。");
+  return Uint8Array.from(cleaned.match(/.{2}/g) || [], (part) => parseInt(part, 16));
+}
+
+function xorTransform(input, key, operation) {
+  const keyBytes = textToBytes(key || "");
+  if (!keyBytes.length) throw new Error("XOR 需要输入 Key。");
+  const source = operation === "decrypt" ? base64ToBytes(input) : textToBytes(input);
+  const result = source.map((byte, index) => byte ^ keyBytes[index % keyBytes.length]);
+  return operation === "decrypt" ? bytesToText(result) : bytesToBase64(result);
+}
+
+async function aesTransform(options, operation) {
+  const isGcm = options.algorithm === "aes-gcm";
+  const keyDigest = await window.crypto.subtle.digest("SHA-256", textToBytes(options.key || ""));
+  const key = await window.crypto.subtle.importKey("raw", keyDigest, { name: isGcm ? "AES-GCM" : "AES-CBC" }, false, [operation === "decrypt" ? "decrypt" : "encrypt"]);
+  const iv = normalizeIv(options.iv, isGcm ? 12 : 16);
+  const algorithm = isGcm ? { name: "AES-GCM", iv } : { name: "AES-CBC", iv };
+  const data = operation === "decrypt" ? base64ToBytes(options.input) : textToBytes(options.input);
+  const result = await window.crypto.subtle[operation === "decrypt" ? "decrypt" : "encrypt"](algorithm, key, data);
+  return operation === "decrypt" ? bytesToText(new Uint8Array(result)) : bytesToBase64(new Uint8Array(result));
+}
+
+function normalizeIv(value, length) {
+  const input = textToBytes(value || "");
+  const iv = new Uint8Array(length);
+  iv.set(input.slice(0, length));
+  return iv;
 }
 
 function renderOpsTools() {
@@ -1911,59 +2704,89 @@ function renderLinuxCommands() {
   const linux = state.opsTools.linux;
   const pageSizeOptions = [5, 10, 20, 50];
   linux.pageSize = pageSizeOptions.includes(Number(linux.pageSize)) ? Number(linux.pageSize) : 10;
-  const letters = ["全部", ...new Set(linuxCommands.map((item) => item.name[0].toUpperCase()))];
-  const query = linux.search.trim().toLowerCase();
-  const rows = linuxCommands.filter((item) => {
-    const byLetter = linux.letter === "全部" || item.name[0].toUpperCase() === linux.letter;
-    const haystack = `${item.name} ${item.summary} ${item.category} ${item.package} ${item.params.join(" ")} ${item.examples.join(" ")} ${item.install.yum} ${item.install.apt}`.toLowerCase();
-    return byLetter && (!query || haystack.includes(query));
-  });
+  const rows = filteredLinuxCommands();
+  const letters = ["全部", ...new Set(rows.map((item) => item.name[0].toUpperCase()))];
+  if (!letters.includes(linux.letter)) linux.letter = "全部";
   const pages = Math.max(1, Math.ceil(rows.length / linux.pageSize));
   linux.page = Math.min(Math.max(1, linux.page), pages);
   const pageRows = rows.slice((linux.page - 1) * linux.pageSize, linux.page * linux.pageSize);
+  const selectedTypes = new Set(linux.types || []);
 
   return `
     <div class="suite-heading">
       <div class="suite-tool-icon">${suiteIcon("linux")}</div>
-      <div><h2>Linux 常见命令</h2><p>支持搜索、首字母筛选、分页和命令详情。</p></div>
+      <div><h2>Linux 常见命令</h2><p>支持类型筛选、搜索、右侧首字母跳转、分页和命令详情。</p></div>
     </div>
     <section class="suite-panel suite-stack">
+      <div class="suite-section-title compact">
+        <h3>命令类型</h3>
+        <span>可单选或多选</span>
+      </div>
       <div class="suite-chip-row">
-        ${letters.map((letter) => `<button class="suite-chip ${linux.letter === letter ? "active" : ""}" data-linux-letter="${letter}">${letter}</button>`).join("")}
+        <button class="suite-chip ${selectedTypes.size === 0 ? "active" : ""}" data-linux-type="全部">全部</button>
+        ${linuxCommandTypes.map((type) => `<button class="suite-chip ${selectedTypes.has(type) ? "active" : ""}" data-linux-type="${escapeAttr(type)}">${escapeHtml(type)}</button>`).join("")}
       </div>
     </section>
-    <section class="suite-panel">
-      <div class="suite-table-header">
-        <div>
-          <h3>命令列表 <span>${rows.length} 条</span></h3>
-          <span>按首字母排序</span>
+    <div class="linux-command-shell">
+      <section class="suite-panel">
+        <div class="suite-table-header">
+          <div>
+            <h3>命令列表 <span>${rows.length} 条</span></h3>
+            <span>筛选后按首字母排序，右侧字母用于快速跳转</span>
+          </div>
+          <label class="suite-page-size">
+            <span>${t("pageSizeLabel")}</span>
+            <select data-linux-page-size>
+              ${pageSizeOptions.map((size) => `<option value="${size}" ${linux.pageSize === size ? "selected" : ""}>${size}</option>`).join("")}
+            </select>
+            <span>${t("itemsUnit")}</span>
+          </label>
         </div>
-        <label class="suite-page-size">
-          <span>${t("pageSizeLabel")}</span>
-          <select data-linux-page-size>
-            ${pageSizeOptions.map((size) => `<option value="${size}" ${linux.pageSize === size ? "selected" : ""}>${size}</option>`).join("")}
-          </select>
-          <span>${t("itemsUnit")}</span>
-        </label>
-      </div>
-      <div class="linux-command-grid">
-        ${pageRows.map(renderLinuxCommandCard).join("") || `<div class="suite-empty">没有匹配的命令。</div>`}
-      </div>
-      <div class="suite-pagination">
-        <button class="secondary compact" data-linux-page="${linux.page - 1}" ${linux.page <= 1 ? "disabled" : ""}>上一页</button>
-        <span>${linux.page} / ${pages}</span>
-        <button class="secondary compact" data-linux-page="${linux.page + 1}" ${linux.page >= pages ? "disabled" : ""}>下一页</button>
-      </div>
-    </section>
+        <div class="linux-command-grid">
+          ${pageRows.map(renderLinuxCommandCard).join("") || `<div class="suite-empty">没有匹配的命令。</div>`}
+        </div>
+        <div class="suite-pagination">
+          <button class="secondary compact" data-linux-page="${linux.page - 1}" ${linux.page <= 1 ? "disabled" : ""}>上一页</button>
+          <span>${linux.page} / ${pages}</span>
+          <button class="secondary compact" data-linux-page="${linux.page + 1}" ${linux.page >= pages ? "disabled" : ""}>下一页</button>
+        </div>
+      </section>
+      <aside class="linux-letter-rail" aria-label="Linux 命令首字母跳转">
+        ${letters.map((letter) => `<button class="${linux.letter === letter ? "active" : ""}" data-linux-letter="${letter}">${letter}</button>`).join("")}
+      </aside>
+    </div>
   `;
+}
+
+function filteredLinuxCommands() {
+  const linux = state.opsTools.linux;
+  const query = linux.search.trim().toLowerCase();
+  const selectedTypes = new Set(linux.types || []);
+  return linuxCommands.filter((item) => {
+    const byType = selectedTypes.size === 0 || selectedTypes.has(item.type);
+    const haystack = `${item.name} ${item.summary} ${item.type} ${item.category} ${item.package} ${item.params.join(" ")} ${item.examples.join(" ")} ${item.install.yum} ${item.install.apt}`.toLowerCase();
+    return byType && (!query || haystack.includes(query));
+  });
+}
+
+function jumpLinuxCommandLetter(letter) {
+  const linux = state.opsTools.linux;
+  linux.letter = letter || "全部";
+  if (linux.letter === "全部") {
+    linux.page = 1;
+    return;
+  }
+  const rows = filteredLinuxCommands();
+  const index = rows.findIndex((item) => item.name[0].toUpperCase() === linux.letter);
+  linux.page = index >= 0 ? Math.floor(index / linux.pageSize) + 1 : 1;
 }
 
 function renderLinuxCommandCard(command) {
   return `
-    <article class="linux-command-card">
+    <article class="linux-command-card ${state.opsTools.linux.letter !== "全部" && command.name[0].toUpperCase() === state.opsTools.linux.letter ? "highlight" : ""}">
       <div class="linux-command-card-head">
         <span class="linux-command-name">${escapeHtml(command.name)}</span>
-        <span class="suite-tag">${escapeHtml(command.category)}</span>
+        <span class="suite-tag">${escapeHtml(command.type)} / ${escapeHtml(command.category)}</span>
       </div>
       <p>${escapeHtml(command.summary)}</p>
       <details>
@@ -3316,16 +4139,102 @@ document.querySelector("#homeView")?.addEventListener("click", (event) => {
     openNetToolsFromMenu(nettoolsButton.dataset.homeNettools || "dashboard");
   }
 });
-els.testtoolsApp?.addEventListener("click", (event) => {
+els.testtoolsApp?.addEventListener("click", async (event) => {
+  const toolButton = event.target.closest("[data-test-tool]");
+  if (toolButton) {
+    state.testTools.active = toolButton.dataset.testTool || "dashboard";
+    renderTestTools();
+    return;
+  }
+  const jsonTab = event.target.closest("[data-json-tab]");
+  if (jsonTab) {
+    state.testTools.json.tab = jsonTab.dataset.jsonTab || "format";
+    renderTestTools();
+    return;
+  }
+  const jsonAction = event.target.closest("[data-json-action]");
+  if (jsonAction) {
+    handleJsonAction(jsonAction.dataset.jsonAction);
+    return;
+  }
+  const sqlAction = event.target.closest("[data-sql-action]");
+  if (sqlAction) {
+    handleSqlAction(sqlAction.dataset.sqlAction);
+    return;
+  }
+  const passwordAction = event.target.closest("[data-password-action]");
+  if (passwordAction) {
+    const action = passwordAction.dataset.passwordAction;
+    if (action === "generate") generatePasswords();
+    if (action === "copy") navigator.clipboard.writeText(state.testTools.password.output.join("\n"));
+    return;
+  }
+  const cryptoAction = event.target.closest("[data-crypto-action]");
+  if (cryptoAction) {
+    const action = cryptoAction.dataset.cryptoAction;
+    if (action === "run") await runCryptoTool();
+    if (action === "copy") navigator.clipboard.writeText(state.testTools.crypto.output || "");
+    return;
+  }
   const button = event.target.closest("[data-test-view]");
   if (!button) return;
   switchView(button.dataset.testView || "testtools");
 });
 els.testtoolsApp?.addEventListener("input", (event) => {
+  const jsonField = event.target?.closest("[data-json-field]");
+  if (jsonField) {
+    state.testTools.json[jsonField.dataset.jsonField] = event.target.value;
+    return;
+  }
+  const sqlField = event.target?.closest("[data-sql-field]");
+  if (sqlField) {
+    const field = sqlField.dataset.sqlField;
+    state.testTools.sql[field] = sqlField.type === "checkbox" ? sqlField.checked : sqlField.value;
+    return;
+  }
+  const passwordField = event.target?.closest("[data-password-field]");
+  if (passwordField) {
+    const field = passwordField.dataset.passwordField;
+    state.testTools.password[field] = passwordField.type === "checkbox" ? passwordField.checked : Number(passwordField.value);
+    return;
+  }
+  const cryptoField = event.target?.closest("[data-crypto-field]");
+  if (cryptoField) {
+    state.testTools.crypto[cryptoField.dataset.cryptoField] = cryptoField.value;
+    return;
+  }
   if (event.target?.id !== "testToolsSearch") return;
   state.testTools.search = event.target.value;
   if (event.isComposing) return;
   renderTestToolsWithSearchFocus(event.target.selectionStart, event.target.selectionEnd);
+});
+els.testtoolsApp?.addEventListener("change", (event) => {
+  const jsonField = event.target?.closest("[data-json-field]");
+  if (jsonField) {
+    state.testTools.json[jsonField.dataset.jsonField] = event.target.value;
+    if (jsonField.dataset.jsonField === "convertMode") renderTestTools();
+    return;
+  }
+  const sqlField = event.target?.closest("[data-sql-field]");
+  if (sqlField) {
+    state.testTools.sql[sqlField.dataset.sqlField] = sqlField.type === "checkbox" ? sqlField.checked : sqlField.value;
+    return;
+  }
+  const passwordField = event.target?.closest("[data-password-field]");
+  if (passwordField) {
+    const field = passwordField.dataset.passwordField;
+    state.testTools.password[field] = passwordField.type === "checkbox" ? passwordField.checked : Number(passwordField.value);
+    return;
+  }
+  const cryptoField = event.target?.closest("[data-crypto-field]");
+  if (cryptoField) {
+    const field = cryptoField.dataset.cryptoField;
+    state.testTools.crypto[field] = cryptoField.value;
+    if (field === "algorithm") {
+      state.testTools.crypto.operation = state.testTools.crypto.algorithm === "sha-256" ? "encrypt" : state.testTools.crypto.operation;
+      renderTestTools();
+    }
+  }
 });
 els.testtoolsApp?.addEventListener("compositionend", (event) => {
   if (event.target?.id !== "testToolsSearch") return;
@@ -3376,7 +4285,23 @@ els.opstoolsApp?.addEventListener("click", async (event) => {
 
   const letter = event.target.closest("[data-linux-letter]");
   if (letter) {
-    state.opsTools.linux.letter = letter.dataset.linuxLetter || "全部";
+    jumpLinuxCommandLetter(letter.dataset.linuxLetter || "全部");
+    renderOpsTools();
+    return;
+  }
+
+  const linuxType = event.target.closest("[data-linux-type]");
+  if (linuxType) {
+    const type = linuxType.dataset.linuxType || "全部";
+    if (type === "全部") {
+      state.opsTools.linux.types = [];
+    } else {
+      const current = new Set(state.opsTools.linux.types || []);
+      if (current.has(type)) current.delete(type);
+      else current.add(type);
+      state.opsTools.linux.types = Array.from(current);
+    }
+    state.opsTools.linux.letter = "全部";
     state.opsTools.linux.page = 1;
     renderOpsTools();
     return;
@@ -3417,6 +4342,7 @@ els.opstoolsApp?.addEventListener("change", (event) => {
   if (!event.target?.matches("[data-linux-page-size]")) return;
   state.opsTools.linux.pageSize = Number(event.target.value) || 10;
   state.opsTools.linux.page = 1;
+  state.opsTools.linux.letter = "全部";
   renderOpsTools();
 });
 els.opstoolsApp?.addEventListener("compositionstart", (event) => {
@@ -3430,6 +4356,7 @@ els.opstoolsApp?.addEventListener("compositionend", (event) => {
   if ((state.opsTools.active || "dashboard") === "linux") {
     state.opsTools.linux.search = event.target.value;
     state.opsTools.linux.page = 1;
+    state.opsTools.linux.letter = "全部";
   } else {
     state.opsTools.search = event.target.value;
   }
@@ -3453,6 +4380,7 @@ els.opstoolsApp?.addEventListener("input", (event) => {
   if ((state.opsTools.active || "dashboard") === "linux") {
     state.opsTools.linux.search = event.target.value;
     state.opsTools.linux.page = 1;
+    state.opsTools.linux.letter = "全部";
   } else {
     state.opsTools.search = event.target.value;
   }

@@ -14,6 +14,7 @@
     { id: "config", title: "配置生成器", group: "配置工具", iconName: "file-code", tag: "配置工具", desc: "生成路由器、交换机常用配置模板" },
     { id: "monitor", title: "网络监控", group: "监控工具", iconName: "activity", tag: "监控工具", desc: "实时监控网络状态和流量" },
     { id: "speedtest", title: "测网速", group: "监控工具", iconName: "gauge", tag: "测速工具", desc: "检测本地IP、运营商、带宽和上传下载速度" },
+    { id: "ip-geo", title: "IP归属地查询", group: "监控工具", iconName: "map-pin", tag: "查询工具", desc: "查询IP地址的地理位置、运营商、时区等详细信息" },
     { id: "ip-tools", title: "IP计算器", group: "快速参考", iconName: "calculator", tag: "计算工具", desc: "换算IP整数、二进制、反向解析和地址类型" },
     { id: "rfc", title: "RFC文档库", group: "快速参考", iconName: "book", tag: "参考手册", desc: "15个常用网络RFC文档速查" },
     { id: "ports", title: "常用端口列表", group: "快速参考", iconName: "list", tag: "参考手册", desc: "36个常用网络端口速查" },
@@ -216,6 +217,7 @@
     config: { vendor: "Huawei", device: "router", type: "basic", hostname: "Router-01", vlanId: "10", vlanName: "OFFICE", iface: "GigabitEthernet0/0", ip: "192.168.1.1", mask: "255.255.255.0", area: "0", output: "" },
     monitor: { timer: null, samples: [], previous: null, latest: null },
     speedtest: { loading: false, result: null, message: "" },
+    ipGeo: { ip: "", result: null, loading: false, message: "" },
     filters: { rfc: "全部", ports: "全部", http: "全部", search: "" },
     regex: { pattern: "", text: "", flags: "g", error: "", matches: [] }
   };
@@ -250,6 +252,7 @@
     "file-code": `<path d="M7 3h7l4 4v14H7z"></path><path d="M14 3v5h5M10 13l-2 2 2 2M15 13l2 2-2 2"></path>`,
     activity: `<path d="M3 12h4l2-7 5 14 3-7h4"></path>`,
     gauge: `<path d="M4 15a8 8 0 1 1 16 0"></path><path d="m12 15 4-5M7 15h.01M17 15h.01"></path>`,
+    "map-pin": `<path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"></path><circle cx="12" cy="9" r="2.5"></circle>`,
     calculator: `<rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M8 7h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01"></path>`,
     book: `<path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M8 4v13a3 3 0 0 0 3 3"></path>`,
     list: `<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"></path>`,
@@ -329,6 +332,7 @@
     else if (state.activeTool === "config") content.innerHTML = renderConfig();
     else if (state.activeTool === "monitor") content.innerHTML = renderMonitor();
     else if (state.activeTool === "speedtest") content.innerHTML = renderSpeedTest();
+    else if (state.activeTool === "ip-geo") content.innerHTML = renderIpGeo();
     else if (state.activeTool === "ip-tools") content.innerHTML = renderIpTools();
     else if (state.activeTool === "rfc") content.innerHTML = renderRfc();
     else if (state.activeTool === "ports") content.innerHTML = renderPorts();
@@ -782,6 +786,60 @@
   function speedText(value, unit = "MB/s") {
     const number = Number(value);
     return Number.isFinite(number) && number > 0 ? `${number.toFixed(2)} ${unit}` : "--";
+  }
+
+  function renderIpGeo() {
+    const result = state.ipGeo.result || {};
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("ip-geo")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-7"><label>IP地址</label><input id="ntIpGeoInput" class="nt-input" value="${attr(state.ipGeo.ip)}" placeholder="留空自动检测当前公网IP，或输入 IPv4 地址" /></div>
+            <button class="nt-btn nt-col-2" data-nt-action="ip-geo-query" ${state.ipGeo.loading ? "disabled" : ""}>${state.ipGeo.loading ? "查询中..." : "查询"}</button>
+            <button class="nt-btn secondary nt-col-3" data-nt-action="ip-geo-auto" ${state.ipGeo.loading ? "disabled" : ""}>自动检测我的IP</button>
+          </div>
+        </section>
+        ${state.ipGeo.message && !result?.ok ? `<div class="nt-error">${escapeHtml(state.ipGeo.message)}</div>` : ""}
+        ${result?.ok ? renderIpGeoResult(result) : ""}
+      </div>
+    `;
+  }
+
+  function renderIpGeoResult(result) {
+    return `
+      <section class="nt-table-card">
+        <div class="nt-table-header">
+          <h3>查询结果 <span>(${escapeHtml(result.source || "")})</span></h3>
+          <p>${escapeHtml(result.message || "")}</p>
+        </div>
+        <div class="nt-card">
+          <div class="nt-results-grid">
+            ${resultBoxCopy("IP地址", result.ip, true)}
+            ${resultBoxCopy("国家/地区", [result.country, result.countryCode].filter(Boolean).join(" (") + (result.countryCode ? ")" : ""))}
+            ${resultBoxCopy("省份/城市", [result.region, result.city].filter(Boolean).join(" / "))}
+            ${resultBoxCopy("时区", [result.timezone, result.utcOffset].filter(Boolean).join("  "))}
+            ${resultBoxCopy("运营商", result.isp)}
+            ${resultBoxCopy("组织", result.org)}
+            ${resultBoxCopy("经度", result.longitude != null ? String(result.longitude) : "--")}
+            ${resultBoxCopy("纬度", result.latitude != null ? String(result.latitude) : "--")}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function resultBoxCopy(label, value, accent = false) {
+    const text = String(value || "--");
+    return `
+      <div class="nt-result-box">
+        <span>${escapeHtml(label)}</span>
+        <div class="nt-result-value-row">
+          <strong class="${accent ? "accent" : ""}">${escapeHtml(text)}</strong>
+          <button class="nt-icon-btn" data-nt-copy="${attr(text)}">⧉</button>
+        </div>
+      </div>
+    `;
   }
 
   function renderSpeedTest() {
@@ -1278,6 +1336,7 @@
   function updateStateFromInputs() {
     const get = (selector) => root.querySelector(selector)?.value;
     if (get("#ntIpAddress") != null) state.ipCalc.ip = get("#ntIpAddress");
+    if (get("#ntIpGeoInput") != null) state.ipGeo.ip = get("#ntIpGeoInput").trim();
     if (get("#ntIpPrefix") != null) state.ipCalc.prefix = Number(get("#ntIpPrefix"));
     if (get("#ntSubnetIp") != null) state.subnet.ip = get("#ntSubnetIp");
     if (get("#ntSubnetPrefix") != null) state.subnet.prefix = Number(get("#ntSubnetPrefix"));
@@ -1404,6 +1463,24 @@
         state.speedtest.message = error.message || "测速失败";
       }
       state.speedtest.loading = false;
+      renderContent();
+      return;
+    }
+    if (action === "ip-geo-query" || action === "ip-geo-auto") {
+      if (action === "ip-geo-auto") state.ipGeo.ip = "";
+      state.ipGeo.loading = true;
+      state.ipGeo.message = action === "ip-geo-auto" ? "正在自动检测公网IP..." : "正在查询IP归属地...";
+      state.ipGeo.result = null;
+      renderContent();
+      try {
+        const result = await api.getNetToolsIpGeo({ ip: state.ipGeo.ip });
+        state.ipGeo.result = result;
+        state.ipGeo.message = result.ok ? (result.message || "") : (result.message || "查询失败");
+      } catch (error) {
+        state.ipGeo.result = { ok: false, ip: state.ipGeo.ip };
+        state.ipGeo.message = error.message || "查询失败";
+      }
+      state.ipGeo.loading = false;
       renderContent();
       return;
     }

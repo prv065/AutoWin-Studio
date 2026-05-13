@@ -45,8 +45,12 @@ TestTools 集中自动化测试相关功能，界面参考 NetTools：
 - 拾取元素：类似开发者工具的元素拾取模式，只获取控件信息，不污染录制步骤。
 - 浏览器调试：内嵌 Chromium 调试页面，并支持调用 IE、Chrome、Firefox 外部浏览器验证兼容性。
 - Agent 助手：导出面向 Claude Code 等 agent 的脚本上下文和提示词。
+- JSON 工具箱：格式化、压缩、转义、树形查看、JSON 比对，以及 JSON 与 XML、CSV、Go Struct、C# Class 转换。
+- SQL 格式化：SQL 美化、压缩，支持常见关键字大写。
+- 密码生成器：安全随机密码生成，支持长度、数量、字符类型和排除相似字符。
+- 代码加解密：支持 Base64、URL、Hex、XOR、AES-CBC、AES-GCM、SHA-256，AES 支持 IV/向量输入。
 - 顶部搜索：可按名称、标签和描述搜索测试工具。
-- 下钻页面：工作台、拾取元素、浏览器调试、Agent 助手页面都支持返回 TestTools 首页。
+- 下钻页面：工作台、拾取元素、浏览器调试、Agent 助手和纯前端工具页面都支持返回 TestTools 首页。
 
 工作台中的目标窗口、刷新、检查控件已移入工作台顶部，不再占用全局左侧菜单空间。
 
@@ -76,12 +80,12 @@ OpstTools 集中运维排障功能，界面与 NetTools 保持一致：
 
 - 沙箱日志分析：读取 Windows 沙箱 `main.log`，分析关键流程节点，支持实时刷新。
 - 配置文件解密：支持按钮选择和拖拽上传，自动识别 XOR、Base64、AES-256-CBC、3DES-CBC、SM4-CBC 等算法。
-- Linux 常见命令库：按首字母排序，支持搜索、首字母筛选、单列列表、每页数量设置、动态分页和详情展开。
+- Linux 常见命令库：按类型筛选，支持搜索、右侧首字母跳转、单列列表、每页数量设置、动态分页和详情展开。
 - Helm Chart 生成器：通过表单配置基础信息、镜像、Deployment、Service、Ingress、ConfigMap、Secret、资源限制、健康检查和 HPA，实时生成 Chart 文件和 YAML 预览；支持导入已有 Kubernetes YAML 自动提取常见字段、多环境 `values-dev/test/prod.yaml`、模板变量化档位，并可调用本机 `helm lint/template/package` 做校验和打包。
 
 Linux 命令库详情包括：
 
-- 命令说明和分类。
+- 命令说明、业务类型和细分类。
 - 常用参数。
 - 示例命令。
 - 软件包名称。
@@ -125,6 +129,10 @@ Linux 命令库详情包括：
 | 拾取元素 | 进入拾取模式，获取控件信息但不污染录制步骤 | 已实现 | 暂缓 | 与 Linux 元素树同样依赖 AT-SPI/窗口系统 |
 | 浏览器调试 | 内嵌 Chromium 调试页面，支持外部 IE/Chrome/Firefox | 已实现 | 一期适配 | Linux 保留 Chromium/Chrome/Firefox；IE 入口隐藏或置灰 |
 | Agent 助手 | 导出脚本上下文、Playwright 片段和 agent 提示词 | 已实现 | 一期保留 | 纯前端文本生成能力 |
+| JSON 工具箱 | 格式化、压缩、转义、树形查看、JSON 比对、XML/CSV/Go/C# 转换 | 已实现 | 一期保留 | 纯前端能力 |
+| SQL 格式化 | SQL 美化、压缩、关键字大写 | 已实现 | 一期保留 | 纯前端能力 |
+| 密码生成器 | 安全随机密码，支持长度、数量、字符规则和排除相似字符 | 已实现 | 一期保留 | Web Crypto / 纯前端 |
+| 代码加解密 | Base64、URL、Hex、XOR、AES-CBC、AES-GCM、SHA-256，支持 IV 输入 | 已实现 | 一期保留 | Web Crypto / 纯前端 |
 | TestTools 返回按钮 | 下钻页返回 TestTools 首页 | 已实现 | 一期保留 | 纯前端能力 |
 
 ### NetTools
@@ -156,7 +164,7 @@ Linux 命令库详情包括：
 | OpstTools 首页 | 工具卡片、统一搜索、左侧工具菜单、小图标 | 已实现 | 一期保留 | 纯前端能力 |
 | 沙箱日志分析 | 读取 Windows 沙箱 `main.log`，分析关键流程节点，实时刷新 | 已实现 | 暂缓 | Windows 沙箱为 Windows 场景；Linux 可另开系统日志分析功能 |
 | 配置文件解密 | 文件选择、拖拽上传，识别 XOR、Base64、AES-256-CBC、3DES-CBC、SM4-CBC | 已实现 | 一期保留 | 文件读取和加解密逻辑可跨平台 |
-| Linux 常见命令库 | 搜索、首字母筛选、分页、单列详情、参数、示例、yum/apt 安装命令 | 已实现 | 一期保留 | Linux 版重点保留 |
+| Linux 常见命令库 | 类型筛选、搜索、右侧首字母跳转、分页、单列详情、参数、示例、yum/apt 安装命令 | 已实现 | 一期保留 | Linux 版重点保留 |
 | Helm Chart 生成器 | 表单生成 Chart、导入 YAML、多环境 values、模板变量化、helm lint/template/package | 已实现 | 一期适配 | 本机需安装 `helm` 并加入 PATH |
 | Helm YAML 导入 | 导入已有 Kubernetes YAML，提取镜像、副本、端口、Ingress、环境变量 | 已实现 | 一期保留 | 前端解析和表单映射可复用 |
 | Helm 本机命令 | 调用 `helm lint`、`helm template`、`helm package` 并展示错误定位 | 已实现 | 一期适配 | Linux 调用更自然，但要检测 helm 是否安装 |
@@ -167,7 +175,7 @@ Linux 命令库详情包括：
 Ubuntu 首版建议先保留这些功能：
 
 - 基础框架：首页、主题、多语言、帮助、日志、授权、左侧固定导航、状态卡。
-- TestTools：TestTools 首页、浏览器调试的 Chromium/Chrome/Firefox、Agent 助手；工作台和拾取元素先只展示“Linux 版暂未开放”。
+- TestTools：TestTools 首页、浏览器调试的 Chromium/Chrome/Firefox、Agent 助手、JSON 工具箱、SQL 格式化、密码生成器、代码加解密；工作台和拾取元素先只展示“Linux 版暂未开放”。
 - NetTools：Ping、DNS、端口扫描、MAC 查询、子网划分、IP 计算器、配置生成器、RFC、HTTP 状态码、正则测试、常用端口、测速、首页天气。
 - OpstTools：配置文件解密、Linux 常见命令库、Helm Chart 生成器。
 - 运行状态：先检查 Node/Electron、Python3、helm、ping、dig/nslookup、traceroute/tracepath 等 Linux 依赖。

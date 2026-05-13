@@ -856,6 +856,114 @@ function getPrimaryLanIp() {
   return "";
 }
 
+function isValidIpv4(value) {
+  const parts = String(value || "").trim().split(".");
+  if (parts.length !== 4) return false;
+  return parts.every((part) => /^\d+$/.test(part) && Number(part) >= 0 && Number(part) <= 255);
+}
+
+function toFiniteNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizeOffset(value) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const total = Math.trunc(value);
+    const sign = total >= 0 ? "+" : "-";
+    const abs = Math.abs(total);
+    const hours = String(Math.trunc(abs / 3600)).padStart(2, "0");
+    const minutes = String(Math.trunc((abs % 3600) / 60)).padStart(2, "0");
+    return `${sign}${hours}:${minutes}`;
+  }
+  const text = String(value || "").trim();
+  if (!text) return "";
+  if (/^[+-]\d{2}:\d{2}$/.test(text)) return text;
+  if (/^[+-]\d{4}$/.test(text)) return `${text.slice(0, 3)}:${text.slice(3)}`;
+  return text;
+}
+
+function normalizeIpGeoResponse(source, data = {}, inputIp = "") {
+  const locText = String(data.loc || "").trim();
+  const [locLat = "", locLon = ""] = locText.split(",");
+  const timezone = data.timezone?.id || data.timezone || data.time_zone || "";
+  const utcOffset = normalizeOffset(data.timezone?.utc || data.utc_offset || data.timezone_offset || data.offset || "");
+  const latitude = toFiniteNumber(data.latitude ?? data.lat ?? data.location?.latitude ?? locLat);
+  const longitude = toFiniteNumber(data.longitude ?? data.lon ?? data.location?.longitude ?? locLon);
+  const country = data.country_name || data.country || data.countryName || "";
+  const region = data.region || data.region_name || data.regionName || data.province || "";
+  const city = data.city || data.district || "";
+  const ip = String(data.ip || data.query || data.ip_address || inputIp || "").trim();
+  const countryCode = String(data.country_code || data.countryCode || data.country_iso_code || "").trim().toUpperCase();
+  const isp = String(data.connection?.isp || data.isp || data.network?.isp || data.asn?.name || "").trim();
+  const org = String(data.connection?.org || data.org || data.organization || data.asn_organization || data.asn?.org || "").trim();
+  return {
+    ok: true,
+    source,
+    input: inputIp || "",
+    ip,
+    country,
+    countryCode,
+    region,
+    city,
+    timezone,
+    utcOffset,
+    isp,
+    org,
+    latitude,
+    longitude,
+    location: [country, region, city].filter(Boolean).join(" / ")
+  };
+}
+
+async function queryIpGeoFromIpapi(inputIp = "") {
+  const suffix = inputIp ? `${inputIp}/` : "";
+  const data = await httpsJson(`https://ipapi.co/${suffix}json/`, 9000);
+  if (data?.error || data?.reason) throw new Error(data.reason || "ipapi 查询失败");
+  return normalizeIpGeoResponse("ipapi.co", data, inputIp);
+}
+
+async function queryIpGeoFromIpwho(inputIp = "") {
+  const url = `https://ipwho.is/${encodeURIComponent(inputIp || "")}`;
+  const data = await httpsJson(url, 9000);
+  if (data?.success === false) throw new Error(data.message || "ipwho 查询失败");
+  return normalizeIpGeoResponse("ipwho.is", data, inputIp);
+}
+
+async function queryIpGeoFromIpinfo(inputIp = "") {
+  const suffix = inputIp ? `${encodeURIComponent(inputIp)}/` : "";
+  const data = await httpsJson(`https://ipinfo.io/${suffix}json`, 9000);
+  if (data?.error?.message) throw new Error(data.error.message);
+  return normalizeIpGeoResponse("ipinfo.io", data, inputIp);
+}
+
+async function queryIpGeo(_event, payload = {}) {
+  const input = String(payload.ip || "").trim();
+  if (input && !isValidIpv4(input)) {
+    return { ok: false, input, message: "请输入合法的 IPv4 地址。" };
+  }
+  const providers = [queryIpGeoFromIpapi, queryIpGeoFromIpwho, queryIpGeoFromIpinfo];
+  for (const provider of providers) {
+    try {
+      const result = await provider(input);
+      if (result.ip) {
+        return {
+          ...result,
+          message: input ? `查询 ${result.ip} 成功` : `自动检测公网 IP 成功：${result.ip}`
+        };
+      }
+    } catch {
+      // Try the next provider.
+    }
+  }
+  return {
+    ok: false,
+    input,
+    ip: input || "",
+    message: "IP 归属地查询失败，请稍后重试。"
+  };
+}
+
 async function getSpeedTestIpInfo() {
   const sources = [
     ["https://nodes-api.speedtest.cn/ip", "speedtest.cn"],
@@ -1042,6 +1150,7 @@ function registerNetToolsHandlers({ ipcMain, shell, getMainWindow }) {
       return { ok: false, localIp: "-", isp: "-", bandwidthMBps: 0, downloadMBps: 0, uploadMBps: 0, message: error.message };
     }
   });
+  ipcMain.handle("nettools:ipgeo", queryIpGeo);
   ipcMain.handle("nettools:weather", async () => getWeather());
   ipcMain.handle("nettools:openLink", async (_event, url) => {
     const value = String(url || "");

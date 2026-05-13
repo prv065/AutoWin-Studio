@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   traceNetToolsRoute: (payload) => ipcRenderer.invoke("nettools:traceroute", payload),
   getNetToolsNetworkStats: () => ipcRenderer.invoke("nettools:networkStats"),
   runNetToolsSpeedTest: () => ipcRenderer.invoke("nettools:speedtest"),
+  getNetToolsIpGeo: (payload) => ipcRenderer.invoke("nettools:ipgeo", payload),
   getNetToolsWeather: () => ipcRenderer.invoke("nettools:weather"),
   openNetToolsLink: (url) => ipcRenderer.invoke("nettools:openLink", url),
   getSettings: () => ipcRenderer.invoke("settings:get"),

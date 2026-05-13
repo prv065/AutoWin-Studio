@@ -698,6 +698,7 @@ function setApplicationMenu() {
     ["config", "配置生成器"],
     ["monitor", "网络监控"],
     ["speedtest", "测网速"],
+    ["ip-geo", "IP 归属地查询"],
     ["ip-tools", "IP 计算器"],
     ["rfc", tr("netToolsRfc")],
     ["ports", "常用端口列表"],
