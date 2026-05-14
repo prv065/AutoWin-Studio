@@ -1,28 +1,83 @@
-# AutoWin Studio 1.1.1 发版物料清单
+# 发布与交付清单
 
-## 对外文件
+## 交付形态
 
-- `AutoWin Studio-1.1.1-x64-setup.exe`
-- `AutoWin Studio-1.1.1-x64-portable.exe`
-- `USER_MANUAL.md`
-- `FEATURES.md`
-- `RELEASE_NOTES.md`
+- Windows 桌面版：`AutoWin Studio-<version>-x64-setup.exe`、`AutoWin Studio-<version>-x64-portable.exe`。
+- Ubuntu 桌面版：`AutoWin Studio-<version>-x64.AppImage`、`.deb`。
+- Web 服务端版：`autowin-studio-server-<version>-linux-x64.tar.gz`。
+- 文档包：README、功能清单、三端用户手册、部署文档、发布说明。
 
-## 推荐发布文案
+## 打包命令
 
-AutoWin Studio 1.1.1 发布。它是一款面向 Windows PC 端应用的自动化测试 IDE，支持 Electron、Qt、MFC、Win32、WPF、UWP 等常见桌面应用，提供元素检查、操作录制、Python 脚本生成、浏览器调试、Windows 沙箱日志分析、配置文件解密和 agent 协作能力。
+安装依赖：
 
-## 推荐安装说明
+```powershell
+npm install
+```
 
-普通用户下载 `AutoWin Studio-1.1.1-x64-setup.exe` 安装即可。需要免安装运行时，可下载 `AutoWin Studio-1.1.1-x64-portable.exe`。
+桌面命令行打包：
 
-软件已内置 Python 运行时，不需要额外安装 Python。
+```powershell
+npm run dist
+```
 
-## 首次使用
+跳过 Python 运行时：
 
-1. 启动 AutoWin Studio。
-2. 打开 `帮助 > 注册密钥` 完成激活。
-3. 点击 `刷新` 获取目标窗口。
-4. 点击 `检查` 读取元素树。
-5. 录制或编排操作步骤。
-6. 点击 `生成代码` 导出 Python 自动化脚本。
+```powershell
+npm run dist:skip-python
+```
+
+Web 服务端包：
+
+```powershell
+npm run dist:web
+```
+
+图形化打包：
+
+```powershell
+npm run packagerGUI
+```
+
+## Web 部署交付
+
+交付包内必须包含：
+
+- `src/server`
+- `src/renderer`
+- `src/shared`
+- `deploy/install.sh`
+- `deploy/install-interactive.sh`
+- `package.json`
+- `package-lock.json`
+- `version.txt`
+
+安装命令：
+
+```bash
+tar -xzf autowin-studio-server-*.tar.gz
+cd autowin-studio-server-*
+sudo bash deploy/install.sh
+```
+
+## 文档交付
+
+- `README.md`
+- `docs/FEATURES.md`
+- `docs/USER_MANUAL.md`
+- `docs/USER_MANUAL_WINDOWS.md`
+- `docs/USER_MANUAL_UBUNTU.md`
+- `docs/USER_MANUAL_WEB.md`
+- `docs/SERVER_DEPLOYMENT.md`
+- `docs/RELEASE_NOTES.md`
+- `docs/RELEASE_PACKAGE.md`
+
+## 发布后核验
+
+- Windows 桌面版可启动、可激活、可执行 TestTools。
+- Ubuntu 桌面版可启动、可激活、NetTools/OpstTools 可用。
+- Web 服务端 `autowin-server.service` 为 active。
+- Web 浏览器访问 `http://<server-ip>:9070/` 正常。
+- Web 端没有打包工具菜单和 `/api/packager` 能力。
+- `npm run packagerGUI` 可打开图形化打包工具。
+- Web tar 包可执行 `deploy/install.sh` 安装。

@@ -81,7 +81,7 @@
 
   function connectPingSSE(sessionId) {
     if (pingEventSource) {
-      try { pingEventSource.close(); } catch () {}
+      try { pingEventSource.close(); } catch {}
     }
     var es = new EventSource(BASE + "/api/nettools/ping/events?sessionId=" + encodeURIComponent(sessionId));
     pingEventSource = es;
@@ -91,33 +91,11 @@
         for (var i = 0; i < pingListeners.length; i++) {
           pingListeners[i](data);
         }
-      } catch () {}
+      } catch {}
     };
     es.onerror = function () {
-      try { es.close(); } catch () {}
+      try { es.close(); } catch {}
       pingEventSource = null;
-    };
-  }
-
-  // Build SSE management
-  var buildEventSource = null;
-  var buildLogListeners = [];
-
-  function connectBuildSSE(buildId) {
-    if (buildEventSource) { try { buildEventSource.close(); } catch () {} }
-    var es = new EventSource(BASE + "/api/packager/build/" + encodeURIComponent(buildId) + "/events");
-    buildEventSource = es;
-    es.onmessage = function (event) {
-      try {
-        var data = JSON.parse(event.data);
-        for (var i = 0; i < buildLogListeners.length; i++) {
-          buildLogListeners[i](data);
-        }
-      } catch () {}
-    };
-    es.onerror = function () {
-      try { es.close(); } catch () {}
-      buildEventSource = null;
     };
   }
 
@@ -163,7 +141,7 @@
       });
     },
     stopNetToolsPing: function (sessionId) {
-      if (pingEventSource) { try { pingEventSource.close(); } catch () {} pingEventSource = null; }
+      if (pingEventSource) { try { pingEventSource.close(); } catch {} pingEventSource = null; }
       return POST("/api/nettools/ping/" + encodeURIComponent(sessionId) + "/stop");
     },
     resolveNetToolsDns: function (payload) { return POST("/api/nettools/dns", payload); },
@@ -207,30 +185,6 @@
 
     // Browser (external only)
     openExternalBrowser: function (payload) { return POST("/api/browser/external", payload); },
-
-    // Packager
-    getPackagerDefaults: function () { return GET("/api/packager/defaults"); },
-    getPackagerBranches: function () { return GET("/api/packager/branches"); },
-    getPackagerStatus: function () { return GET("/api/packager/status"); },
-    startElectronBuild: function (config) {
-      return POST("/api/packager/build/electron", config).then(function (result) {
-        if (result.ok && result.buildId) connectBuildSSE(result.buildId);
-        return result;
-      });
-    },
-    startWebBuild: function (config) {
-      return POST("/api/packager/build/web", config).then(function (result) {
-        if (result.ok && result.buildId) connectBuildSSE(result.buildId);
-        return result;
-      });
-    },
-    cancelBuild: function (buildId) {
-      if (buildEventSource) { try { buildEventSource.close(); } catch () {} buildEventSource = null; }
-      return POST("/api/packager/build/" + encodeURIComponent(buildId) + "/cancel");
-    },
-    disconnectBuildSSE: function () {
-      if (buildEventSource) { try { buildEventSource.close(); } catch () {} buildEventSource = null; }
-    },
 
     // Desktop automation - unsupported
     listWindows: function () { return Promise.resolve({ ok: false, platformUnsupported: true, windows: [] }); },
@@ -279,13 +233,6 @@
     },
     onRecorderEvent: function (cb) { return function () {}; },
     onRecorderLog: function (cb) { return function () {}; },
-    onRecorderStopped: function (cb) { return function () {}; },
-    onBuildLog: function (cb) {
-      buildLogListeners.push(cb);
-      return function () {
-        var idx = buildLogListeners.indexOf(cb);
-        if (idx >= 0) buildLogListeners.splice(idx, 1);
-      };
-    }
+    onRecorderStopped: function (cb) { return function () {}; }
   };
 })();

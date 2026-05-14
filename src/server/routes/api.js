@@ -9,9 +9,6 @@ const { verifyLicenseKey, maskLicenseKey, normalizeLicenseKey } = require("../..
 const { decryptFile } = require("../../shared/configDecryptor");
 const { runHelmCommand, resolveExecutable, decodeProcessOutput } = require("../../shared/helmRunner");
 
-// Import nettools functions
-const nettools = require("../../main/nettools");
-
 // Ping SSE management
 const pingSSEClients = new Map();
 
@@ -142,25 +139,7 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, log, l
         }
       }
     });
-    // Start ping in background
-    setImmediate(() => {
-      try {
-        nettools.registerNetToolsHandlers({
-          ipcMain: { handle: () => {} },
-          shell: { openExternal: () => {} },
-          getMainWindow
-        });
-        // Directly call startPing
-        const { COMMON_PORTS } = nettools;
-        // We need to call startPing directly, so import it differently
-        // Actually registerNetToolsHandlers wraps them. Let's use a simpler approach.
-      } catch (err) {
-        log("ERROR", "Ping start error: " + err.message);
-      }
-    });
-    // For now, use a simpler approach - call the ping function directly via the nettools module
     res.json({ ok: true, sessionId, target: payload.target, count: payload.count || 4 });
-    // Start the actual ping after responding
     startPingAsync(sessionId, payload, getMainWindow, log);
   });
 
@@ -408,14 +387,10 @@ function startPingAsync(sessionId, payload, getMainWindow, log) {
   });
 }
 
-// Re-export nettools functions for direct use
-// These are wrappers that call the functions from nettools.js directly
 const dnsModule = require("node:dns").promises;
 
 async function resolveDnsDirect(payload) {
-  // Re-use logic from nettools.js by calling it as a mock IPC handler
-  const event = {};
-  return nettools._resolveDns ? nettools._resolveDns(event, payload) : resolveDnsImpl(payload);
+  return resolveDnsImpl(payload);
 }
 
 async function scanPortsDirect(payload) {

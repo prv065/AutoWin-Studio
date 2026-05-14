@@ -1,34 +1,24 @@
 {
   "name": "autowin-studio",
-  "version": "1.1.1",
-  "description": "AutoWin Studio 是一个中文桌面工具箱，支持 Windows 自动化测试，并提供 Linux/Ubuntu 预览版的网络诊断与运维工具。",
+  "version": "1.0.0",
+  "description": "AutoWin Studio 是一个中文 Windows 桌面应用自动化测试 IDE，支持 Electron、Qt、MFC、Win32 和 UI Automation 应用。",
   "main": "src/main/main.js",
-  "author": {
-    "name": "AutoWin Studio",
-    "email": "support@autowin.studio"
-  },
-  "homepage": "https://autowin.studio",
+  "author": "AutoWin Studio",
   "license": "MIT",
   "scripts": {
-    "dev": "node build/launch-app.js",
-    "start": "node build/launch-app.js",
+    "dev": "electron .",
+    "start": "electron .",
+    "packagerGUI": "electron . --packager-gui",
+    "packager": "node build/package.js",
     "pack": "node build/package.js --dir",
     "dist": "node build/package.js",
-    "dist:linux": "node build/package.js --linux --skip-python",
-    "pack:linux": "node build/package.js --linux --dir --skip-python",
-    "dev:web": "node src/server/server.js --port 8680",
-    "dist:web": "node build/package-web.js",
-    "packager": "node build/launch-packager-gui.js",
+    "dist:web": "node build/package-web-runner.js",
+    "dist:skip-python": "node build/package.js --skip-python",
     "runtime:prepare": "node build/package.js --prepare-only",
     "license:generate": "node build/generate-license.js",
     "python:check": "python runtime/doctor.py"
   },
-  "dependencies": {
-    "cookie-parser": "^1.4.7",
-    "cors": "^2.8.6",
-    "express": "^5.2.1",
-    "multer": "^2.1.1"
-  },
+  "dependencies": {},
   "devDependencies": {
     "electron": "^35.2.0",
     "electron-builder": "^26.0.12"
@@ -70,16 +60,6 @@
     },
     "portable": {
       "artifactName": "${productName}-${version}-${arch}-portable.${ext}"
-    },
-    "linux": {
-      "target": [
-        "AppImage",
-        "deb"
-      ],
-      "category": "Utility",
-      "maintainer": "AutoWin Studio <support@autowin.studio>",
-      "icon": "logo-redesign/app-icon-box-only-light-hollow-v2-512.png",
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
     }
   },
   "productName": "AutoWin Studio"

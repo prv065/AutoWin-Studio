@@ -1,13 +1,10 @@
 const { app, BrowserWindow, ipcMain, dialog, Menu, screen, shell } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
-const os = require("node:os");
-const { spawn, spawnSync } = require("node:child_process");
+const { execFileSync, spawn, spawnSync } = require("node:child_process");
+const crypto = require("node:crypto");
 const { pathToFileURL } = require("node:url");
-const { TextDecoder } = require("node:util");
 const { maskLicenseKey, normalizeLicenseKey, verifyLicenseKey } = require("../shared/license");
-const { decryptFile } = require("../shared/configDecryptor");
-const { registerNetToolsHandlers } = require("./nettools");
 
 const DEV_ROOT = path.resolve(__dirname, "..", "..");
 const APP_ID = "com.autowin.studio";
@@ -20,8 +17,13 @@ const DEFAULT_SETTINGS = {
 
 let mainWindow;
 let recorderProcess;
+let activePackagerBuild = null;
 let settings = { ...DEFAULT_SETTINGS, license: { ...DEFAULT_SETTINGS.license } };
 let pickerOverlayWindows = [];
+
+function isPackagerGuiMode() {
+  return process.argv.includes("--packager-gui") || process.env.AUTOWIN_PACKAGER_GUI === "1";
+}
 
 const I18N = {
   zh: {
@@ -59,13 +61,6 @@ const I18N = {
     runDoctor: "运行环境检查",
     openLogs: "查看日志",
     openSandboxLogs: "Windows 沙箱日志分析",
-    openConfigDecrypt: "配置文件解密",
-    netTools: "NetTools",
-    openNetTools: "打开 NetTools",
-    netToolsPing: "Ping 工具",
-    netToolsDns: "DNS 查询",
-    netToolsPorts: "端口扫描",
-    netToolsRfc: "RFC 文档库",
     registerLicense: "注册密钥",
     about: "关于 AutoWin Studio",
     aboutTitle: "关于",
@@ -118,13 +113,6 @@ const I18N = {
     runDoctor: "Runtime Check",
     openLogs: "Open Logs",
     openSandboxLogs: "Windows Sandbox Log Analysis",
-    openConfigDecrypt: "Config File Decryption",
-    netTools: "NetTools",
-    openNetTools: "Open NetTools",
-    netToolsPing: "Ping Tool",
-    netToolsDns: "DNS Lookup",
-    netToolsPorts: "Port Scanner",
-    netToolsRfc: "RFC Library",
     registerLicense: "Register License",
     about: "About AutoWin Studio",
     aboutTitle: "About",
@@ -202,37 +190,6 @@ function exists(value) {
   return Boolean(value && fs.existsSync(value));
 }
 
-function isWindows() {
-  return process.platform === "win32";
-}
-
-function isLinux() {
-  return process.platform === "linux";
-}
-
-function platformInfo() {
-  return {
-    platform: process.platform,
-    arch: process.arch,
-    release: os.release(),
-    isWindows: isWindows(),
-    isLinux: isLinux(),
-    isMac: process.platform === "darwin",
-    desktopSession: process.env.XDG_SESSION_TYPE || "",
-    display: process.env.DISPLAY || process.env.WAYLAND_DISPLAY || ""
-  };
-}
-
-function unsupportedOnLinux(feature = "该功能") {
-  return {
-    ok: false,
-    platformUnsupported: true,
-    message: `${feature} 当前仅在 Windows 版开放，Linux/Ubuntu 首版先保留网络、运维、Helm、配置解密和浏览器调试能力。`,
-    warnings: [`${feature} 当前仅在 Windows 版开放。`],
-    platform: platformInfo()
-  };
-}
-
 function getAppRootCandidates() {
   const exeDir = process.execPath ? path.dirname(process.execPath) : "";
   const resourcesPath = process.resourcesPath || "";
@@ -275,7 +232,6 @@ function getAppRoot() {
 }
 
 function getBundledPythonCandidates() {
-  if (!isWindows()) return [];
   return uniquePaths(
     getAppRootCandidates().flatMap((root) => [
       path.join(root, "vendor", "python", "python.exe"),
@@ -358,22 +314,12 @@ function getLicenseState() {
   const key = normalizeLicenseKey(settings.license?.key || "");
   const verification = verifyLicenseKey(key);
   const activated = Boolean(settings.license?.activated && verification.ok);
-  const expired = Boolean(settings.license?.activated && verification.reason === "expired");
-  const permanent = activated && Boolean(verification.permanent || verification.expires === "PERM");
-  const expiresAt = activated ? verification.expiresAt || "" : verification.expiresAt || settings.license?.expiresAt || "";
-  const daysRemaining = activated && !permanent && expiresAt
-    ? Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86400000))
-    : null;
   return {
     activated,
-    keyMasked: activated || expired ? maskLicenseKey(key) : "",
+    keyMasked: activated ? maskLicenseKey(key) : "",
     activatedAt: activated ? settings.license?.activatedAt || "" : "",
-    plan: activated || expired ? verification.plan || "" : "",
-    expires: activated ? verification.expires || "" : verification.expires || "",
-    expiresAt,
-    permanent,
-    daysRemaining,
-    expired
+    plan: activated ? verification.plan || "" : "",
+    expiresAt: activated ? verification.expiresAt || "" : ""
   };
 }
 
@@ -381,26 +327,17 @@ function activateLicense(key) {
   const normalized = normalizeLicenseKey(key);
   const verification = verifyLicenseKey(normalized);
   if (!verification.ok) {
+    settings.license = { ...DEFAULT_SETTINGS.license };
+    saveSettings();
     return { ok: false, ...getLicenseState(), message: tr("licenseInvalid") };
   }
-  const previousKey = normalizeLicenseKey(settings.license?.key || "");
-  const now = new Date().toISOString();
   settings.license = {
     activated: true,
     key: normalized,
-    activatedAt: previousKey === normalized ? settings.license?.activatedAt || now : now,
+    activatedAt: settings.license?.activatedAt || new Date().toISOString(),
     plan: verification.plan || "",
-    expiresAt: verification.expiresAt || "",
-    permanent: Boolean(verification.permanent || verification.expires === "PERM")
+    expiresAt: verification.expiresAt || ""
   };
-  saveSettings();
-  const state = getLicenseState();
-  mainWindow?.webContents.send("license:changed", state);
-  return { ok: true, ...state };
-}
-
-function removeLicense() {
-  settings.license = { ...DEFAULT_SETTINGS.license };
   saveSettings();
   const state = getLicenseState();
   mainWindow?.webContents.send("license:changed", state);
@@ -420,16 +357,9 @@ function requireLicense(fallback = {}) {
 
 function getAppIconPath() {
   const packagedIcon = path.join(process.resourcesPath || "", "icon.ico");
-  const packagedPngIcon = path.join(process.resourcesPath || "", "icon.png");
-  if (fs.existsSync(packagedPngIcon)) return packagedPngIcon;
   if (fs.existsSync(packagedIcon)) return packagedIcon;
   const root = getAppRoot();
-  const devIcons = [
-    path.join(root, "logo-redesign", "app-icon-box-only-light-hollow-v2-512.png"),
-    path.join(root, "app-icon.ico"),
-    path.join(root, "build", "app-icon.ico"),
-    path.join(root, "build", "icon.ico")
-  ];
+  const devIcons = [path.join(root, "app-icon.ico"), path.join(root, "build", "app-icon.ico"), path.join(root, "build", "icon.ico")];
   return devIcons.find((icon) => fs.existsSync(icon));
 }
 
@@ -443,7 +373,6 @@ function createWindow() {
     title: tr("appName"),
     icon: getAppIconPath(),
     backgroundColor: "#f4f6f8",
-    autoHideMenuBar: true,
       webPreferences: {
         preload: path.join(__dirname, "preload.js"),
         contextIsolation: true,
@@ -452,8 +381,9 @@ function createWindow() {
       }
     });
 
-  mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
-  mainWindow.setMenuBarVisibility(false);
+  mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"), {
+    hash: isPackagerGuiMode() ? "packager" : ""
+  });
   mainWindow.webContents.on("did-finish-load", () => {
     mainWindow?.webContents.send("language:changed", settings.language);
   });
@@ -617,12 +547,6 @@ function getPythonCandidates() {
   add(process.env.AUTOWIN_PYTHON);
   add(process.env.DESKTOP_AUTOPILOT_PYTHON);
 
-  if (!isWindows()) {
-    add("python3");
-    add("python");
-    return candidates;
-  }
-
   const localAppData = process.env.LOCALAPPDATA;
   const programFiles = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"]].filter(Boolean);
   const commonRoots = [
@@ -670,7 +594,7 @@ function getPythonEnv() {
   const paths = [process.env.PATH || ""];
   const bundledPython = getBundledPythonPath();
   const bundledRoot = bundledPython ? path.dirname(bundledPython) : "";
-  if (isWindows() && bundledPython) {
+  if (bundledPython) {
     paths.unshift(
       bundledRoot,
       path.join(bundledRoot, "DLLs"),
@@ -686,29 +610,6 @@ function getPythonEnv() {
 }
 
 function setApplicationMenu() {
-  const netToolsItems = [
-    ["dashboard", tr("openNetTools")],
-    ["ip-calc", "IP 子网计算器"],
-    ["subnet", "子网划分工具"],
-    ["mac", "MAC 地址查询"],
-    ["ping", tr("netToolsPing")],
-    ["traceroute", "Traceroute"],
-    ["dns", tr("netToolsDns")],
-    ["port-scan", tr("netToolsPorts")],
-    ["config", "配置生成器"],
-    ["monitor", "网络监控"],
-    ["speedtest", "测网速"],
-    ["ip-geo", "IP 归属地查询"],
-    ["ip-tools", "IP 计算器"],
-    ["rfc", tr("netToolsRfc")],
-    ["ports", "常用端口列表"],
-    ["http", "HTTP 状态码"],
-    ["regex", "正则表达式测试"]
-  ].map(([tool, label]) => ({
-    label,
-    click: () => mainWindow?.webContents.send("nettools:open", tool)
-  }));
-
   const template = [
     {
       label: tr("edit"),
@@ -776,10 +677,6 @@ function setApplicationMenu() {
       ]
     },
     {
-      label: tr("netTools"),
-      submenu: [netToolsItems[0], { type: "separator" }, ...netToolsItems.slice(1)]
-    },
-    {
       label: tr("help"),
       submenu: [
         {
@@ -801,10 +698,6 @@ function setApplicationMenu() {
         {
           label: tr("openSandboxLogs"),
           click: () => mainWindow?.webContents.send("help:open", "sandboxLogs")
-        },
-        {
-          label: tr("openConfigDecrypt"),
-          click: () => mainWindow?.webContents.send("help:open", "configDecrypt")
         },
         {
           label: tr("registerLicense"),
@@ -837,10 +730,139 @@ function parseJson(text) {
   }
 }
 
+function runGit(args, fallback = "") {
+  try {
+    return execFileSync("git", args, { cwd: DEV_ROOT, encoding: "utf8" }).trim();
+  } catch {
+    return fallback;
+  }
+}
+
+function getPackagerBranches() {
+  const output = runGit(["branch", "--list"], "main");
+  return output.split(/\r?\n/).map((line) => line.replace(/^\*?\s+/, "").trim()).filter(Boolean);
+}
+
+function getCurrentPackagerBranch() {
+  return runGit(["branch", "--show-current"], "main") || "main";
+}
+
+function hasPackagerChanges() {
+  return Boolean(runGit(["status", "--porcelain"], ""));
+}
+
+function switchPackagerBranch(branch) {
+  const result = spawnSync("git", ["checkout", branch], { cwd: DEV_ROOT, encoding: "utf8", windowsHide: true });
+  return result.status === 0;
+}
+
+function normalizePackagerOutputDir(rawOutput, fallback = "release") {
+  return path.resolve(DEV_ROOT, String(rawOutput || "").trim() || fallback);
+}
+
+function findPackagerFiles(outputDir, config, type) {
+  if (!fs.existsSync(outputDir)) return [];
+  const productName = String(config.productName || "").trim().toLowerCase();
+  const version = String(config.version || "").trim().toLowerCase();
+  return fs.readdirSync(outputDir)
+    .filter((file) => {
+      const lower = file.toLowerCase();
+      if (type === "web") return lower.endsWith(".tar.gz") && (!productName || lower.startsWith(`${productName}-${version}-linux-x64`));
+      if (config.platform === "linux") return lower.endsWith(".appimage") || lower.endsWith(".deb");
+      return lower.endsWith(".exe");
+    })
+    .map((file) => path.join(outputDir, file))
+    .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+}
+
+function sendPackagerEvent(payload) {
+  mainWindow?.webContents.send("packager:build-event", payload);
+}
+
+function startPackagerProcess(type, config = {}) {
+  if (activePackagerBuild) {
+    return { ok: false, message: "当前有正在进行的构建任务", activeBuild: { id: activePackagerBuild.id, type: activePackagerBuild.type } };
+  }
+  if (type === "electron" && (!Array.isArray(config.targets) || config.targets.length === 0)) {
+    return { ok: false, message: "请至少选择一个输出产物" };
+  }
+
+  const originalBranch = getCurrentPackagerBranch();
+  if (type === "electron" && config.branch && config.branch !== originalBranch) {
+    if (hasPackagerChanges()) return { ok: false, message: "当前有未提交的更改，请先提交或暂存后再切换分支打包" };
+    if (!switchPackagerBranch(config.branch)) return { ok: false, message: `无法切换到分支 ${config.branch}` };
+  }
+
+  const buildId = crypto.randomUUID();
+  const runner = type === "web" ? "package-web-runner.js" : "package-runner.js";
+  const runnerPath = path.join(DEV_ROOT, "build", runner);
+  const options = type === "web"
+    ? {
+        productName: config.productName || "autowin-studio-server",
+        version: config.version || app.getVersion(),
+        output: config.output || "release"
+      }
+    : {
+        productName: config.productName || "AutoWin Studio",
+        appId: config.appId || APP_ID,
+        version: config.version || app.getVersion(),
+        platform: config.platform || (process.platform === "linux" ? "linux" : "win"),
+        targets: config.targets,
+        output: config.output || "release",
+        skipPython: Boolean(config.skipPython),
+        refreshPython: Boolean(config.refreshPython)
+      };
+
+  const child = spawn(process.env.NODE || process.execPath, [runnerPath, JSON.stringify(options)], {
+    cwd: DEV_ROOT,
+    env: {
+      ...process.env,
+      ELECTRON_MIRROR: process.env.ELECTRON_MIRROR || "https://npmmirror.com/mirrors/electron/",
+      ELECTRON_BUILDER_BINARIES_MIRROR: process.env.ELECTRON_BUILDER_BINARIES_MIRROR || "https://npmmirror.com/mirrors/electron-builder-binaries/"
+    },
+    shell: process.platform === "win32",
+    windowsHide: true
+  });
+
+  activePackagerBuild = {
+    id: buildId,
+    type,
+    config: options,
+    child,
+    startTime: Date.now(),
+    originalBranch,
+    branchSwitched: type === "electron" && config.branch && config.branch !== originalBranch
+  };
+
+  const onData = (chunk, stderr = false) => {
+    const lines = chunk.toString().split(/\r?\n/).filter(Boolean);
+    for (const line of lines) sendPackagerEvent({ type: "log", text: stderr ? `[stderr] ${line}` : line, stderr });
+  };
+  child.stdout.on("data", (chunk) => onData(chunk));
+  child.stderr.on("data", (chunk) => onData(chunk, true));
+  child.on("close", (code) => {
+    const outputDir = normalizePackagerOutputDir(options.output || "release");
+    if (activePackagerBuild?.branchSwitched) switchPackagerBranch(activePackagerBuild.originalBranch);
+    activePackagerBuild = null;
+    if (code === 0) {
+      sendPackagerEvent({ type: "complete", ok: true, buildId, outputDir, files: findPackagerFiles(outputDir, options, type) });
+    } else {
+      sendPackagerEvent({ type: "error", message: `构建进程退出码: ${code}` });
+    }
+  });
+  child.on("error", (error) => {
+    if (activePackagerBuild?.branchSwitched) switchPackagerBranch(activePackagerBuild.originalBranch);
+    activePackagerBuild = null;
+    sendPackagerEvent({ type: "error", message: `启动构建进程失败: ${error.message}` });
+  });
+
+  sendPackagerEvent({ type: "log", text: `构建任务已启动: ${buildId}` });
+  return { ok: true, buildId };
+}
+
 ipcMain.handle("windows:list", async () => {
   const locked = requireLicense({ windows: [] });
   if (locked) return locked;
-  if (!isWindows()) return { ...unsupportedOnLinux("工作台窗口识别"), windows: [] };
   mainLog("ipc windows:list started");
   const result = await runPython("list_windows.py");
   mainLog("ipc windows:list completed", { ok: result.ok, count: result.data?.windows?.length || 0, stderr: result.stderr });
@@ -850,7 +872,6 @@ ipcMain.handle("windows:list", async () => {
 ipcMain.handle("target:inspect", async (_event, target) => {
   const locked = requireLicense({ elements: [] });
   if (locked) return locked;
-  if (!isWindows()) return { ...unsupportedOnLinux("元素检查"), elements: [] };
   const args = [];
   if (target?.pid) args.push("--pid", String(target.pid));
   if (target?.title) args.push("--title", target.title);
@@ -862,7 +883,6 @@ ipcMain.handle("target:inspect", async (_event, target) => {
 ipcMain.handle("target:pickElement", async (_event, target) => {
   const locked = requireLicense({ element: null });
   if (locked) return locked;
-  if (!isWindows()) return { ...unsupportedOnLinux("元素拾取"), element: null };
   const picked = await createOverlayPick();
   if (!picked.ok) return { element: null, canceled: true, warnings: [] };
 
@@ -876,7 +896,6 @@ ipcMain.handle("target:pickElement", async (_event, target) => {
 ipcMain.handle("action:run", async (_event, action) => {
   const locked = requireLicense();
   if (locked) return locked;
-  if (!isWindows()) return unsupportedOnLinux("桌面自动化动作执行");
   const result = await runPython("run_action.py", ["--action", JSON.stringify(action)]);
   return result.data || { ok: false, message: result.stderr || tr("actionFailed") };
 });
@@ -884,13 +903,6 @@ ipcMain.handle("action:run", async (_event, action) => {
 ipcMain.handle("code:generate", async (_event, payload) => {
   const locked = requireLicense({ code: "" });
   if (locked) return locked;
-  if (!isWindows()) {
-    return {
-      ok: true,
-      code: "# Linux/Ubuntu 首版暂未开放桌面 UIA/Win32 自动化脚本生成。\n# 可使用 TestTools 的浏览器调试和 Agent 助手，或后续接入 Linux provider 后生成脚本。\n",
-      warnings: ["Linux/Ubuntu 首版暂未开放桌面自动化脚本生成。"]
-    };
-  }
   const result = await runPython("codegen.py", ["--payload", JSON.stringify(payload)]);
   return result.data || { code: "", warnings: [result.stderr || tr("codegenFailed")] };
 });
@@ -899,159 +911,6 @@ ipcMain.handle("doctor:run", async () => {
   const result = await runPython("doctor.py");
   return result.data || { checks: [], warnings: [result.stderr || tr("doctorFailed")] };
 });
-
-ipcMain.handle("monitoring:system", async () => {
-  const osMod = require("node:os");
-  const fs = require("node:fs");
-  const { spawnSync } = require("node:child_process");
-  try {
-    const cpu = getCpuUsage();
-    const mem = getMemoryInfo(osMod, fs);
-    const disk = getDiskInfo(spawnSync);
-    const procs = getTopProcesses(spawnSync);
-    return {
-      ok: true,
-      system: { hostname: osMod.hostname(), platform: osMod.type(), release: osMod.release(), arch: osMod.arch(), uptime: osMod.uptime() },
-      cpu, memory: mem, disk, processes: procs
-    };
-  } catch (err) {
-    return { ok: false, message: err.message };
-  }
-});
-
-ipcMain.handle("monitoring:services", async () => {
-  const { spawnSync } = require("node:child_process");
-  if (process.platform === "linux") {
-    const services = ["nginx", "sshd", "docker", "containerd"].map(getServiceStatus);
-    return { ok: true, services };
-  }
-  const services = [
-    { name: "AutoWin Studio", status: "active" },
-    getServiceStatusWindows("Winmgmt"),
-    getServiceStatusWindows("TermService"),
-    getServiceStatusWindows("EventLog"),
-    getServiceStatusWindows("Dnscache")
-  ];
-  return { ok: true, services };
-});
-
-function getCpuUsage() {
-  const osMod = require("node:os");
-  const cpus = osMod.cpus();
-  if (process.platform === "win32") {
-    try {
-      const result = spawnSync("powershell.exe", ["-NoProfile", "-Command",
-        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
-        "$p=(Get-Counter '\\Processor(_Total)\\% Processor Time' -SampleInterval 1 -MaxSamples 2);" +
-        "$p.CounterSamplesCookedValue | Select-Object -Last 1"
-      ], { encoding: "utf8", windowsHide: true, timeout: 8000 });
-      const val = parseFloat((result.stdout || "").trim());
-      if (Number.isFinite(val)) return { usage: Math.round(val * 100) / 100, cores: cpus.length, model: cpus[0]?.model || "", loadAvg: osMod.loadavg().map(v => Math.round(v * 100) / 100) };
-    } catch {}
-  }
-  // Linux fallback: read /proc/stat
-  try {
-    const readStat = () => { const l = fs.readFileSync("/proc/stat", "utf8").split("\n")[0].trim().split(/\s+/); const v = l.slice(1).map(Number); return { idle: v[3] + (v[4] || 0), total: v.reduce((s, x) => s + x, 0) }; };
-    const s1 = readStat();
-    const { execSync } = require("node:child_process");
-    execSync("sleep 0.2", { timeout: 1000 });
-    const s2 = readStat();
-    const td = s2.total - s1.total;
-    const id = s2.idle - s1.idle;
-    const usage = td > 0 ? Math.round(((td - id) / td) * 10000) / 100 : 0;
-    return { usage, cores: cpus.length, model: cpus[0]?.model || "", loadAvg: osMod.loadavg().map(v => Math.round(v * 100) / 100) };
-  } catch {}
-  return { usage: 0, cores: cpus.length, model: cpus[0]?.model || "", loadAvg: osMod.loadavg().map(v => Math.round(v * 100) / 100) };
-}
-
-function getMemoryInfo(osMod, fsMod) {
-  const total = osMod.totalmem();
-  const free = osMod.freemem();
-  let buffers = 0, cached = 0;
-  if (process.platform === "linux") {
-    try {
-      const meminfo = fsMod.readFileSync("/proc/meminfo", "utf8");
-      const gv = (k) => { const m = meminfo.match(new RegExp(`${k}:\\s+(\\d+)`)); return m ? Number(m[1]) * 1024 : 0; };
-      buffers = gv("Buffers"); cached = gv("Cached") + gv("SReclaimable");
-    } catch {}
-  }
-  const used = total - free - buffers - cached;
-  return { total, used: used > 0 ? used : total - free, free, buffers, cached, usagePercent: total > 0 ? Math.round((used > 0 ? used : total - free) / total * 10000) / 100 : 0 };
-}
-
-function getDiskInfo(spawnSyncFn) {
-  try {
-    if (process.platform === "win32") {
-      const r = spawnSyncFn("powershell.exe", ["-NoProfile", "-Command",
-        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
-        "Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID,Size,FreeSpace,FileSystem | ConvertTo-Json -Compress"
-      ], { encoding: "utf8", windowsHide: true, timeout: 5000 });
-      const parsed = JSON.parse(r.stdout || "[]");
-      const disks = (Array.isArray(parsed) ? parsed : [parsed]);
-      return disks.map(d => {
-        const size = Number(d.Size) || 0;
-        const free = Number(d.FreeSpace) || 0;
-        const used = size - free;
-        return { filesystem: d.DeviceID || "", size: formatBytes(size), used: formatBytes(used), available: formatBytes(free), usePercent: size > 0 ? Math.round(used / size * 100) + "%" : "0%", mount: d.DeviceID || "" };
-      });
-    }
-    const r = spawnSyncFn("df", ["-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"], { encoding: "utf8", timeout: 3000 });
-    if (r.status !== 0 || !r.stdout) return [];
-    return r.stdout.trim().split("\n").slice(1).map(line => {
-      const p = line.trim().split(/\s+/);
-      return { filesystem: p[0] || "", size: p[1] || "", used: p[2] || "", available: p[3] || "", usePercent: p[4] || "", mount: p[5] || "/" };
-    }).filter(d => d.mount);
-  } catch { return []; }
-}
-
-function getTopProcesses(spawnSyncFn) {
-  try {
-    if (process.platform === "win32") {
-      const r = spawnSyncFn("powershell.exe", ["-NoProfile", "-Command",
-        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;" +
-        "Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 20 Name,Id,CPU,WorkingSet64 | ConvertTo-Json -Compress"
-      ], { encoding: "utf8", windowsHide: true, timeout: 5000 });
-      const parsed = JSON.parse(r.stdout || "[]");
-      return (Array.isArray(parsed) ? parsed : [parsed]).map(p => ({
-        pid: p.Id, user: "", cpu: Math.round(Number(p.CPU || 0) * 100) / 100, mem: 0,
-        memMB: Math.round(Number(p.WorkingSet64 || 0) / 1024 / 1024),
-        command: p.Name || ""
-      }));
-    }
-    const r = spawnSyncFn("ps", ["aux", "--sort=-%mem"], { encoding: "utf8", timeout: 3000 });
-    if (!r.stdout) return [];
-    return r.stdout.trim().split("\n").slice(1, 21).map(line => {
-      const p = line.trim().split(/\s+/);
-      return { user: p[0] || "", pid: Number(p[1]) || 0, cpu: Number(p[2]) || 0, mem: Number(p[3]) || 0, command: p.slice(10).join(" ").slice(0, 120) || "" };
-    });
-  } catch { return []; }
-}
-
-function getServiceStatus(name) {
-  try {
-    const r = spawnSync("systemctl", ["is-active", name], { encoding: "utf8", timeout: 3000 });
-    const s = (r.stdout || "").trim();
-    return { name, status: ["active", "inactive", "failed"].includes(s) ? s : "unknown" };
-  } catch { return { name, status: "unknown" }; }
-}
-
-function getServiceStatusWindows(name) {
-  try {
-    const r = spawnSync("powershell.exe", ["-NoProfile", "-Command",
-      `(Get-Service -Name '${name}' -ErrorAction SilentlyContinue).Status.ToString()`
-    ], { encoding: "utf8", windowsHide: true, timeout: 3000 });
-    const s = (r.stdout || "").trim().toLowerCase();
-    return { name, status: s === "running" ? "active" : s === "stopped" ? "inactive" : "unknown" };
-  } catch { return { name, status: "unknown" }; }
-}
-
-function formatBytes(value) {
-  const bytes = Number(value || 0);
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${bytes} B`;
-}
 
 ipcMain.handle("project:saveScript", async (_event, payload) => {
   const locked = requireLicense();
@@ -1070,7 +929,6 @@ ipcMain.handle("project:saveScript", async (_event, payload) => {
 ipcMain.handle("recorder:start", async (_event, target) => {
   const locked = requireLicense();
   if (locked) return locked;
-  if (!isWindows()) return unsupportedOnLinux("录制");
   if (recorderProcess) return { ok: true, alreadyRunning: true };
 
   const args = [];
@@ -1116,8 +974,7 @@ ipcMain.handle("recorder:stop", async () => {
 
 ipcMain.handle("settings:get", async () => ({
   ...settings,
-  license: getLicenseState(),
-  platform: platformInfo()
+  license: getLicenseState()
 }));
 
 ipcMain.handle("settings:setTheme", async (_event, theme) => {
@@ -1128,8 +985,6 @@ ipcMain.handle("settings:setTheme", async (_event, theme) => {
 ipcMain.handle("license:activate", async (_event, key) => activateLicense(key));
 
 ipcMain.handle("license:get", async () => getLicenseState());
-
-ipcMain.handle("license:remove", async () => removeLicense());
 
 ipcMain.handle("logs:read", async () => readLogs());
 
@@ -1156,15 +1011,6 @@ ipcMain.handle("logs:export", async () => {
 ipcMain.handle("sandboxLog:read", async (_event, requestedPath) => {
   const locked = requireLicense({ text: "", path: requestedPath || "", defaultPath: defaultSandboxLogPath() });
   if (locked) return locked;
-  if (!isWindows()) {
-    return {
-      ...unsupportedOnLinux("Windows 沙箱日志分析"),
-      text: "",
-      path: requestedPath || "",
-      defaultPath: "",
-      error: "Linux/Ubuntu 首版暂不支持 Windows 沙箱日志分析。"
-    };
-  }
   const filePath = requestedPath === "__DEFAULT__" ? defaultSandboxLogPath() : requestedPath || settings.sandboxLogPath || defaultSandboxLogPath();
   settings.sandboxLogPath = filePath;
   saveSettings();
@@ -1174,15 +1020,6 @@ ipcMain.handle("sandboxLog:read", async (_event, requestedPath) => {
 ipcMain.handle("sandboxLog:select", async () => {
   const locked = requireLicense({ text: "", path: settings.sandboxLogPath || defaultSandboxLogPath(), defaultPath: defaultSandboxLogPath() });
   if (locked) return locked;
-  if (!isWindows()) {
-    return {
-      ...unsupportedOnLinux("Windows 沙箱日志分析"),
-      text: "",
-      path: "",
-      defaultPath: "",
-      error: "Linux/Ubuntu 首版暂不支持 Windows 沙箱日志分析。"
-    };
-  }
   const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
     title: "选择 Windows 沙箱 main.log",
     defaultPath: settings.sandboxLogPath || defaultSandboxLogPath(),
@@ -1198,175 +1035,6 @@ ipcMain.handle("sandboxLog:select", async () => {
   return readSandboxLog(filePaths[0]);
 });
 
-ipcMain.handle("configDecrypt:select", async () => {
-  const locked = requireLicense();
-  if (locked) return locked;
-  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
-    title: tr("openConfigDecrypt"),
-    defaultPath: app.getPath("downloads"),
-    filters: [
-      { name: "Config / Log", extensions: ["json", "conf", "txt", "sdp", "log"] },
-      { name: "All Files", extensions: ["*"] }
-    ],
-    properties: ["openFile"]
-  });
-  if (canceled || !filePaths?.[0]) return { ok: false, canceled: true };
-  return decryptFile(filePaths[0]);
-});
-
-ipcMain.handle("configDecrypt:decrypt", async (_event, filePath) => {
-  const locked = requireLicense();
-  if (locked) return locked;
-  return decryptFile(filePath);
-});
-
-ipcMain.handle("configDecrypt:save", async (_event, payload = {}) => {
-  const locked = requireLicense();
-  if (locked) return locked;
-  const defaultName = payload.sourcePath ? `${path.basename(payload.sourcePath)}.decrypt.txt` : "config-decrypt-result.txt";
-  const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-    title: tr("openConfigDecrypt"),
-    defaultPath: defaultName,
-    filters: [
-      { name: "Text", extensions: ["txt"] },
-      { name: "JSON", extensions: ["json"] },
-      { name: "All Files", extensions: ["*"] }
-    ]
-  });
-  if (canceled || !filePath) return { ok: false, canceled: true };
-  fs.writeFileSync(filePath, payload.text || "", "utf8");
-  return { ok: true, path: filePath, url: pathToFileURL(filePath).toString() };
-});
-
-function writeHelmChartTemp(files = {}) {
-  const chartDir = path.join(app.getPath("temp"), `autowin-helm-${Date.now()}-${Math.random().toString(16).slice(2)}`);
-  fs.mkdirSync(chartDir, { recursive: true });
-  for (const [relativePath, content] of Object.entries(files)) {
-    const safeParts = String(relativePath)
-      .split(/[\\/]+/)
-      .filter((part) => part && part !== "." && part !== "..");
-    if (!safeParts.length) continue;
-    const targetPath = path.join(chartDir, ...safeParts);
-    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-    fs.writeFileSync(targetPath, String(content || ""), "utf8");
-  }
-  return chartDir;
-}
-
-function decodeProcessOutput(value) {
-  if (!value) return "";
-  if (typeof value === "string") return value;
-  const buffer = Buffer.isBuffer(value) ? value : Buffer.from(value);
-  const encodings = process.platform === "win32" ? ["utf-8", "gb18030", "gbk"] : ["utf-8"];
-  for (const encoding of encodings) {
-    try {
-      return new TextDecoder(encoding, { fatal: true }).decode(buffer);
-    } catch {
-      // Try the next likely console encoding.
-    }
-  }
-  return buffer.toString("utf8");
-}
-
-function runHelm(args, cwd) {
-  const helmCommand = resolveExecutable("helm");
-  if (!helmCommand) {
-    return {
-      ok: false,
-      exitCode: -1,
-      stdout: "",
-      stderr: "未找到 helm 命令。",
-      output: "未找到 helm 命令。请先安装 Helm，并确认 helm 已加入系统 PATH。Windows 可安装后重新打开本软件；Ubuntu 可执行：sudo apt install helm 或按 Helm 官方方式安装。"
-    };
-  }
-  const result = spawnSync(helmCommand, args, {
-    cwd,
-    encoding: "buffer",
-    shell: false,
-    windowsHide: true,
-    timeout: 60000
-  });
-  if (result.error) {
-    const message = result.error.code === "ETIMEDOUT" ? "Helm 命令执行超时。" : result.error.message;
-    return {
-      ok: false,
-      exitCode: -1,
-      stdout: "",
-      stderr: message,
-      output: message
-    };
-  }
-  const stdout = decodeProcessOutput(result.stdout);
-  const stderr = decodeProcessOutput(result.stderr);
-  return {
-    ok: result.status === 0,
-    exitCode: result.status ?? 0,
-    stdout,
-    stderr,
-    output: `${stdout}${stderr ? `\n${stderr}` : ""}`.trim()
-  };
-}
-
-ipcMain.handle("helm:selectYaml", async () => {
-  const locked = requireLicense();
-  if (locked) return locked;
-  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
-    title: "选择 Kubernetes YAML",
-    defaultPath: app.getPath("documents"),
-    filters: [
-      { name: "Kubernetes YAML", extensions: ["yaml", "yml"] },
-      { name: "All Files", extensions: ["*"] }
-    ],
-    properties: ["openFile"]
-  });
-  if (canceled || !filePaths?.[0]) return { ok: false, canceled: true };
-  const filePath = filePaths[0];
-  return {
-    ok: true,
-    path: filePath,
-    name: path.basename(filePath),
-    text: fs.readFileSync(filePath, "utf8")
-  };
-});
-
-ipcMain.handle("helm:run", async (_event, payload = {}) => {
-  const locked = requireLicense();
-  if (locked) return locked;
-  const command = ["lint", "template", "package"].includes(payload.command) ? payload.command : "lint";
-  const chartDir = writeHelmChartTemp(payload.files || {});
-  const releaseName = String(payload.releaseName || "preview").replace(/[^a-zA-Z0-9-]/g, "-") || "preview";
-  const requestedValues = String(payload.valuesFile || "").replace(/[\\/]/g, "");
-  const valuesFile = /^values(?:-[a-z0-9-]+)?\.yaml$/i.test(requestedValues) ? path.join(chartDir, requestedValues) : "";
-  const valuesArgs = valuesFile && fs.existsSync(valuesFile) ? ["-f", valuesFile] : [];
-  let args;
-  let packageFiles = [];
-
-  if (command === "lint") {
-    args = ["lint", chartDir, ...valuesArgs];
-  } else if (command === "template") {
-    args = ["template", releaseName, chartDir, ...valuesArgs];
-  } else {
-    const destination = path.join(app.getPath("temp"), `autowin-helm-packages-${Date.now()}`);
-    fs.mkdirSync(destination, { recursive: true });
-    args = ["package", chartDir, "--destination", destination];
-  }
-
-  const result = runHelm(args, chartDir);
-  const packageDir = args?.[args.indexOf("--destination") + 1];
-  if (command === "package" && packageDir && fs.existsSync(packageDir)) {
-    packageFiles = fs.readdirSync(packageDir)
-      .filter((file) => file.endsWith(".tgz"))
-      .map((file) => path.join(packageDir, file));
-  }
-  return {
-    ...result,
-    command: `helm ${args.join(" ")}`,
-    chartDir,
-    packageFiles,
-    message: result.ok ? "Helm 命令执行完成" : "Helm 命令执行失败，请确认本机已安装 helm 并加入 PATH"
-  };
-});
-
 ipcMain.handle("language:set", async (_event, language) => {
   setLanguage(language);
   return settings;
@@ -1378,9 +1046,61 @@ ipcMain.handle("app:info", async () => ({
   appId: APP_ID,
   userData: app.getPath("userData"),
   iconPath: getAppIconPath() || "",
-  platform: platformInfo(),
+  platform: {
+    platform: process.platform,
+    arch: process.arch,
+    release: require("node:os").release(),
+    isLinux: process.platform === "linux",
+    isWindows: process.platform === "win32"
+  },
   license: getLicenseState()
 }));
+
+ipcMain.handle("packager:defaults", async () => ({
+  productName: "AutoWin Studio",
+  appId: APP_ID,
+  version: app.getVersion(),
+  platform: process.platform === "linux" ? "linux" : "win",
+  output: "release"
+}));
+
+ipcMain.handle("packager:branches", async () => ({
+  branches: getPackagerBranches(),
+  current: getCurrentPackagerBranch(),
+  hasChanges: hasPackagerChanges()
+}));
+
+ipcMain.handle("packager:status", async () => {
+  if (!activePackagerBuild) return { idle: true };
+  return {
+    idle: false,
+    id: activePackagerBuild.id,
+    type: activePackagerBuild.type,
+    config: activePackagerBuild.config,
+    startTime: activePackagerBuild.startTime,
+    elapsedMs: Date.now() - activePackagerBuild.startTime
+  };
+});
+
+ipcMain.handle("packager:build-electron", async (_event, config) => startPackagerProcess("electron", config));
+ipcMain.handle("packager:build-web", async (_event, config) => startPackagerProcess("web", config));
+
+ipcMain.handle("packager:cancel", async (_event, buildId) => {
+  if (!activePackagerBuild || activePackagerBuild.id !== buildId) return { ok: false, message: "无匹配的构建任务" };
+  try {
+    activePackagerBuild.child.kill("SIGTERM");
+  } catch {}
+  if (activePackagerBuild.branchSwitched) switchPackagerBranch(activePackagerBuild.originalBranch);
+  activePackagerBuild = null;
+  sendPackagerEvent({ type: "error", message: "构建已被用户取消" });
+  return { ok: true };
+});
+
+ipcMain.handle("packager:open-artifact", async (_event, fullPath) => {
+  if (!fullPath || !fs.existsSync(fullPath)) return { ok: false, message: "文件不存在" };
+  const result = await shell.openPath(fullPath);
+  return result ? { ok: false, message: result } : { ok: true };
+});
 
 ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
   const locked = requireLicense();
@@ -1389,9 +1109,8 @@ ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
   const engine = payload.engine || "default";
   if (!url) return { ok: false, message: "URL is required." };
   try {
-    if (engine === "firefox") return launchBrowser(isWindows() ? ["firefox.exe"] : ["firefox", "firefox-esr"], url);
+    if (engine === "firefox") return launchBrowser(["firefox.exe"], url);
     if (engine === "ie") {
-      if (!isWindows()) return { ok: false, message: "IE 仅 Windows 可用，Linux/Ubuntu 请使用 Chromium、Chrome 或 Firefox。" };
       return launchBrowser(
         [
           path.join(process.env.ProgramFiles || "", "Internet Explorer", "iexplore.exe"),
@@ -1403,13 +1122,11 @@ ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
     }
     if (engine === "chrome") {
       return launchBrowser(
-        isWindows()
-          ? [
-              path.join(process.env.ProgramFiles || "", "Google", "Chrome", "Application", "chrome.exe"),
-              path.join(process.env["ProgramFiles(x86)"] || "", "Google", "Chrome", "Application", "chrome.exe"),
-              "chrome.exe"
-            ]
-          : ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"],
+        [
+          path.join(process.env.ProgramFiles || "", "Google", "Chrome", "Application", "chrome.exe"),
+          path.join(process.env["ProgramFiles(x86)"] || "", "Google", "Chrome", "Application", "chrome.exe"),
+          "chrome.exe"
+        ],
         url
       );
     }
@@ -1418,12 +1135,6 @@ ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
   } catch (error) {
     return { ok: false, message: error.message };
   }
-});
-
-registerNetToolsHandlers({
-  ipcMain,
-  shell,
-  getMainWindow: () => mainWindow
 });
 
 app.setName("AutoWin Studio");
@@ -1540,11 +1251,9 @@ function resolveExecutable(candidate) {
   if (candidate.includes(":") || candidate.includes("\\") || candidate.includes("/")) {
     return fs.existsSync(candidate) ? candidate : "";
   }
-  const lookup = process.platform === "win32"
-    ? spawnSync("where", [candidate], { encoding: "buffer", windowsHide: true })
-    : spawnSync("sh", ["-lc", `command -v ${candidate}`], { encoding: "buffer" });
-  if (lookup.status !== 0) return "";
-  return decodeProcessOutput(lookup.stdout).split(/\r?\n/).find(Boolean) || "";
+  const where = spawnSync("where", [candidate], { encoding: "utf8", windowsHide: true });
+  if (where.status !== 0) return "";
+  return where.stdout.split(/\r?\n/).find(Boolean) || "";
 }
 
 app.on("window-all-closed", () => {

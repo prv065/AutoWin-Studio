@@ -343,6 +343,34 @@ const i18n = {
     aboutFeatureAgent: "Fixed left navigation, Home weather, theme support, and unified suite search.",
     close: "Close",
     runDoctorFromHelp: "Check Runtime",
+    navMonitorServer: "Server Monitor",
+    navPackager: "Packager",
+    packagerTitle: "Visual Packager",
+    packagerDesc: "Build Electron desktop installers or web server deployment bundles",
+    packagerTabElectron: "Electron Desktop",
+    packagerTabWeb: "Web Server",
+    packagerBasicInfo: "Basic Info",
+    packagerProductName: "Product Name",
+    packagerProductNameHint: "Output artifact names include this product name",
+    packagerAppId: "App ID",
+    packagerPlatform: "Target Platform",
+    packagerPlatformHint: "Windows outputs setup/portable; Linux outputs AppImage/deb.",
+    packagerVersion: "Version",
+    packagerBranch: "Source Branch",
+    packagerBranchHint: "The build will switch to this branch",
+    packagerOutputConfig: "Output Config",
+    packagerOutputDir: "Output Directory",
+    packagerOutputDirHint: "Relative or absolute path is supported",
+    packagerTargets: "Artifacts",
+    packagerAdvanced: "Advanced",
+    packagerSkipPython: "Skip Python runtime preparation",
+    packagerRefreshPython: "Force refresh Python runtime",
+    packagerWebConfig: "Web Bundle Config",
+    packagerWebNote: "The web bundle packs src/server, src/renderer, src/shared, deploy and related files into a Linux x64 tar.gz.",
+    packagerStartBuild: "Start Build",
+    packagerCancelBuild: "Cancel Build",
+    packagerBuildLog: "Build Log",
+    packagerArtifacts: "Artifacts",
     startUsing: "Start",
     idle: "Idle",
     ready: "Ready",
@@ -903,6 +931,10 @@ function isDesktopAutomationAvailable() {
   return isWindowsPlatform();
 }
 
+function isPackagerGuiMode() {
+  return window.location.hash === "#packager" || window.__AUTOWIN_PACKAGER_GUI__ === true;
+}
+
 function desktopAutomationUnavailableMessage() {
   return isLinuxPlatform() ? t("linuxDesktopAutomationUnavailable") : "";
 }
@@ -947,11 +979,13 @@ function closeAppMenus() {
 }
 
 function openNetToolsFromMenu(toolId = "dashboard") {
+  if (!requireLicenseForNavigation()) return;
   switchView("nettools");
   window.dispatchEvent(new CustomEvent("autowin:open-nettools", { detail: toolId }));
 }
 
 function openTestToolsFromMenu(value = "dashboard") {
+  if (!requireLicenseForNavigation()) return;
   if (["json", "sql", "password", "crypto"].includes(value)) {
     state.testTools.active = value;
     switchView("testtools");
@@ -975,6 +1009,7 @@ function openTestToolsFromMenu(value = "dashboard") {
 }
 
 function openOpsToolsFromMenu(value = "dashboard") {
+  if (!requireLicenseForNavigation()) return;
   if (value === "sandboxLogs" || value === "configDecrypt") {
     switchView(value);
     if (value === "sandboxLogs" && isLinuxPlatform()) {
@@ -2885,6 +2920,15 @@ async function handleAppMenuAction(action, value) {
   }
 }
 
+
+function requireLicenseForNavigation() {
+  if (state.license?.activated) return true;
+  renderWarnings([t("activationRequired")]);
+  setStatus("ready", "activationRequired", false);
+  openLicenseDialog(t("activationRequired"));
+  return false;
+}
+
 function currentTestName() {
   const title = state.target?.title || "autowin_test";
   return title
@@ -2956,10 +3000,44 @@ function renderLicense() {
 }
 
 function applyLicenseGate() {
+  if (isPackagerGuiMode()) {
+    document.body.classList.remove("license-locked");
+    return;
+  }
   const activated = Boolean(state.license?.activated);
   const desktopAvailable = isDesktopAutomationAvailable();
   const sandboxAvailable = isWindowsPlatform();
   document.body.classList.toggle("license-locked", !activated);
+
+  const navItems = Array.from(document.querySelectorAll(".nav-item"));
+  navItems.forEach((item) => {
+    const isHome = item.dataset.view === "home";
+    const locked = !activated && !isHome;
+    item.classList.toggle("license-nav-locked", locked);
+    item.style.opacity = locked ? "0.5" : "";
+    item.style.cursor = locked ? "not-allowed" : "";
+    item.title = locked ? t("activationRequired") : "";
+  });
+
+  document.querySelectorAll("[data-home-view], [data-home-nettools]").forEach((item) => {
+    const locked = !activated;
+    item.classList.toggle("license-nav-locked", locked);
+    item.style.opacity = locked ? "0.5" : "";
+    item.style.cursor = locked ? "not-allowed" : "";
+    item.title = locked ? t("activationRequired") : "";
+  });
+
+  if (!activated) {
+    const homeView = document.querySelector("#homeView");
+    if (homeView && !homeView.classList.contains("active")) {
+      document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
+      homeView.classList.add("active");
+      document.querySelectorAll(".nav-item").forEach((item) => {
+        item.classList.toggle("active", item.dataset.view === "home");
+      });
+      if (els.workspaceTopbar) els.workspaceTopbar.classList.add("hidden");
+    }
+  }
   const gatedNodes = [
     els.refreshWindows,
     els.inspectTarget,
@@ -3082,7 +3160,7 @@ function renderPackagerArtifacts(files, outputDir) {
     return `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--line);">
         <code>${escapeHtml(fileName)}</code>
-        <button class="secondary compact" data-packager-download="${escapeAttr(fileName)}">下载</button>
+        <button class="secondary compact" data-packager-download="${escapeAttr(fullPath)}">打开</button>
       </div>
     `;
   }).join("");
@@ -3106,7 +3184,7 @@ function startPackagerElapsed() {
 
 function setPackagerBuilding(isBuilding) {
   state.packager.building = Boolean(isBuilding);
-  if (els.pkgStartBuild) els.pkgStartBuild.disabled = !state.license?.activated || state.packager.building;
+  if (els.pkgStartBuild) els.pkgStartBuild.disabled = (!state.license?.activated && !isPackagerGuiMode()) || state.packager.building;
   if (els.pkgCancelBuild) {
     els.pkgCancelBuild.style.display = state.packager.building ? "" : "none";
     els.pkgCancelBuild.disabled = !state.packager.building;
@@ -3205,7 +3283,7 @@ async function loadPackagerBranches() {
 }
 
 async function startPackagerBuild() {
-  if (!state.license?.activated) {
+  if (!state.license?.activated && !isPackagerGuiMode()) {
     openLicenseDialog(t("activationRequired"));
     return;
   }
@@ -3260,9 +3338,11 @@ async function cancelPackagerBuild() {
 }
 
 function downloadPackagerArtifact(fileName) {
-  const outputDir = state.packager.artifactsOutputDir || (els.pkgOutputDir?.value || "release");
-  const url = `/api/packager/artifacts/${encodeURIComponent(fileName)}?output=${encodeURIComponent(outputDir)}`;
-  window.open(url, "_blank");
+  if (typeof api.openPackagerArtifact === "function") {
+    api.openPackagerArtifact(fileName);
+    return;
+  }
+  appendPackagerLog("当前运行环境不支持打开打包产物。");
 }
 
 function updatePackagerTargetsByPlatform() {
@@ -4084,6 +4164,13 @@ function formatBytes(value) {
 }
 
 function switchView(viewName) {
+  if (viewName === "packager" && window.__AUTOWIN_WEB_EDITION__) {
+    viewName = "home";
+  }
+  if (viewName !== "home" && viewName !== "packager" && !state.license?.activated) {
+    requireLicenseForNavigation();
+    return;
+  }
   const nextView = document.querySelector(`#${viewName}View`);
   if (!nextView) return;
   const suiteNavView = {
@@ -4108,6 +4195,7 @@ function switchView(viewName) {
   if (viewName === "opstools") renderOpsTools();
   if (viewName === "sandboxLogs") refreshSandboxLog();
   if (viewName === "monitorServer") { if (typeof initServerMonitor === "function") initServerMonitor(); }
+  if (viewName === "packager") initPackager();
   if (viewName === "doctor") {
     if (monitorTimer) clearInterval(monitorTimer);
     refreshMonitor();
@@ -4477,7 +4565,14 @@ els.licenseOverlay.addEventListener("click", (event) => {
   if (event.target === els.licenseOverlay) closeLicenseDialog();
 });
 document.querySelectorAll(".nav-item").forEach((item) => {
-  item.addEventListener("click", () => switchView(item.dataset.view));
+  item.addEventListener("click", () => {
+    const view = item.dataset.view;
+    if (view !== "home" && !state.license?.activated) {
+      requireLicenseForNavigation();
+      return;
+    }
+    switchView(view);
+  });
 });
 document.querySelector("#packagerTabs")?.addEventListener("click", (event) => {
   const tabButton = event.target.closest("[data-packager-tab]");
@@ -4509,11 +4604,13 @@ document.querySelector("#homeView")?.addEventListener("click", (event) => {
   }
   const viewButton = event.target.closest("[data-home-view]");
   if (viewButton) {
+    if (!requireLicenseForNavigation()) return;
     switchView(viewButton.dataset.homeView);
     return;
   }
   const nettoolsButton = event.target.closest("[data-home-nettools]");
   if (nettoolsButton) {
+    if (!requireLicenseForNavigation()) return;
     openNetToolsFromMenu(nettoolsButton.dataset.homeNettools || "dashboard");
   }
 });
@@ -4954,6 +5051,11 @@ async function bootstrap() {
   renderPlaywrightSnippet();
   if (window.__AUTOWIN_WEB_EDITION__) {
     document.querySelectorAll(".nav-monitor-server").forEach((el) => { el.style.display = ""; });
+  }
+  if (isPackagerGuiMode()) {
+    state.license = { ...(state.license || {}), activated: true };
+    switchView("packager");
+    applyLicenseGate();
   }
 }
 

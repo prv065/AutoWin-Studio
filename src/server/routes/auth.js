@@ -49,7 +49,6 @@ function createAuthMiddleware({ dataDir, loadSettings, log }) {
     if (req.path.startsWith("/api/license")) return next();
     // Skip auth for monitoring (health check)
     if (req.path === "/api/monitoring/services" || req.path === "/api/monitoring/system") return next();
-
     const settings = loadSettings();
     const licensed = settings.license && settings.license.activated;
     if (!licensed) {
@@ -57,9 +56,10 @@ function createAuthMiddleware({ dataDir, loadSettings, log }) {
     }
 
     const storedToken = loadToken(dataDir);
+    const cookieToken = req.cookies && req.cookies.autowin_token;
+
     if (!storedToken || !storedToken.token) return next();
 
-    const cookieToken = req.cookies && req.cookies.autowin_token;
     if (cookieToken && cookieToken === storedToken.token) return next();
 
     // Token mismatch - allow but flag for re-auth

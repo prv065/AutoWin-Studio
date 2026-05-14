@@ -72,17 +72,24 @@ function logsPath() {
   return path.join(DATA_DIR, "server.log");
 }
 
+function patchIndexHtml(html) {
+  let body = String(html || "");
+  if (!body.includes('src="/web-bridge.js"')) {
+    body = body.replace(
+      "</head>",
+      '<link rel="icon" href="/favicon.ico" />\n<script src="/web-bridge.js"></script>\n</head>'
+    );
+  }
+  body = body.replace(/<title>.*?<\/title>/, "<title>AutoWin Studio</title>");
+  body = body.replace(/<webview[^>]*>[\s\S]*?<\/webview>/gi, '<div id="webviewFallback" style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-secondary);font-size:14px;">Web 版不支持内嵌浏览器，请使用外部浏览器按钮</div>');
+  body = body.replace(/<option[^>]*value="ie"[^>]*>.*?<\/option>/gi, "");
+  return body;
+}
 function htmlMiddleware(req, res, next) {
   const originalSend = res.send.bind(res);
   res.send = function (body) {
-    if (typeof body === "string" && body.includes("<!DOCTYPE") && req.path === "/index.html" || req.path === "/") {
-      body = body.replace(
-        "</head>",
-        '<link rel="icon" href="/favicon.ico" />\n<script src="/web-bridge.js"></script>\n</head>'
-      );
-      body = body.replace(/<title>.*?<\/title>/, "<title>AutoWin Studio</title>");
-      body = body.replace(/<webview[^>]*>[\s\S]*?<\/webview>/gi, '<div id="webviewFallback" style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-secondary);font-size:14px;">Web 版不支持内嵌浏览器，请使用外部浏览器按钮</div>');
-      body = body.replace(/<option[^>]*value="ie"[^>]*>.*?<\/option>/gi, "");
+    if (typeof body === "string" && body.includes("<!DOCTYPE") && (req.path === "/index.html" || req.path === "/")) {
+      body = patchIndexHtml(body);
       res.set("Content-Type", "text/html; charset=utf-8");
     }
     return originalSend(body);
@@ -92,7 +99,7 @@ function htmlMiddleware(req, res, next) {
 
 // Static files with HTML injection
 app.use(htmlMiddleware);
-app.use(express.static(RENDERER_DIR));
+app.use(express.static(RENDERER_DIR, { index: false }));
 app.use("/web-bridge.js", express.static(path.join(__dirname, "web-bridge.js")));
 
 // Serve favicon from logo-redesign directory
@@ -108,23 +115,28 @@ for (const fp of faviconPaths) {
   }
 }
 
-// Serve index.html for root path
-app.get("/", (req, res) => {
-  res.sendFile(path.join(RENDERER_DIR, "index.html"));
+// Serve patched index.html for root and index path
+app.get(["/", "/index.html"], (req, res) => {
+  try {
+    const indexFile = path.join(RENDERER_DIR, "index.html");
+    const html = fs.readFileSync(indexFile, "utf8");
+    res.type("html").send(patchIndexHtml(html));
+  } catch (error) {
+    log("ERROR", `Failed to serve index.html: ${error.message}`);
+    res.status(500).send("Internal Server Error");
+  }
 });
 
 // API routes
 const { createApiRouter } = require("./routes/api");
 const { createAuthMiddleware, createAuthRouter } = require("./routes/auth");
 const { createMonitoringRouter } = require("./routes/monitoring");
-const { createPackagerRouter } = require("./routes/packager");
 
 const authMiddleware = createAuthMiddleware({ dataDir: DATA_DIR, loadSettings, saveSettings, log });
 app.use("/api/license", createAuthRouter({ dataDir: DATA_DIR, loadSettings, saveSettings, log }));
 app.use("/api", authMiddleware);
 app.use("/api", createApiRouter({ dataDir: DATA_DIR, loadSettings, saveSettings, logsPath, log, loadVersionInfo }));
 app.use("/api/monitoring", createMonitoringRouter({ log }));
-app.use("/api/packager", createPackagerRouter({ dataDir: DATA_DIR, loadSettings, loadVersionInfo, log, rootDir: path.resolve(__dirname, "..", "..") }));
 
 // Start server
 ensureDataDir();

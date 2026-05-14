@@ -309,7 +309,6 @@
           <div class="nt-search-wrap">
             <input id="ntGlobalSearch" class="nt-search" placeholder="搜索工具..." value="${attr(state.globalSearch)}" />
           </div>
-          <span class="nt-pill nt-clock" id="ntClock">--:--:--</span>
         </header>
         <div class="nt-content" id="ntContent"></div>
       </main>
@@ -1213,15 +1212,6 @@
     root.classList.toggle("nt-light", theme === "light" || (theme === "system" && systemLight));
   }
 
-  function startClock() {
-    const tick = () => {
-      const clock = root.querySelector("#ntClock");
-      if (clock) clock.textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
-    };
-    tick();
-    setInterval(tick, 1000);
-  }
-
   function updatePingDom() {
     const stats = root.querySelector("#ntPingStats");
     const lines = root.querySelector("#ntPingLines");
@@ -1673,5 +1663,4 @@
 
   renderShell();
   setTool("dashboard");
-  startClock();
 })();

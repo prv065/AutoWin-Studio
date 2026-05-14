@@ -1,69 +1,44 @@
-# AutoWin Studio 发布说明
+# 发布说明
 
-## 1.1.1
+## 当前状态
 
-发布日期：2026-04-29
+文档对应 2026-05-14 的最新代码状态，产品形态明确为：
 
-### 新增
+- Windows 桌面版
+- Ubuntu 桌面版
+- Web 服务端版
+- 本地图形化打包工具（`npm run packagerGUI`）
 
-- `配置文件解密` 增加拖拽上传区域。
-- 保留 `选择文件` 按钮，形成按钮上传和拖拽上传两种方式。
-- 拖入文件后自动解析并展示解密结果。
+## 本次关键调整
 
-## 1.1.0
+- Web 服务端不再提供打包工具入口，也不再暴露 `/api/packager`。
+- 本地代码环境新增 `npm run packagerGUI`，用于打开图形化打包工具。
+- 图形化打包工具支持 Electron 桌面包和 Web 服务端 tar.gz 包。
+- 命令行新增 `npm run dist:web` 生成 Web 服务端部署包。
+- Web 服务端部署包内包含 `deploy/install.sh` 和 `deploy/install-interactive.sh`。
+- README 增加 Windows、Ubuntu、Web 三端详细功能矩阵。
+- docs 增加 Windows、Ubuntu、Web 三份独立用户手册。
 
-发布日期：2026-04-29
+## 已有修复
 
-### 新增
+- Web 端日志页兼容 `/api/logs` 的 `content` 字段。
+- NetTools 顶部时间组件已全平台移除。
+- 运行状态页补齐 i18n key。
+- 服务状态文本中文化。
+- 进程表头 `MEM%` 改为 `内存%`。
+- 激活策略恢复为 Web 服务端全局激活。
 
-- 新增 `配置文件解密` 菜单。
-- 集成 njzzy-toolbox 的配置/缓存文件解密能力。
-- 支持 local.conf、*.json、*.txt、*.sdp 和普通日志文本。
-- 解密结果支持复制和另存。
+## 打包相关变更
 
-### 调整
+- `npm run packagerGUI`：打开桌面图形化打包工具。
+- `npm run dist`：命令行构建桌面包。
+- `npm run dist:skip-python`：跳过 Python 运行时准备构建桌面包。
+- `npm run dist:web`：构建 `autowin-studio-server-<version>-linux-x64.tar.gz`。
+- Web 服务端只负责运行产品，不承担打包职责。
 
-- 更新用户手册和功能介绍。
+## 回归建议
 
-## 1.0.0
-
-发布日期：2026-04-28
-
-## 发布定位
-
-AutoWin Studio 1.0.0 是第一个正式发布版本，提供 Windows 桌面应用自动化测试 IDE 的完整基础闭环：目标窗口识别、元素检查、操作录制、代码生成、日志分析、浏览器调试、agent 协作与 exe 打包。
-
-## 新增与优化
-
-- 发布正式版本号 `1.0.0`。
-- 左侧导航精简，移除侧边栏主题设置和测试名称输入。
-- 测试名称改为根据目标窗口自动生成，减少手动配置。
-- 顶部菜单保留主题切换，支持浅色、深色、跟随系统。
-- 增加离线密钥生成器和注册激活流程。
-- 帮助菜单增加 `注册密钥`。
-- 新增用户手册、功能介绍、发布说明。
-
-## 打包产物
-
-- `release/AutoWin Studio-1.0.0-x64-setup.exe`
-- `release/AutoWin Studio-1.0.0-x64-portable.exe`
-
-## 密钥生成
-
-生成一年有效期密钥：
-
-```powershell
-npm run license:generate -- --plan PRO --days 365
-```
-
-生成永久密钥：
-
-```powershell
-npm run license:generate -- --plan PRO --permanent
-```
-
-## 已知限制
-
-- 复杂自绘控件、远程桌面、虚拟化小桌面中的元素可能只能回退到坐标或视觉定位。
-- OCR 和图像识别 provider 需要后续继续扩展。
-- 当前离线授权不是强商业防破解方案，正式商业化建议增加机器码绑定和服务端授权。
+- Windows 桌面版：窗口识别、元素拾取、录制、脚本生成、日志导出。
+- Ubuntu 桌面版：NetTools、OpstTools、Helm、运行状态、日志。
+- Web 服务端：激活、日志、NetTools、OpstTools、运行状态、无打包入口。
+- 打包工具：Electron 包、Web tar.gz 包、构建日志、产物打开。

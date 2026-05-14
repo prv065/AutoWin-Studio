@@ -1,18 +1,97 @@
-﻿const path = require("node:path");
-const WebPackager = require("./WebPackager");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
 
-const ROOT = path.join(__dirname, "..");
+const ROOT = path.resolve(__dirname, "..");
 
-const options = JSON.parse(process.argv[2] || "{}");
-
-try {
-  const packager = new WebPackager({
-    rootDir: ROOT,
-    ...options
-  });
-  packager.package();
-  process.exit(0);
-} catch (err) {
-  console.error("Web 打包失败:", err.message);
-  process.exit(1);
+function readConfig() {
+  const raw = process.argv[2] || "";
+  if (!raw || raw.startsWith("--")) {
+    const config = {};
+    for (let index = 2; index < process.argv.length; index += 1) {
+      const arg = process.argv[index];
+      const next = () => process.argv[++index] || "";
+      if (arg === "--version") config.version = next();
+      else if (arg === "--product-name" || arg === "--productName") config.productName = next();
+      else if (arg === "--output") config.output = next();
+    }
+    return config;
+  }
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`Invalid web package config: ${error.message}`);
+  }
 }
+
+function packageName(value) {
+  return String(value || "autowin-studio-server")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "autowin-studio-server";
+}
+
+function copyTree(source, target) {
+  if (!fs.existsSync(source)) return;
+  const stat = fs.statSync(source);
+  if (stat.isDirectory()) {
+    fs.mkdirSync(target, { recursive: true });
+    for (const entry of fs.readdirSync(source)) {
+      copyTree(path.join(source, entry), path.join(target, entry));
+    }
+    return;
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.copyFileSync(source, target);
+}
+
+function run(command, args, cwd) {
+  const result = spawnSync(command, args, {
+    cwd,
+    stdio: "inherit",
+    windowsHide: true
+  });
+  if (result.status !== 0) {
+    throw new Error(`${command} ${args.join(" ")} failed with code ${result.status}`);
+  }
+}
+
+function main() {
+  const config = readConfig();
+  const productName = packageName(config.productName);
+  const version = String(config.version || "1.0.0").trim() || "1.0.0";
+  const outputDir = path.resolve(ROOT, config.output || "release");
+  const packageDirName = `${productName}-${version}-linux-x64`;
+  const stagingRoot = path.join(outputDir, ".web-staging");
+  const stagingDir = path.join(stagingRoot, packageDirName);
+  const artifact = path.join(outputDir, `${packageDirName}.tar.gz`);
+
+  fs.rmSync(stagingDir, { recursive: true, force: true });
+  fs.mkdirSync(stagingDir, { recursive: true });
+  fs.mkdirSync(outputDir, { recursive: true });
+
+  for (const dir of ["src/server", "src/renderer", "src/shared", "deploy"]) {
+    copyTree(path.join(ROOT, dir), path.join(stagingDir, dir));
+  }
+
+  for (const file of ["package.json", "package-lock.json", "README.md", "app-icon.ico", "requirements.txt"]) {
+    copyTree(path.join(ROOT, file), path.join(stagingDir, file));
+  }
+
+  fs.writeFileSync(
+    path.join(stagingDir, "version.txt"),
+    [`version=${version}`, `buildTime=${new Date().toISOString()}`].join("\n") + "\n",
+    "utf8"
+  );
+
+  fs.rmSync(artifact, { force: true });
+  if (process.platform === "win32") {
+    run("tar", ["-czf", artifact, "-C", stagingRoot, packageDirName], ROOT);
+  } else {
+    run("tar", ["-czf", artifact, "-C", stagingRoot, packageDirName], ROOT);
+  }
+  console.log(`Web server package created: ${artifact}`);
+}
+
+main();

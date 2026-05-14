@@ -41,6 +41,13 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   removeLicense: () => ipcRenderer.invoke("license:remove"),
   startRecorder: (target) => ipcRenderer.invoke("recorder:start", target),
   stopRecorder: () => ipcRenderer.invoke("recorder:stop"),
+  getPackagerDefaults: () => ipcRenderer.invoke("packager:defaults"),
+  getPackagerBranches: () => ipcRenderer.invoke("packager:branches"),
+  getPackagerStatus: () => ipcRenderer.invoke("packager:status"),
+  startElectronBuild: (config) => ipcRenderer.invoke("packager:build-electron", config),
+  startWebBuild: (config) => ipcRenderer.invoke("packager:build-web", config),
+  cancelBuild: (buildId) => ipcRenderer.invoke("packager:cancel", buildId),
+  openPackagerArtifact: (fullPath) => ipcRenderer.invoke("packager:open-artifact", fullPath),
   onLanguageChanged: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("language:changed", listener);
@@ -90,5 +97,10 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
     const listener = () => callback();
     ipcRenderer.on("recorder:stopped", listener);
     return () => ipcRenderer.removeListener("recorder:stopped", listener);
+  },
+  onBuildLog: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("packager:build-event", listener);
+    return () => ipcRenderer.removeListener("packager:build-event", listener);
   }
 });
