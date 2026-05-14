@@ -58,6 +58,70 @@ check_command() {
   fi
 }
 
+auto_install_nodejs() {
+  local OS_ID=$(grep '^ID=' /etc/os-release 2>/dev/null | cut -d'"' -f2 || echo "unknown")
+  info "正在自动安装 Node.js >= 18 ..."
+
+  case "$OS_ID" in
+    ubuntu|debian)
+      apt-get update -qq && \
+      apt-get install -y -qq curl gnupg ca-certificates && \
+      curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
+      apt-get install -y -qq nodejs
+      ;;
+    centos|rhel|rocky|alma)
+      yum install -y -q curl && \
+      curl -fsSL https://rpm.nodesource.com/setup_20.x | bash - && \
+      yum install -y -q nodejs
+      ;;
+    fedora)
+      dnf install -y -q curl && \
+      dnf module enable -y nodejs:20 && \
+      dnf install -y -q nodejs
+      ;;
+    *)
+      err "不支持的操作系统: ${OS_ID}，请手动安装 Node.js >= 18"
+      return 1
+      ;;
+  esac
+
+  if command -v node >/dev/null 2>&1; then
+    NODE_VER=$(node --version 2>/dev/null | sed 's/^v//')
+    ok "Node.js 自动安装成功: v${NODE_VER}"
+    return 0
+  else
+    err "Node.js 自动安装失败"
+    return 1
+  fi
+}
+
+auto_install_npm() {
+  info "正在自动安装 npm ..."
+  local OS_ID=$(grep '^ID=' /etc/os-release 2>/dev/null | cut -d'"' -f2 || echo "unknown")
+
+  case "$OS_ID" in
+    ubuntu|debian)
+      apt-get install -y -qq npm
+      ;;
+    centos|rhel|rocky|alma|fedora)
+      yum install -y -q npm 2>/dev/null || dnf install -y -q npm
+      ;;
+    *)
+      err "不支持的操作系统: ${OS_ID}，请手动安装 npm"
+      return 1
+      ;;
+  esac
+
+  if command -v npm >/dev/null 2>&1; then
+    NPM_VER=$(npm --version 2>/dev/null)
+    ok "npm 自动安装成功: v${NPM_VER}"
+    return 0
+  else
+    err "npm 自动安装失败"
+    return 1
+  fi
+}
+
 header "AutoWin Studio Web Server 安装向导"
 
 echo -e "${BOLD}本安装脚本将执行以下操作:${NC}"
@@ -90,26 +154,29 @@ echo ""
 echo -e "${BOLD}检测必需组件...${NC}"
 
 NODE_VER=""
+NODE_NEED_INSTALL=0
+NPM_NEED_INSTALL=0
+
 if command -v node >/dev/null 2>&1; then
   NODE_VER=$(node --version 2>/dev/null | sed 's/^v//')
   NODE_MAJOR=$(echo "$NODE_VER" | cut -d. -f1)
   if [ "$NODE_MAJOR" -ge 18 ] 2>/dev/null; then
     ok "Node.js v${NODE_VER} ✓ (要求 >= 18)"
   else
-    err "Node.js 版本过低: v${NODE_VER} (要求 >= 18)"
-    ((FAIL_COUNT++)) || true
+    warn "Node.js 版本过低: v${NODE_VER} (要求 >= 18)，将自动升级..."
+    NODE_NEED_INSTALL=1
   fi
 else
-  err "Node.js 未安装 (要求 >= 18，建议 20 LTS)"
-  ((FAIL_COUNT++)) || true
+  warn "Node.js 未安装 (要求 >= 18)，将自动安装..."
+  NODE_NEED_INSTALL=1
 fi
 
 if command -v npm >/dev/null 2>&1; then
   NPM_VER=$(npm --version 2>/dev/null)
   ok "npm v${NPM_VER} ✓"
 else
-  err "npm 未安装"
-  ((FAIL_COUNT++)) || true
+  warn "npm 未安装，将自动安装..."
+  NPM_NEED_INSTALL=1
 fi
 
 if command -v systemctl >/dev/null 2>&1; then
@@ -143,13 +210,52 @@ OS_VERSION=$(grep '^VERSION_ID=' /etc/os-release 2>/dev/null | cut -d'"' -f2 || 
 ARCH=$(uname -m)
 ok "操作系统: ${OS_ID} ${OS_VERSION} (${ARCH})"
 
+if [ "$NODE_NEED_INSTALL" = "1" ] || [ "$NPM_NEED_INSTALL" = "1" ]; then
+  echo ""
+  header "自动修复缺失环境"
+
+  if [ "$NODE_NEED_INSTALL" = "1" ]; then
+    if auto_install_nodejs; then
+      NODE_VER=$(node --version 2>/dev/null | sed 's/^v//')
+      NODE_MAJOR=$(echo "$NODE_VER" | cut -d. -f1)
+      if [ "$NODE_MAJOR" -ge 18 ] 2>/dev/null; then
+        ok "Node.js 环境修复成功: v${NODE_VER}"
+      else
+        err "Node.js 安装后版本仍不满足要求: v${NODE_VER}"
+        ((FAIL_COUNT++)) || true
+      fi
+    else
+      err "Node.js 自动安装失败"
+      ((FAIL_COUNT++)) || true
+    fi
+  fi
+
+  if [ "$NPM_NEED_INSTALL" = "1" ]; then
+    if ! command -v npm >/dev/null 2>&1 && [ "$NODE_NEED_INSTALL" = "1" ]; then
+      info "npm 随 Node.js 一起安装，验证中..."
+      sleep 1
+    fi
+    if ! command -v npm >/dev/null 2>&1; then
+      if auto_install_npm; then
+        ok "npm 环境修复成功"
+      else
+        err "npm 自动安装失败"
+        ((FAIL_COUNT++)) || true
+      fi
+    else
+      NPM_VER=$(npm --version 2>/dev/null)
+      ok "npm 已可用: v${NPM_VER}"
+    fi
+  fi
+fi
+
 if [ "$FAIL_COUNT" -gt 0 ]; then
-  err "环境检测失败，有 ${FAIL_COUNT} 项不满足要求。请修复后重试。"
+  err "环境检测失败，有 ${FAIL_COUNT} 项无法自动修复。请手动处理后重试。"
   exit 1
 fi
 
 echo ""
-ok "所有环境检测通过 ✓"
+ok "所有环境检测通过 ✓ (含自动修复)"
 
 header "Step 2/6 - 安装配置（交互式）"
 

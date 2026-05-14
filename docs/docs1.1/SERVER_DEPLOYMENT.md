@@ -39,12 +39,15 @@ sudo bash deploy/install.sh
 
 ```
 Step 1/6 - 基础环境检测   → 检查 Node.js/npm/systemd/内存/磁盘
+                              ↓ 检测失败时自动安装（Node.js/npm）
 Step 2/6 - 安装配置        → 交互式输入（回车使用默认值）
 Step 3/6 - 创建用户与目录  → 创建运行用户和数据目录
 Step 4/6 - 同步文件 & 安装依赖 → 复制文件 + npm install
 Step 5/6 - 配置服务        → systemd + Nginx（可选）
 Step 6/6 - 启动服务 & 验证 → 启动并确认运行正常
 ```
+
+> **环境自动修复**：如果检测到 Node.js 或 npm 缺失/版本过低，脚本会**自动安装或升级**（支持 Ubuntu/Debian/CentOS/RHEL/Fedora），无需手动干预。
 
 ### 默认参数
 
@@ -146,6 +149,41 @@ Step 6/6 - 启动服务 & 验证 → 启动并确认运行正常
     卸载服务:   bash deploy/uninstall.sh
 ```
 
+### 环境缺失时：自动修复场景
+
+当服务器未安装 Node.js 或 npm 时，脚本会**自动安装**并继续：
+
+```bash
+═══ Step 1/6 - 基础环境检测 ═══
+
+[OK]   发布包校验通过: /home/user/autowin-studio-server
+[WARN] Node.js 未安装 (要求 >= 18)，将自动安装...
+[WARN] npm 未安装，将自动安装...
+[OK]   systemctl ✓
+[OK]   系统内存: 4GB ✓
+[OK]   磁盘可用空间: 10240MB ✓ (建议 >= 200MB)
+[OK]   操作系统: ubuntu 22.04 (x86_64)
+
+═══ 自动修复缺失环境 ═══
+
+[INFO] 正在自动安装 Node.js >= 18 ...
+Get:1 http://archive.ubuntu.com/ubuntu jammy InRelease ...
+...（自动执行 apt-get install / yum install）...
+[OK]   Node.js 自动安装成功: v20.11.0
+[INFO] npm 随 Node.js 一起安装，验证中...
+[OK]   npm 已可用: v10.2.4
+[OK]   Node.js 环境修复成功: v20.11.0
+[OK]   npm 环境修复成功
+
+所有环境检测通过 ✓ (含自动修复)
+
+═══ Step 2/6 - 安装配置（交互式） ═↓ 继续正常安装流程
+```
+
+> **支持的操作系统**：Ubuntu、Debian、CentOS、RHEL、Rocky Linux、AlmaLinux、Fedora
+>
+> **无法自动修复的项目**：systemd（必须系统自带）、磁盘空间（需手动清理）
+
 ---
 
 ## 三、环境变量安装（非交互模式）
@@ -207,14 +245,19 @@ Nginx 配置文件位置：`/etc/nginx/conf.d/autowin-server.conf`
 
 ### 必需项
 
-| 要求 | 版本/条件 | 检测命令 |
-|------|----------|----------|
-| 操作系统 | Ubuntu 22.04+ / Debian 12+ / CentOS 9+ | `cat /etc/os-release` |
-| Node.js | >= 18.x（推荐 20 LTS） | `node --version` |
-| npm | 随 Node.js 安装 | `npm --version` |
-| systemd | 系统自带 | `systemctl --version` |
-| 磁盘空间 | >= 200MB 可用 | `df -h .` |
-| 内存 | >= 512MB | `free -h` |
+| 要求 | 版本/条件 | 检测命令 | 自动安装 |
+|------|----------|----------|---------|
+| 操作系统 | Ubuntu 22.04+ / Debian 12+ / CentOS 9+ | `cat /etc/os-release` | - |
+| Node.js | >= 18.x（推荐 20 LTS） | `node --version` | ✅ 支持 |
+| npm | 随 Node.js 安装 | `npm --version` | ✅ 支持 |
+| systemd | 系统自带 | `systemctl --version` | ❌ 需自带 |
+| 磁盘空间 | >= 200MB 可用 | `df -h .` | ❌ 需手动清理 |
+| 内存 | >= 512MB | `free -h` | - |
+
+> **环境自动安装说明**：
+> - Node.js / npm 缺失或版本过低时，脚本会**自动调用包管理器安装** Node.js 20 LTS
+> - 安装过程无需手动干预，安装完成后自动继续后续步骤
+> - 如自动安装失败（如不支持的 OS），会提示错误并退出，需手动处理
 
 ### 可选项
 
@@ -515,6 +558,48 @@ sudo certbot --nginx -d your-domain.com
 > /var/lib/autowin-server/logs/server.log
 
 # 或在 Web 界面的日志页面点击「清空」按钮
+```
+
+### Q6: 服务器没有 Node.js 怎么办？
+
+**无需手动安装！** 安装脚本会**自动检测并安装 Node.js 20 LTS**：
+
+```bash
+# 直接执行安装脚本即可，脚本会自动处理：
+sudo bash deploy/install.sh
+
+# 输出示例：
+# [WARN] Node.js 未安装 (要求 >= 18)，将自动安装...
+# [INFO] 正在自动安装 Node.js >= 18 ...
+# [OK]   Node.js 自动安装成功: v20.11.0
+```
+
+支持的操作系统：Ubuntu、Debian、CentOS、RHEL、Rocky Linux、AlmaLinux、Fedora
+
+### Q7: 自动安装 Node.js 失败？
+
+可能的原因和解决方案：
+
+| 原因 | 解决方案 |
+|------|---------|
+| 不支持的 OS（如 Alpine） | 手动安装 Node.js：`curl -fsSL https://deb.nodesource.com/setup_20.x \| bash - && apt install nodejs` |
+| 网络问题（无法访问 nodesource.com） | 配置代理或使用国内镜像源后重试 |
+| 权限不足 | 确保使用 `sudo` 执行脚本 |
+
+### Q8: 如何指定自定义 Node.js 版本？
+
+脚本默认安装 **Node.js 20 LTS**。如需其他版本：
+
+```bash
+# 方式1：先手动安装指定版本，再运行安装脚本（检测通过则跳过）
+# 安装 Node.js 18
+curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+apt install nodejs
+
+# 然后正常执行安装脚本
+sudo bash deploy/install.sh
+
+# 方式2：修改 install.sh 中的版本号（不推荐）
 ```
 
 ---
