@@ -8,17 +8,24 @@
   "scripts": {
     "dev": "electron .",
     "start": "electron .",
-    "packagerGUI": "electron . --packager-gui",
-    "packager": "node build/package.js",
+    "packagerGUI": "node build/launch-packager-gui.js",
+    "packager": "node build/package-interactive.js",
+    "packager:cli": "node build/package.js",
     "pack": "node build/package.js --dir",
     "dist": "node build/package.js",
     "dist:web": "node build/package-web-runner.js",
     "dist:skip-python": "node build/package.js --skip-python",
+    "dist:interactive": "node build/package-interactive.js",
     "runtime:prepare": "node build/package.js --prepare-only",
     "license:generate": "node build/generate-license.js",
     "python:check": "python runtime/doctor.py"
   },
-  "dependencies": {},
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "multer": "^2.1.1"
+  },
   "devDependencies": {
     "electron": "^35.2.0",
     "electron-builder": "^26.0.12"
@@ -59,7 +66,8 @@
       "artifactName": "${productName}-${version}-${arch}-setup.${ext}"
     },
     "portable": {
-      "artifactName": "${productName}-${version}-${arch}-portable.${ext}"
+      "artifactName": "${productName}-${version}-${arch}-portable.${ext}",
+      "requestExecutionLevel": "user"
     }
   },
   "productName": "AutoWin Studio"

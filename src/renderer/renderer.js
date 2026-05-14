@@ -170,6 +170,7 @@ const i18n = {
     runtimeDeps: "运行时依赖",
     checkDone: "检查完成",
     ok: "正常",
+    warning: "警告",
     missing: "缺失",
     seconds: (count) => `${count} 秒`,
     noLocator: "无定位器",
@@ -185,6 +186,34 @@ const i18n = {
     guideTitle: "新手引导",
     featuresTitle: "功能说明",
     mfcNote: "MFC/Win32 模式",
+    hours: "小时",
+    minutes: "分钟",
+    cores: "核",
+    running: "运行中",
+    failed: "失败",
+    stopped: "已停止",
+    info: "提示",
+    unknown: "未知",
+    monitorPlatform: "监控平台",
+    monitorDesc: "实时监控系统性能、服务状态和运行环境",
+    monitorRefresh: "刷新监控",
+    monitorStartCheck: "开始检查",
+    hostname: "主机名",
+    system: "系统",
+    uptime: "运行时间",
+    load: "负载",
+    cpuLabel: "CPU",
+    memoryLabel: "内存",
+    diskLabel: "磁盘",
+    serviceStatus: "服务状态",
+    topProcesses: "Top 进程",
+    pid: "PID",
+    user: "用户",
+    cpuPercent: "CPU%",
+    memPercent: "内存%",
+    command: "命令",
+    realtimeData: "数据实时刷新中",
+    dataUnavailable: "监控数据不可用",
     guideHtml: `
       <h3>界面入口</h3>
       <p>奥问左侧菜单固定显示：首页、TestTools、NetTools、OpstTools、日志、运行状态。左下角状态卡始终显示当前状态，不随页面切换移动。</p>
@@ -443,6 +472,7 @@ const i18n = {
     runtimeDeps: "Runtime dependencies",
     checkDone: "Checks complete",
     ok: "OK",
+    warning: "Warning",
     missing: "Missing",
     seconds: (count) => `${count}s`,
     noLocator: "no locator",
@@ -458,6 +488,34 @@ const i18n = {
     guideTitle: "Quick Guide",
     featuresTitle: "Feature Guide",
     mfcNote: "MFC/Win32 Mode",
+    hours: "h",
+    minutes: "min",
+    cores: "cores",
+    running: "Running",
+    failed: "Failed",
+    stopped: "Stopped",
+    info: "Info",
+    unknown: "Unknown",
+    monitorPlatform: "Monitor Platform",
+    monitorDesc: "Real-time system performance, service status and runtime monitoring",
+    monitorRefresh: "Refresh Monitor",
+    monitorStartCheck: "Start Check",
+    hostname: "Hostname",
+    system: "System",
+    uptime: "Uptime",
+    load: "Load",
+    cpuLabel: "CPU",
+    memoryLabel: "Memory",
+    diskLabel: "Disk",
+    serviceStatus: "Service Status",
+    topProcesses: "Top Processes",
+    pid: "PID",
+    user: "User",
+    cpuPercent: "CPU%",
+    memPercent: "MEM%",
+    command: "Command",
+    realtimeData: "Real-time data refreshing",
+    dataUnavailable: "Monitoring data unavailable",
     guideHtml: `
       <h3>Navigation</h3>
       <p>The left sidebar is fixed and ordered as Home, TestTools, NetTools, OpstTools, Logs, and Status. The status card stays pinned at the lower-left corner.</p>
@@ -2879,6 +2937,7 @@ function renderLinuxCommandCard(command) {
 async function handleAppMenuAction(action, value) {
   if (action === "language") {
     await api.setLanguage(value);
+    location.reload();
     return;
   }
   if (action === "theme") {
@@ -3795,12 +3854,18 @@ function renderDoctorCards() {
   if (!els.doctorList || !lastDoctorChecks.length) return;
   els.doctorList.innerHTML = lastDoctorChecks
     .map(
-      (check) => `
-      <div class="check-card ${check.ok ? "ok" : "fail"}">
-        <strong>${check.ok ? t("ok") : t("missing")} · ${escapeHtml(check.name)}</strong>
+      (check) => {
+        const isOk = check.ok || check.status === "ok";
+        const isWarn = check.status === "warn";
+        const cardClass = isOk ? "ok" : isWarn ? "warn" : "fail";
+        const label = isOk ? t("ok") : isWarn ? t("warning") : t("missing");
+        return `
+      <div class="check-card ${cardClass}">
+        <strong>${label} · ${escapeHtml(check.name)}</strong>
         <span>${escapeHtml(check.detail || "")}</span>
       </div>
-    `
+    `;
+      }
     )
     .join("");
 }
@@ -3823,7 +3888,7 @@ async function refreshMonitor() {
 }
 
 function renderMonitorDashboard(sysRes, svcRes) {
-  if (!sysRes.ok) return `<div style="text-align:center;padding:40px;color:var(--text-secondary);">监控数据不可用</div>`;
+  if (!sysRes.ok) return `<div style="text-align:center;padding:40px;color:var(--text-secondary);">${t("dataUnavailable")}</div>`;
   const sys = sysRes.system || {};
   const cpu = sysRes.cpu || {};
   const mem = sysRes.memory || {};
@@ -3838,24 +3903,42 @@ function renderMonitorDashboard(sysRes, svcRes) {
   const memColor = memUsage > 80 ? "#ef4444" : memUsage > 60 ? "#f59e0b" : "#22c55e";
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:20px;">
-      ${mCard("主机名", sys.hostname || "-")}
-      ${mCard("系统", `${sys.platform || ""} ${sys.release || ""} ${sys.arch || ""}`)}
-      ${mCard("运行时间", `${uptimeH}小时 ${uptimeM}分钟`)}
-      ${mCard("负载", (cpu.loadAvg || []).map(v => v.toFixed(2)).join(" / ") || "-")}
+      ${mCard(t("hostname"), sys.hostname || "-")}
+      ${mCard(t("system"), `${sys.platform || ""} ${sys.release || ""} ${sys.arch || ""}`)}
+      ${mCard(t("uptime"), `${uptimeH}${t("hours")} ${uptimeM}${t("minutes")}`)}
+      ${mCard(t("load"), (cpu.loadAvg || []).map(v => v.toFixed(2)).join(" / ") || "-")}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:20px;">
-      ${resBar("CPU", cpuUsage, cpuColor, `${cpuUsage.toFixed(1)}% (${cpu.cores || 0}核)`, cpu.model || "")}
-      ${resBar("内存", memUsage, memColor, `${formatBytes(mem.used || 0)} / ${formatBytes(mem.total || 0)}`, memUsage > 0 ? `${memUsage.toFixed(1)}%` : "")}
+      ${resBar(t("cpuLabel"), cpuUsage, cpuColor, `${cpuUsage.toFixed(1)}% (${cpu.cores || 0}${t("cores")})`, cpu.model || "")}
+      ${resBar(t("memoryLabel"), memUsage, memColor, `${formatBytes(mem.used || 0)} / ${formatBytes(mem.total || 0)}`, memUsage > 0 ? `${memUsage.toFixed(1)}%` : "")}
     </div>
-    ${disk.length ? `<div style="margin-bottom:20px;"><h3 style="font-size:15px;margin:0 0 10px;">磁盘</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">${disk.map(d => resBar(d.mount || d.filesystem, parseFloat(d.usePercent) || 0, parseFloat(d.usePercent) > 80 ? "#ef4444" : parseFloat(d.usePercent) > 60 ? "#f59e0b" : "#22c55e", `${d.used}B / ${d.size}B`, d.usePercent)).join("")}</div></div>` : ""}
+    ${disk.length ? `<div style="margin-bottom:20px;"><h3 style="font-size:15px;margin:0 0 10px;">${t("diskLabel")}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">${disk.map(d => resBar(d.mount || d.filesystem, parseFloat(d.usePercent) || 0, parseFloat(d.usePercent) > 80 ? "#ef4444" : parseFloat(d.usePercent) > 60 ? "#f59e0b" : "#22c55e", `${d.used || "-"} / ${d.size || "-"}`, d.usePercent ? `${d.usePercent}%` : "-")).join("")}</div></div>` : ""}
     <div style="margin-bottom:20px;">
-      <h3 style="font-size:15px;margin:0 0 10px;">服务状态</h3>
+      <h3 style="font-size:15px;margin:0 0 10px;">${t("serviceStatus")}</h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
-        ${services.map(s => `<div style="padding:10px 14px;border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.status === "active" ? "#22c55e" : s.status === "failed" ? "#ef4444" : "#888"};"></span><span>${escapeHtml(s.name)}</span><span style="margin-left:auto;font-size:12px;color:var(--text-secondary);">${escapeHtml(s.status)}</span></div>`).join("")}
+        ${services.map(s => {
+  const statusColors = {
+    active: "#22c55e",
+    failed: "#ef4444",
+    inactive: "#f59e0b",
+    info: "#3b82f6",
+    unknown: "#888"
+  };
+  const statusLabels = {
+    active: t("running"),
+    failed: t("failed"),
+    inactive: t("stopped"),
+    info: t("info"),
+    unknown: t("unknown")
+  };
+  const color = statusColors[s.status] || "#888";
+  const label = statusLabels[s.status] || s.status;
+  return `<div style="padding:10px 14px;border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};"></span><span>${escapeHtml(s.name)}</span><span style="margin-left:auto;font-size:12px;color:var(--text-secondary);">${escapeHtml(label)}${s.note ? `: ${escapeHtml(s.note)}` : ""}</span></div>`;
+}).join("")}
       </div>
     </div>
-    ${procs.length ? `<div><h3 style="font-size:15px;margin:0 0 10px;">Top 进程</h3><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:6px 8px;">PID</th><th style="text-align:left;padding:6px 8px;">${procs[0].user !== undefined ? "用户" : ""}</th><th style="text-align:right;padding:6px 8px;">CPU%</th><th style="text-align:right;padding:6px 8px;">MEM%</th><th style="text-align:left;padding:6px 8px;">命令</th></tr></thead><tbody>${procs.slice(0, 15).map(p => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:5px 8px;">${p.pid}</td>${p.user !== undefined ? `<td style="padding:5px 8px;">${escapeHtml(p.user)}</td>` : ""}<td style="padding:5px 8px;text-align:right;">${p.cpu}</td><td style="padding:5px 8px;text-align:right;">${p.memMB ? p.memMB + " MB" : p.mem}</td><td style="padding:5px 8px;max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
-    <div style="margin-top:14px;font-size:12px;color:var(--text-secondary);">数据实时刷新中</div>
+    ${procs.length ? `<div><h3 style="font-size:15px;margin:0 0 10px;">${t("topProcesses")}</h3><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:6px 8px;">${t("pid")}</th><th style="text-align:left;padding:6px 8px;">${procs[0].user !== undefined ? t("user") : ""}</th><th style="text-align:right;padding:6px 8px;">${t("cpuPercent")}</th><th style="text-align:right;padding:6px 8px;">${t("memPercent")}</th><th style="text-align:left;padding:6px 8px;">${t("command")}</th></tr></thead><tbody>${procs.slice(0, 15).map(p => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:5px 8px;">${p.pid}</td>${p.user !== undefined ? `<td style="padding:5px 8px;">${escapeHtml(p.user)}</td>` : ""}<td style="padding:5px 8px;text-align:right;">${p.cpu}</td><td style="padding:5px 8px;text-align:right;">${p.memMB ? p.memMB + " MB" : p.mem}</td><td style="padding:5px 8px;max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
+    <div style="margin-top:14px;font-size:12px;color:var(--text-secondary);">${t("realtimeData")}</div>
   `;
 }
 
@@ -3868,10 +3951,65 @@ function resBar(label, percent, color, detail, extra) {
   return `<div style="padding:14px;border-radius:8px;background:var(--card);"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-size:13px;font-weight:600;">${escapeHtml(label)}</span><span style="font-size:12px;color:var(--text-secondary);">${escapeHtml(extra || "")}</span></div><div style="height:8px;border-radius:4px;background:var(--border);overflow:hidden;"><div style="height:100%;border-radius:4px;background:${color};width:${pct}%;transition:width 0.3s;"></div></div><div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${escapeHtml(detail)}</div></div>`;
 }
 
-async function refreshLogs() {
-  const logs = await api.readLogs();
-  els.logOutput.value = logs.combined || "";
-  els.logPath.textContent = logs.dir || "";
+let currentLogType = "server";
+let accessLogFilter = { ip: "", method: "", status: "" };
+
+async function refreshLogs(forceType) {
+  if (forceType) currentLogType = forceType;
+  const logTabServer = document.getElementById("logTabServer");
+  const logTabAccess = document.getElementById("logTabAccess");
+  const logFilterBar = document.getElementById("logFilterBar");
+
+  if (logTabServer) logTabServer.classList.toggle("active", currentLogType === "server");
+  if (logTabAccess) logTabAccess.classList.toggle("active", currentLogType === "access");
+  if (logFilterBar) logFilterBar.style.display = currentLogType === "access" ? "" : "none";
+
+  if (currentLogType === "access") {
+    await refreshAccessLogs();
+  } else {
+    await refreshServerLogs();
+  }
+}
+
+async function refreshServerLogs() {
+  const filterInput = document.getElementById("logFilterInput");
+  const filterVal = filterInput ? filterInput.value.trim() : "";
+  const logs = await api.readLogs({ type: "server", lines: 500, filter: filterVal || undefined });
+  els.logOutput.value = logs.content || "";
+  els.logPath.textContent = `${logs.totalLines || 0} 行 (显示 ${logs.returnedLines || 0} 行)`;
+}
+
+async function refreshAccessLogs() {
+  const params = { lines: 100 };
+  const ipEl = document.getElementById("accessLogIpFilter");
+  const methodEl = document.getElementById("accessLogMethodFilter");
+  const statusEl = document.getElementById("accessLogStatusFilter");
+  if (ipEl && ipEl.value.trim()) params.ip = ipEl.value.trim();
+  if (methodEl && methodEl.value.trim()) params.method = methodEl.value.trim();
+  if (statusEl && statusEl.value.trim()) params.status = statusEl.value.trim();
+
+  const result = await api.readAccessLogs(params);
+  if (!result.ok || !result.entries) {
+    els.logOutput.value = "无访问记录";
+    els.logPath.textContent = "0 条记录";
+    return;
+  }
+
+  const header = "时间                      | IP地址         | 方法 | 路径                          | 状态 | 耗时   | User-Agent";
+  const separator = "--------------------------+----------------+------+-------------------------------+------+--------+-------------------------------------------";
+  const rows = result.entries.map(function(e) {
+    const ts = (e.ts || "").replace("T", " ").slice(0, 19);
+    const ip = String(e.ip || "-").padEnd(15);
+    const method = String(e.method || "-").padEnd(5);
+    const path = String(e.path || "/").padEnd(30);
+    const status = String(e.statusCode || "-").padEnd(5);
+    const dur = String((e.durationMs || 0) + "ms").padEnd(7);
+    const ua = (e.userAgent || "").slice(0, 40);
+    return ts + " | " + ip + " | " + method + " | " + path + " | " + status + " | " + dur + " | " + ua;
+  });
+
+  els.logOutput.value = [header, separator, ...rows].join("\n");
+  els.logPath.textContent = result.total + " 条访问记录 (显示 " + rows.length + " 条)";
 }
 
 const sandboxLogRules = [
@@ -4193,6 +4331,7 @@ function switchView(viewName) {
   }
   if (viewName === "testtools") renderTestTools();
   if (viewName === "opstools") renderOpsTools();
+  if (viewName === "logs") refreshLogs();
   if (viewName === "sandboxLogs") refreshSandboxLog();
   if (viewName === "monitorServer") { if (typeof initServerMonitor === "function") initServerMonitor(); }
   if (viewName === "packager") initPackager();
@@ -4480,21 +4619,25 @@ els.doctorRefresh.addEventListener("click", runDoctor);
 document.addEventListener("click", (e) => {
   if (e.target && e.target.id === "monitorRefreshBtn") refreshMonitor();
 });
-els.refreshLogs.addEventListener("click", refreshLogs);
+els.refreshLogs.addEventListener("click", () => refreshLogs());
 els.copyLogs.addEventListener("click", async () => {
   await refreshLogs();
   await navigator.clipboard.writeText(els.logOutput.value);
   setStatus("ready", "logsCopied", false);
 });
 els.clearLogs.addEventListener("click", async () => {
-  const logs = await api.clearLogs();
-  els.logOutput.value = logs.combined || "";
-  els.logPath.textContent = logs.dir || "";
+  await api.clearLogs(currentLogType);
+  await refreshLogs();
   setStatus("ready", "logsCleared", false);
 });
 els.exportLogs.addEventListener("click", async () => {
-  const result = await api.exportLogs();
-  if (result.ok) setStatus("ready", "logsExported", false);
+  if (currentLogType === "access") {
+    const result = await api.exportAccessLogs();
+    if (result.ok) setStatus("ready", "logsExported", false);
+  } else {
+    const result = await api.exportLogs();
+    if (result.ok) setStatus("ready", "logsExported", false);
+  }
 });
 els.refreshSandboxLog.addEventListener("click", () => refreshSandboxLog());
 els.selectSandboxLog.addEventListener("click", async () => {

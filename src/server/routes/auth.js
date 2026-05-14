@@ -75,23 +75,58 @@ function createAuthRouter({ dataDir, loadSettings, saveSettings, log }) {
     const license = settings.license || {};
     const key = normalizeLicenseKey(license.key || "");
     const verification = verifyLicenseKey(key);
-    const activated = Boolean(license.activated && verification.ok);
-    const permanent = activated && Boolean(verification.permanent || verification.expires === "PERM");
-    const expiresAt = activated ? verification.expiresAt || license.expiresAt || "" : "";
-    const daysRemaining = activated && !permanent && expiresAt
-      ? Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86400000))
-      : null;
+    const storedActivated = Boolean(license.activated);
+    const activated = Boolean(storedActivated && verification.ok);
+    const plan = String(verification.plan || license.plan || "").trim() || "PRO";
+    const rawExpires = String(verification.expires || license.expires || "").trim();
+
+    let permanent = false;
+    let expiresAt = "";
+    let daysRemaining = null;
+    let expired = false;
+
+    if (rawExpires === "PERM") {
+      permanent = true;
+      expiresAt = "";
+      daysRemaining = null;
+    } else if (/^\d{8}$/.test(rawExpires)) {
+      permanent = false;
+      const year = Number(rawExpires.slice(0, 4));
+      const month = Number(rawExpires.slice(4, 6));
+      const day = Number(rawExpires.slice(6, 8));
+      const expDate = new Date(Date.UTC(year, month - 1, day, 23, 59, 59));
+      if (!Number.isNaN(expDate.getTime())) {
+        expiresAt = expDate.toISOString();
+        const now = Date.now();
+        const diffMs = expDate.getTime() - now;
+        daysRemaining = Math.max(0, Math.ceil(diffMs / 86400000));
+        if (!activated && diffMs < 0) {
+          expired = true;
+          daysRemaining = 0;
+        }
+      }
+    } else if (activated && !permanent && license.expiresAt) {
+      expiresAt = String(license.expiresAt);
+      try {
+        const expTime = new Date(expiresAt).getTime();
+        if (!Number.isNaN(expTime)) {
+          daysRemaining = Math.max(0, Math.ceil((expTime - Date.now()) / 86400000));
+          if (daysRemaining <= 0) { expired = true; daysRemaining = 0; }
+        }
+      } catch {}
+    }
 
     res.json({
       ok: true,
       activated,
-      keyMasked: activated ? maskLicenseKey(key) : "",
-      activatedAt: activated ? license.activatedAt || "" : "",
-      plan: activated ? verification.plan || license.plan || "" : "",
-      expires: activated ? verification.expires || "" : "",
+      keyMasked: (storedActivated || activated) ? maskLicenseKey(key) : "",
+      activatedAt: (storedActivated || activated) ? (license.activatedAt || "") : "",
+      plan,
+      expires: rawExpires,
       expiresAt,
       permanent,
-      daysRemaining
+      daysRemaining,
+      expired
     });
   });
 
@@ -112,12 +147,12 @@ function createAuthRouter({ dataDir, loadSettings, saveSettings, log }) {
       key: normalized,
       activatedAt: now,
       plan: verification.plan || "",
+      expires: verification.expires || "",
       expiresAt: verification.expiresAt || "",
       permanent: Boolean(verification.permanent || verification.expires === "PERM")
     };
     saveSettings(settings);
 
-    // Generate and store auth token
     const machineId = getMachineId();
     const token = generateToken(machineId);
     saveToken(dataDir, { token, machineId, createdAt: now });

@@ -4,7 +4,9 @@ const fs = require("node:fs");
 const { execFileSync, spawn, spawnSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const { pathToFileURL } = require("node:url");
+const os = require("node:os");
 const { maskLicenseKey, normalizeLicenseKey, verifyLicenseKey } = require("../shared/license");
+const { registerNetToolsHandlers } = require("./nettools");
 
 const DEV_ROOT = path.resolve(__dirname, "..", "..");
 const APP_ID = "com.autowin.studio";
@@ -76,7 +78,27 @@ const I18N = {
     pickFailed: "元素拾取失败。",
     actionFailed: "操作执行失败。",
     codegenFailed: "代码生成失败。",
-    doctorFailed: "运行环境检查失败。"
+    doctorFailed: "运行环境检查失败。",
+    monitorPlatform: "监控平台",
+    monitorDesc: "实时监控系统性能、服务状态和运行环境",
+    monitorRefresh: "刷新监控",
+    monitorStartCheck: "开始检查",
+    hostname: "主机名",
+    system: "系统",
+    uptime: "运行时间",
+    load: "负载",
+    cpuLabel: "CPU",
+    memoryLabel: "内存",
+    diskLabel: "磁盘",
+    serviceStatus: "服务状态",
+    topProcesses: "Top 进程",
+    pid: "PID",
+    user: "用户",
+    cpuPercent: "CPU%",
+    memPercent: "内存%",
+    command: "命令",
+    realtimeData: "数据实时刷新中",
+    dataUnavailable: "监控数据不可用"
   },
   en: {
     appName: "AutoWin Studio",
@@ -128,7 +150,27 @@ const I18N = {
     pickFailed: "Element pick failed.",
     actionFailed: "Action failed.",
     codegenFailed: "Code generation failed.",
-    doctorFailed: "Runtime check failed."
+    doctorFailed: "Runtime check failed.",
+    monitorPlatform: "Monitor Platform",
+    monitorDesc: "Real-time system performance, service status and runtime monitoring",
+    monitorRefresh: "Refresh",
+    monitorStartCheck: "Start Check",
+    hostname: "Hostname",
+    system: "System",
+    uptime: "Uptime",
+    load: "Load",
+    cpuLabel: "CPU",
+    memoryLabel: "Memory",
+    diskLabel: "Disk",
+    serviceStatus: "Service Status",
+    topProcesses: "Top Processes",
+    pid: "PID",
+    user: "User",
+    cpuPercent: "CPU%",
+    memPercent: "MEM%",
+    command: "Command",
+    realtimeData: "Real-time data refreshing",
+    dataUnavailable: "Monitoring data unavailable"
   }
 };
 
@@ -314,12 +356,24 @@ function getLicenseState() {
   const key = normalizeLicenseKey(settings.license?.key || "");
   const verification = verifyLicenseKey(key);
   const activated = Boolean(settings.license?.activated && verification.ok);
+  const permanent = Boolean(verification.permanent);
+  const expiresAt = activated ? verification.expiresAt || "" : "";
+  let daysRemaining = null;
+  if (activated && !permanent && expiresAt) {
+    const expiresTime = new Date(expiresAt).getTime();
+    if (!Number.isNaN(expiresTime)) {
+      daysRemaining = Math.max(0, Math.ceil((expiresTime - Date.now()) / 86400000));
+    }
+  }
   return {
     activated,
     keyMasked: activated ? maskLicenseKey(key) : "",
     activatedAt: activated ? settings.license?.activatedAt || "" : "",
     plan: activated ? verification.plan || "" : "",
-    expiresAt: activated ? verification.expiresAt || "" : ""
+    expiresAt,
+    permanent,
+    daysRemaining,
+    expired: activated && !permanent && (daysRemaining !== null && daysRemaining <= 0)
   };
 }
 
@@ -338,6 +392,14 @@ function activateLicense(key) {
     plan: verification.plan || "",
     expiresAt: verification.expiresAt || ""
   };
+  saveSettings();
+  const state = getLicenseState();
+  mainWindow?.webContents.send("license:changed", state);
+  return { ok: true, ...state };
+}
+
+function removeLicense() {
+  settings.license = { ...DEFAULT_SETTINGS.license };
   saveSettings();
   const state = getLicenseState();
   mainWindow?.webContents.send("license:changed", state);
@@ -986,6 +1048,8 @@ ipcMain.handle("license:activate", async (_event, key) => activateLicense(key));
 
 ipcMain.handle("license:get", async () => getLicenseState());
 
+ipcMain.handle("license:remove", async () => removeLicense());
+
 ipcMain.handle("logs:read", async () => readLogs());
 
 ipcMain.handle("logs:clear", async () => {
@@ -1139,6 +1203,376 @@ ipcMain.handle("browser:openExternal", async (_event, payload = {}) => {
 
 app.setName("AutoWin Studio");
 app.setAppUserModelId(APP_ID);
+function readProcStat() {
+  try {
+    const content = fs.readFileSync("/proc/stat", "utf8");
+    const line = content.split("\n")[0];
+    const parts = line.trim().split(/\s+/);
+    const values = parts.slice(1).map(Number);
+    const idle = values[3] + (values[4] || 0);
+    const total = values.reduce((sum, v) => sum + v, 0);
+    return { idle, total };
+  } catch {
+    return null;
+  }
+}
+
+async function getCpuUsage() {
+  if (process.platform === "win32") {
+    return getCpuUsageWindows();
+  }
+  const stat1 = readProcStat();
+  if (!stat1) return { usage: 0, cores: os.cpus().length, model: os.cpus()[0]?.model || "", loadAvg: os.loadavg() };
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const stat2 = readProcStat();
+  if (!stat2) return { usage: 0, cores: os.cpus().length, model: os.cpus()[0]?.model || "", loadAvg: os.loadavg() };
+
+  const totalDiff = stat2.total - stat1.total;
+  const idleDiff = stat2.idle - stat1.idle;
+  const usage = totalDiff > 0 ? Math.round(((totalDiff - idleDiff) / totalDiff) * 10000) / 100 : 0;
+
+  return {
+    usage,
+    cores: os.cpus().length,
+    model: os.cpus()[0]?.model || "",
+    loadAvg: os.loadavg().map((v) => Math.round(v * 100) / 100)
+  };
+}
+
+function getCpuUsageWindows() {
+  try {
+    const cpus = os.cpus();
+    const startMeasure = cpus.map((cpu) => Object.values(cpu.times).reduce((a, b) => a + b, 0));
+    const startIdle = cpus.map((cpu) => cpu.times.idle);
+    
+    const startTime = Date.now();
+    while (Date.now() - startTime < 200) {}
+    
+    const endCpus = os.cpus();
+    const endMeasure = endCpus.map((cpu) => Object.values(cpu.times).reduce((a, b) => a + b, 0));
+    const endIdle = endCpus.map((cpu) => cpu.times.idle);
+    
+    let totalUsage = 0;
+    for (let i = 0; i < cpus.length; i++) {
+      const idleDiff = endIdle[i] - startIdle[i];
+      const totalDiff = endMeasure[i] - startMeasure[i];
+      if (totalDiff > 0) {
+        totalUsage += ((totalDiff - idleDiff) / totalDiff) * 100;
+      }
+    }
+    const usage = Math.round((totalUsage / cpus.length) * 100) / 100;
+
+    return {
+      usage,
+      cores: cpus.length,
+      model: cpus[0]?.model || "",
+      loadAvg: [0, 0, 0]
+    };
+  } catch {
+    return { usage: 0, cores: os.cpus().length, model: os.cpus()[0]?.model || "", loadAvg: [0, 0, 0] };
+  }
+}
+
+function getMemoryInfo() {
+  const total = os.totalmem();
+  const free = os.freemem();
+  let buffers = 0;
+  let cached = 0;
+  if (process.platform === "linux") {
+    try {
+      const meminfo = fs.readFileSync("/proc/meminfo", "utf8");
+      const getValue = (key) => {
+        const match = meminfo.match(new RegExp(`${key}:\\s+(\\d+)`));
+        return match ? Number(match[1]) * 1024 : 0;
+      };
+      buffers = getValue("Buffers");
+      cached = getValue("Cached") + getValue("SReclaimable");
+    } catch {}
+  }
+  const used = total - free - buffers - cached;
+  return {
+    total,
+    used: used > 0 ? used : total - free,
+    free,
+    buffers,
+    cached,
+    usagePercent: total > 0 ? Math.round((used > 0 ? used : total - free) / total * 10000) / 100 : 0
+  };
+}
+
+function getDiskInfo() {
+  if (process.platform === "linux") {
+    try {
+      const result = spawnSync("df", ["-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"], {
+        encoding: "utf8",
+        timeout: 3000
+      });
+      if (result.status !== 0 || !result.stdout) return [];
+      const lines = result.stdout.trim().split("\n").slice(1);
+      return lines.map((line) => {
+        const parts = line.trim().split(/\s+/);
+        return {
+          filesystem: parts[0] || "",
+          size: parts[1] || "",
+          used: parts[2] || "",
+          available: parts[3] || "",
+          usePercent: parts[4] || "",
+          mount: parts[5] || "/"
+        };
+      }).filter((item) => item.mount);
+    } catch {
+      return [];
+    }
+  } else if (process.platform === "win32") {
+    try {
+      const result = spawnSync("wmic", ["logicaldisk", "get", "DeviceID,Size,FreeSpace,FileSystem"], {
+        encoding: "utf8",
+        timeout: 5000,
+        windowsHide: true
+      });
+      if (result.status !== 0 || !result.stdout) {
+        return getDiskInfoWinFallback();
+      }
+      const lines = result.stdout.trim().split("\n").slice(1);
+      const disks = [];
+      for (const line of lines) {
+        const parts = line.trim().split(/\s{2,}/);
+        if (parts.length >= 3) {
+          const deviceId = parts[0] || "";
+          const sizeBytes = Number(parts[1]) || 0;
+          const freeBytes = Number(parts[2]) || 0;
+          const fileSystem = parts[3] || "";
+          if (deviceId && fileSystem && sizeBytes > 0) {
+            const usedBytes = sizeBytes - freeBytes;
+            const usePercent = sizeBytes > 0 ? Math.round((usedBytes / sizeBytes) * 100) : 0;
+            disks.push({
+              filesystem: fileSystem,
+              size: formatBytes(sizeBytes),
+              used: formatBytes(usedBytes),
+              available: formatBytes(freeBytes),
+              usePercent: usePercent.toString(),
+              mount: deviceId
+            });
+          }
+        }
+      }
+      return disks.length > 0 ? disks : getDiskInfoWinFallback();
+    } catch {
+      return getDiskInfoWinFallback();
+    }
+  }
+  return [];
+}
+
+function getDiskInfoWinFallback() {
+  try {
+    const result = spawnSync("fsutil", ["volume", "diskfree", "C:"], {
+      encoding: "utf8",
+      timeout: 3000,
+      windowsHide: true
+    });
+    if (result.status !== 0 || !result.stdout) return [];
+    
+    const lines = result.stdout.trim().split("\n");
+    const disks = [];
+    let total = 0, free = 0;
+    
+    for (const line of lines) {
+      const totalMatch = line.match(/总字节数\s*:\s*(\d+)/);
+      const freeMatch = line.match(/可用字节数\s*:\s*(\d+)/);
+      if (totalMatch) total = Number(totalMatch[1]);
+      if (freeMatch) free = Number(freeMatch[1]);
+    }
+    
+    if (total > 0) {
+      const used = total - free;
+      const usePercent = Math.round((used / total) * 100);
+      disks.push({
+        filesystem: "NTFS",
+        size: formatBytes(total),
+        used: formatBytes(used),
+        available: formatBytes(free),
+        usePercent: usePercent.toString(),
+        mount: "C:"
+      });
+    }
+    
+    return disks;
+  } catch {
+    return [];
+  }
+}
+
+function formatBytes(bytes) {
+  if (!bytes || bytes <= 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+}
+
+function getTopProcesses() {
+  if (process.platform === "linux") {
+    try {
+      const result = spawnSync("ps", ["aux", "--sort=-%mem"], {
+        encoding: "utf8",
+        timeout: 3000
+      });
+      if (!result.stdout) return [];
+      const lines = result.stdout.trim().split("\n").slice(1, 21);
+      return lines.map((line) => {
+        const parts = line.trim().split(/\s+/);
+        return {
+          user: parts[0] || "",
+          pid: Number(parts[1]) || 0,
+          cpu: Number(parts[2]) || 0,
+          mem: Number(parts[3]) || 0,
+          vsz: parts[4] || "",
+          rss: parts[5] || "",
+          command: parts.slice(10).join(" ").slice(0, 120) || ""
+        };
+      });
+    } catch {
+      return [];
+    }
+  } else if (process.platform === "win32") {
+    try {
+      const command = [
+        "Get-Process |",
+        "Select-Object Name,Id,CPU,WorkingSet,StartTime |",
+        "Sort-Object -Property WorkingSet -Descending |",
+        "Select-Object -First 20 |",
+        "ConvertTo-Json -Compress"
+      ].join(" ");
+      const result = spawnSync("powershell.exe", ["-NoProfile", "-Command", command], {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 5000
+      });
+      if (result.status !== 0 || !result.stdout.trim()) return [];
+      const processes = JSON.parse(result.stdout);
+      const arr = Array.isArray(processes) ? processes : [processes];
+      return arr.map((p) => ({
+        user: "",
+        pid: Number(p.Id) || 0,
+        cpu: Number(p.CPU) || 0,
+        mem: p.WorkingSet ? Math.round((p.WorkingSet / 1024 / 1024) * 100) / 100 : 0,
+        vsz: "",
+        rss: p.WorkingSet ? formatBytes(p.WorkingSet) : "",
+        command: p.Name || ""
+      }));
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+function getSystemInfo() {
+  return {
+    hostname: os.hostname(),
+    platform: os.type(),
+    release: os.release(),
+    arch: os.arch(),
+    uptime: os.uptime()
+  };
+}
+
+function getServiceStatus(serviceName) {
+  if (process.platform !== "linux") return { name: serviceName, status: "unknown" };
+  try {
+    const result = spawnSync("systemctl", ["is-active", serviceName], {
+      encoding: "utf8",
+      timeout: 3000
+    });
+    const status = (result.stdout || "").trim();
+    return { name: serviceName, status: ["active", "inactive", "failed"].includes(status) ? status : "unknown" };
+  } catch {
+    return { name: serviceName, status: "unknown" };
+  }
+}
+
+async function getMonitoringSystem() {
+  const cpus = os.cpus();
+  const memInfo = getMemoryInfo();
+  const cpuInfo = await getCpuUsage();
+  
+  return {
+    ok: true,
+    system: getSystemInfo(),
+    cpu: cpuInfo,
+    memory: memInfo,
+    disk: getDiskInfo(),
+    processes: getTopProcesses()
+  };
+}
+
+function getMonitoringServices() {
+  if (process.platform === "win32") {
+    return getWindowsLocalServices();
+  }
+  if (process.platform !== "linux") {
+    return { 
+      ok: true, 
+      services: [
+        { name: "提示", status: "info", note: "服务监控仅支持 Windows 和 Linux 系统" }
+      ]
+    };
+  }
+  const services = ["autowin-server", "nginx", "sshd", "docker", "containerd"];
+  return { ok: true, services: services.map(getServiceStatus) };
+}
+
+function getWindowsLocalServices() {
+  const services = [];
+  
+  const checkProcess = (name, processName) => {
+    try {
+      const result = spawnSync("tasklist", ["/FI", `IMAGENAME eq ${processName}`, "/NH", "/FO", "CSV"], {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 3000
+      });
+      const running = (result.stdout || "").includes(processName);
+      return { name, status: running ? "active" : "inactive" };
+    } catch {
+      return { name, status: "unknown" };
+    }
+  };
+
+  services.push(checkProcess("Python", "python.exe"));
+  services.push(checkProcess("Node.js", "node.exe"));
+  services.push(checkProcess("Electron", "AutoWin Studio.exe"));
+  services.push(checkProcess("Chrome", "chrome.exe"));
+
+  const localIp = getPrimaryLanIp();
+  services.push({ name: "网络连接", status: localIp ? "active" : "inactive", note: localIp || "未检测到网络" });
+
+  return { ok: true, services };
+}
+
+function getPrimaryLanIp() {
+  try {
+    const interfaces = os.networkInterfaces();
+    for (const name of Object.keys(interfaces)) {
+      if (name.toLowerCase().includes("wi-fi") || name.toLowerCase().includes("wlan") || 
+          name.toLowerCase().includes("ethernet") || name.toLowerCase().includes("本地")) {
+        for (const iface of interfaces[name]) {
+          if (!iface.internal && iface.family === "IPv4") {
+            return iface.address;
+          }
+        }
+      }
+    }
+    for (const name of Object.keys(interfaces)) {
+      for (const iface of interfaces[name]) {
+        if (!iface.internal && iface.family === "IPv4") return iface.address;
+      }
+    }
+  } catch {}
+  return "";
+}
+
 app.whenReady().then(() => {
   loadSettings();
   mainLog("app ready", {
@@ -1147,6 +1581,12 @@ app.whenReady().then(() => {
     pathProbe: getPathProbe(),
     path: process.env.PATH
   });
+  
+  registerNetToolsHandlers({ ipcMain, shell, getMainWindow: () => mainWindow });
+  
+  ipcMain.handle("monitoring:system", async () => getMonitoringSystem());
+  ipcMain.handle("monitoring:services", async () => getMonitoringServices());
+  
   app.setName(tr("appName"));
   setApplicationMenu();
   createWindow();

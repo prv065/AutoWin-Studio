@@ -245,7 +245,8 @@ class AutoWinPackager {
     };
     pkg.build.portable = {
       ...(pkg.build.portable || {}),
-      artifactName: "${productName}-${version}-${arch}-portable.${ext}"
+      artifactName: "${productName}-${version}-${arch}-portable.${ext}",
+      requestExecutionLevel: "user"
     };
     fs.writeFileSync(this.packagePath, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
     try {

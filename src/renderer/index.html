@@ -303,6 +303,17 @@
                 <p id="logPath" class="panel-subtitle"></p>
               </div>
               <div class="button-row">
+                <button id="logTabServer" class="secondary compact active" onclick="refreshLogs('server')">服务日志</button>
+                <button id="logTabAccess" class="secondary compact" onclick="refreshLogs('access')">访问日志</button>
+                <input id="logFilterInput" type="text" placeholder="过滤关键字..." style="width:150px;padding:4px 8px;margin-left:8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
+                <span id="logFilterBar" style="display:none;margin-left:8px;gap:6px;">
+                  <input id="accessLogIpFilter" type="text" placeholder="IP地址" style="width:120px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
+                  <select id="accessLogMethodFilter" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
+                    <option value="">全部方法</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option>
+                  </select>
+                  <input id="accessLogStatusFilter" type="text" placeholder="状态码" style="width:60px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
+                  <button class="secondary compact" onclick="refreshLogs()" style="padding:4px 10px;">过滤</button>
+                </span>
                 <button id="refreshLogs" class="secondary compact" data-i18n="refresh">刷新</button>
                 <button id="copyLogs" class="secondary compact" data-i18n="copy">复制</button>
                 <button id="clearLogs" class="secondary compact" data-i18n="clear">清空</button>

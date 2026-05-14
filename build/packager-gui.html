@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -203,11 +203,108 @@
       margin-top: 12px;
     }
     .output-actions.active { display: flex; }
+
+    .env-check-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .env-check-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .env-check-header h3 { font-size: 16px; margin: 0; }
+    .env-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .env-badge.ok { background: rgba(74,222,128,0.15); color: var(--success); }
+    .env-badge.warn { background: rgba(245,158,11,0.15); color: #f59e0b; }
+    .env-badge.error { background: rgba(248,113,113,0.15); color: var(--error); }
+    .env-os-info {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .env-os-info span { display: flex; align-items: center; gap: 4px; }
+    .platform-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .platform-card {
+      background: var(--bg);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .platform-card:hover { border-color: var(--accent); }
+    .platform-card.can-build { border-color: rgba(74,222,128,0.4); }
+    .platform-card.cannot-build { border-color: rgba(248,113,113,0.3); opacity: 0.7; }
+    .platform-card.selected { border-color: var(--accent); background: rgba(233,69,96,0.08); }
+    .platform-card-name { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    .platform-card-status { font-size: 12px; display: flex; align-items: center; gap: 5px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .status-dot.ok { background: var(--success); }
+    .status-dot.warn { background: #f59e0b; }
+    .status-dot.error { background: var(--error); }
+    .env-detail-table { width: 100%; border-collapse: collapse; display: none; margin-top: 10px; }
+    .env-detail-table.active { display: table; }
+    .env-detail-table th, .env-detail-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .env-detail-table th { color: var(--muted); font-weight: 500; width: 140px; }
+    .env-detail-table tr:hover td { background: rgba(255,255,255,0.03); }
+    .check-val-ok { color: var(--success); }
+    .check-val-warn { color: #f59e0b; }
+    .check-val-error { color: var(--error); }
+    .fix-btn-row { display: flex; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+    .btn-fix { padding: 8px 18px; border-radius: 6px; font-size: 13px; cursor: pointer; border: none; background: #3b82f6; color: white; transition: background 0.2s; }
+    .btn-fix:hover { background: #2563eb; }
+    .btn-fix:disabled { opacity: 0.5; cursor: not-allowed; }
+    .env-loading { text-align: center; padding: 30px; color: var(--muted); }
+    .env-spinner { display: inline-block; width: 24px; height: 24px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 10px; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>AutoWin Studio 打包工具</h1>
+
+    <div class="env-check-card" id="envCheckCard">
+      <div id="envLoading" class="env-loading">
+        <span class="env-spinner"></span>正在检测打包环境...
+      </div>
+      <div id="envContent" style="display:none;">
+        <div class="env-check-header">
+          <h3>🔍 环境检测结果</h3>
+          <span class="env-badge" id="envBadge">检测中</span>
+        </div>
+        <div class="env-os-info" id="envOsInfo"></div>
+        <div class="platform-cards" id="platformCards"></div>
+        <table class="env-detail-table" id="envDetailTable">
+          <thead><tr><th>依赖项</th><th>状态</th><th>当前版本</th><th>说明</th></tr></thead>
+          <tbody id="envDetailBody"></tbody>
+        </table>
+        <div class="fix-btn-row" id="fixBtnRow" style="display:none;">
+          <button class="btn-fix" id="btnAutoFix">🔧 一键修复可自动安装的依赖</button>
+          <button class="btn btn-secondary" id="btnRecheck" style="padding:8px 16px;font-size:13px;">🔄 重新检测</button>
+        </div>
+      </div>
+    </div>
 
     <div class="card">
       <div class="card-title">基本信息</div>
@@ -315,13 +412,160 @@
   const { ipcRenderer } = electron;
 
   let lastOutput = null;
+  let envCheckResult = null;
+  let selectedPlatformId = null;
 
   document.getElementById('iconPreviewImg').src = '../app-icon.ico';
   if (process.platform === 'linux') {
     document.getElementById('targetPlatform').value = 'linux';
   }
   ensureRuntimeHintElement();
-  syncPlatformUi();
+
+  async function runEnvCheck() {
+    document.getElementById('envLoading').style.display = '';
+    document.getElementById('envContent').style.display = 'none';
+    try {
+      const result = await ipcRenderer.invoke('env-check');
+      envCheckResult = result;
+      renderEnvResult(result);
+      autoSelectBestPlatform(result);
+    } catch (err) {
+      document.getElementById('envLoading').innerHTML = '<span style="color:var(--error)">环境检测失败: ' + err.message + '</span>';
+    }
+  }
+
+  function renderEnvResult(result) {
+    document.getElementById('envLoading').style.display = 'none';
+    document.getElementById('envContent').style.display = '';
+
+    var badge = document.getElementById('envBadge');
+    if (result.anyCanBuild) {
+      badge.className = 'env-badge ok';
+      badge.textContent = '✅ 可打包';
+    } else {
+      badge.className = 'env-badge error';
+      badge.textContent = '❌ 不满足打包条件';
+    }
+
+    var osInfo = document.getElementById('envOsInfo');
+    osInfo.innerHTML =
+      '<span>🖥️ 系统: <b>' + escapeHtml(result.osLabel) + '</b></span>' +
+      '<span>🔧 架构: <b>' + result.arch + '</b></span>' +
+      (result.nodeVersion ? '<span>📦 Node.js: <b>v' + escapeHtml(result.nodeVersion) + '</b></span>' : '') +
+      (result.npmVersion ? '<span>📋 npm: <b>' + escapeHtml(result.npmVersion) + '</b></span>' : '') +
+      (result.gitVersion ? '<span>🔀 Git: <b>' + escapeHtml(result.gitVersion) + '</b></span>' : '');
+
+    var cardsContainer = document.getElementById('platformCards');
+    cardsContainer.innerHTML = '';
+    for (var i = 0; i < result.platforms.length; i++) {
+      var p = result.platforms[i];
+      var requiredMissing = p.checks.filter(function(c) { return c.required && !c.ok; });
+      var optionalMissing = p.checks.filter(function(c) { return !c.required && !c.ok; });
+      var cardClass = 'platform-card' + (p.canBuild ? ' can-build' : ' cannot-build');
+      var statusIcon = p.canBuild ? '✅' : '❌';
+      var statusText = p.canBuild ? '可打包' : ('缺少 ' + requiredMissing.length + ' 项必需依赖');
+
+      var card = document.createElement('div');
+      card.className = cardClass;
+      card.dataset.platformId = p.id;
+      card.innerHTML =
+        '<div class="platform-card-name">' + statusIcon + ' ' + escapeHtml(p.label) + '</div>' +
+        '<div class="platform-card-status"><span class="status-dot ' + (p.canBuild ? 'ok' : 'error') + '"></span>' + statusText +
+        (optionalMissing.length > 0 ? ' (' + optionalMissing.length + ' 项可选缺失)' : '') + '</div>';
+
+      card.addEventListener('click', function() {
+        selectPlatform(this.dataset.platformId, result);
+      });
+      cardsContainer.appendChild(card);
+    }
+  }
+
+  function selectPlatform(platformId, result) {
+    selectedPlatformId = platformId;
+    var cards = document.querySelectorAll('.platform-card');
+    for (var i = 0; i < cards.length; i++) {
+      cards[i].classList.toggle('selected', cards[i].dataset.platformId === platformId);
+    }
+    document.getElementById('targetPlatform').value = platformId || 'win';
+    syncPlatformUi();
+    showDetailForPlatform(platformId, result);
+  }
+
+  function showDetailForPlatform(platformId, result) {
+    var table = document.getElementById('envDetailTable');
+    var tbody = document.getElementById('envDetailBody');
+    var fixRow = document.getElementById('fixBtnRow');
+    if (!platformId || !result) { table.classList.remove('active'); fixRow.style.display = 'none'; return; }
+
+    var platform = result.platforms.find(function(p) { return p.id === platformId; });
+    if (!platform) return;
+
+    tbody.innerHTML = '';
+    var hasFixable = false;
+    for (var i = 0; i < platform.checks.length; i++) {
+      var c = platform.checks[i];
+      var valClass = c.ok ? (!c.required ? 'check-val-warn' : 'check-val-ok') : (c.required ? 'check-val-error' : 'check-val-warn');
+      var statusText = c.ok ? '✅ 已就绪' : (c.fixable ? '⚠️ 可自动修复' : '❌ 缺失');
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (c.required ? '<b>' + escapeHtml(c.name) + '</b>' : escapeHtml(c.name)) + (c.required ? ' <small style="color:var(--accent)">(必需)</small>' : ' <small style="color:var(--muted)">(可选)</small>') + '</td>' +
+        '<td class="' + valClass + '">' + statusText + '</td>' +
+        '<td>' + escapeHtml(c.found) + (c.requiredVer ? '<br><small style="color:var(--muted)">需要: ' + escapeHtml(c.requiredVer) + '</small>' : '') + '</td>' +
+        '<td style="color:var(--muted);font-size:12px">' + escapeHtml(c.hint) + '</td>';
+      tbody.appendChild(tr);
+      if (!c.ok && c.fixable) hasFixable = true;
+    }
+    table.classList.add('active');
+    fixRow.style.display = hasFixable ? '' : 'none';
+  }
+
+  function autoSelectBestPlatform(result) {
+    var best = null;
+    for (var i = 0; i < result.platforms.length; i++) {
+      if (result.platforms[i].canBuild) { best = result.platforms[i]; break; }
+    }
+    if (!best && result.platforms.length > 0) best = result.platforms[0];
+    if (best) selectPlatform(best.id, result);
+  }
+
+  document.getElementById('btnAutoFix').addEventListener('click', async function() {
+    if (!selectedPlatformId || !envCheckResult) return;
+    this.disabled = true;
+    this.textContent = '⏳ 正在修复...';
+
+    var platform = envCheckResult.platforms.find(function(p) { return p.id === selectedPlatformId; });
+    var fixItems = platform.checks.filter(function(c) { return !c.ok && c.fixable; });
+
+    try {
+      var results = await ipcRenderer.invoke('env-fix', fixItems);
+      var successCount = results.filter(function(r) { return r.success; }).length;
+      var failCount = results.length - successCount;
+
+      if (failCount === 0) {
+        showLog('✅ 全部 ' + successCount + ' 项依赖安装成功！正在重新检测环境...', false);
+      } else {
+        showLog('⚠️ 成功: ' + successCount + ' 项，失败: ' + failCount + ' 项\n\n' +
+          results.map(function(r) { return r.name + ': ' + (r.success ? '✅' : '❌ ' + r.message); }).join('\n'), false, failCount > 0);
+      }
+      setTimeout(runEnvCheck, 1500);
+    } catch (err) {
+      showLog('❌ 自动修复失败: ' + err.message, false, true);
+    } finally {
+      this.disabled = false;
+      this.textContent = '🔧 一键修复可自动安装的依赖';
+    }
+  });
+
+  document.getElementById('btnRecheck').addEventListener('click', function() {
+    runEnvCheck();
+  });
+
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  runEnvCheck();
 
   async function loadBranches() {
     const select = document.getElementById('branch');

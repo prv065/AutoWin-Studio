@@ -13,20 +13,118 @@ const RENDERER_DIR = path.resolve(__dirname, "..", "renderer");
 app.use(cors());
 app.use(cookieParser());
 app.use(express.json({ limit: "10mb" }));
+app.use(accessLogMiddleware);
 
 function ensureDataDir() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(path.join(DATA_DIR, "logs"), { recursive: true });
+}
+
+const ACCESS_LOG_PATH = path.join(DATA_DIR, "logs", "access.log");
+const MAX_ACCESS_LOG_SIZE = 50 * 1024 * 1024;
+
+function rotateLogIfNeeded(filePath) {
+  try {
+    const stat = fs.statSync(filePath);
+    if (stat.size > MAX_ACCESS_LOG_SIZE) {
+      const ts = new Date().toISOString().replace(/[:.]/g, "-");
+      const backupPath = filePath.replace(/\.log$/, `.${ts}.log`);
+      fs.renameSync(filePath, backupPath);
+      const files = fs.readdirSync(path.dirname(filePath))
+        .filter(f => f.startsWith(path.basename(filePath, ".log") + ".") && f.endsWith(".log"))
+        .sort()
+        .reverse();
+      for (let i = 5; i < files.length; i++) {
+        try { fs.unlinkSync(path.join(path.dirname(filePath), files[i])); } catch {}
+      }
+    }
+  } catch {}
 }
 
 function log(level, message) {
   const timestamp = new Date().toISOString();
   const line = `[${timestamp}] [${level}] ${message}\n`;
-  const logFile = path.join(DATA_DIR, "server.log");
+  const logFile = path.join(DATA_DIR, "logs", "server.log");
   try {
     fs.appendFileSync(logFile, line, "utf8");
   } catch {}
   if (level === "ERROR") console.error(line.trim());
   else console.log(line.trim());
+}
+
+function sanitizeForLog(obj) {
+  if (!obj || typeof obj !== "object") return obj;
+  const sensitiveKeys = ["password", "passwd", "secret", "token", "key", "authorization", "cookie"];
+  const result = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (sensitiveKeys.some(sk => k.toLowerCase().includes(sk))) {
+      result[k] = "***REDACTED***";
+    } else if (typeof v === "object" && v !== null) {
+      result[k] = sanitizeForLog(v);
+    } else {
+      result[k] = v;
+    }
+  }
+  return result;
+}
+
+function getClientIp(req) {
+  return req.headers["x-forwarded-for"]
+    ? req.headers["x-forwarded-for"].split(",")[0].trim()
+    : req.headers["x-real-ip"]
+      ? req.headers["x-real-ip"].trim()
+      : req.socket.remoteAddress || "unknown";
+}
+
+function logAccess(req, res, startTime) {
+  try {
+    const duration = Date.now() - startTime;
+    const ip = getClientIp(req);
+    const method = req.method;
+    const url = req.originalUrl || req.url;
+    const statusCode = res.statusCode;
+    const userAgent = req.headers["user-agent"] || "-";
+    const referer = req.headers["referer"] || "-";
+    const queryStr = Object.keys(req.query || {}).length > 0
+      ? JSON.stringify(sanitizeForLog(req.query))
+      : "-";
+    let bodySummary = "-";
+    if (req.body && ["POST", "PUT", "PATCH"].includes(method)) {
+      const sanitized = sanitizeForLog(req.body);
+      const bodyStr = JSON.stringify(sanitized);
+      bodySummary = bodyStr.length > 500 ? bodyStr.slice(0, 500) + "...[truncated]" : bodyStr;
+    }
+
+    const logLine = JSON.stringify({
+      ts: new Date().toISOString(),
+      ip,
+      method,
+      path: url.split("?")[0],
+      query: queryStr,
+      statusCode,
+      durationMs: duration,
+      userAgent,
+      referer,
+      body: bodySummary
+    }) + "\n";
+
+    rotateLogIfNeeded(ACCESS_LOG_PATH);
+    fs.appendFileSync(ACCESS_LOG_PATH, logLine, "utf8");
+
+    if (statusCode >= 400) {
+      log("WARN", `${method} ${url} ${ip} -> ${statusCode} (${duration}ms)`);
+    }
+  } catch {}
+}
+
+function accessLogMiddleware(req, res, next) {
+  const start = Date.now();
+  const originalEnd = res.end.bind(res);
+  res.end = function (...args) {
+    logAccess(req, res, start);
+    return originalEnd.apply(this, args);
+  };
+  next();
 }
 
 function settingsPath() {
@@ -69,7 +167,11 @@ function saveSettings(settings) {
 }
 
 function logsPath() {
-  return path.join(DATA_DIR, "server.log");
+  return path.join(DATA_DIR, "logs", "server.log");
+}
+
+function accessLogPath() {
+  return path.join(DATA_DIR, "logs", "access.log");
 }
 
 function patchIndexHtml(html) {
@@ -135,7 +237,7 @@ const { createMonitoringRouter } = require("./routes/monitoring");
 const authMiddleware = createAuthMiddleware({ dataDir: DATA_DIR, loadSettings, saveSettings, log });
 app.use("/api/license", createAuthRouter({ dataDir: DATA_DIR, loadSettings, saveSettings, log }));
 app.use("/api", authMiddleware);
-app.use("/api", createApiRouter({ dataDir: DATA_DIR, loadSettings, saveSettings, logsPath, log, loadVersionInfo }));
+app.use("/api", createApiRouter({ dataDir: DATA_DIR, loadSettings, saveSettings, logsPath, accessLogPath, log, loadVersionInfo }));
 app.use("/api/monitoring", createMonitoringRouter({ log }));
 
 // Start server

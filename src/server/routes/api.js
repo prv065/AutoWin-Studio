@@ -12,7 +12,7 @@ const { runHelmCommand, resolveExecutable, decodeProcessOutput } = require("../.
 // Ping SSE management
 const pingSSEClients = new Map();
 
-function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, log, loadVersionInfo }) {
+function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, accessLogPath, log, loadVersionInfo }) {
   const router = require("express").Router();
 
   // --- Settings ---
@@ -67,16 +67,85 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, log, l
   // --- Logs ---
   router.get("/logs", function (req, res) {
     try {
-      const content = fs.readFileSync(logsPath(), "utf8");
-      res.json({ ok: true, content });
-    } catch {
-      res.json({ ok: true, content: "" });
+      const type = req.query.type || "server";
+      const lines = parseInt(req.query.lines || "200", 10);
+      const filter = (req.query.filter || "").toLowerCase();
+
+      let logFile, logContent;
+      if (type === "access") {
+        logFile = accessLogPath();
+      } else {
+        logFile = logsPath();
+      }
+
+      try {
+        logContent = fs.readFileSync(logFile, "utf8");
+      } catch {
+        return res.json({ ok: true, content: "", type, lines: 0 });
+      }
+
+      let allLines = logContent.split("\n").filter(Boolean);
+      if (filter) {
+        allLines = allLines.filter(l => l.toLowerCase().includes(filter));
+      }
+      const tailLines = allLines.slice(-Math.max(lines, 1));
+
+      res.json({
+        ok: true,
+        content: tailLines.join("\n"),
+        type,
+        totalLines: allLines.length,
+        returnedLines: tailLines.length,
+        filter: filter || null
+      });
+    } catch (err) {
+      res.json({ ok: false, error: err.message, content: "" });
+    }
+  });
+
+  router.get("/logs/access", function (req, res) {
+    try {
+      const lines = parseInt(req.query.lines || "100", 10);
+      const ipFilter = (req.query.ip || "").toLowerCase();
+      const methodFilter = (req.query.method || "").toUpperCase();
+      const statusFilter = req.query.status;
+
+      let logContent = "";
+      try { logContent = fs.readFileSync(accessLogPath(), "utf8"); } catch {
+        return res.json({ ok: true, entries: [], total: 0 });
+      }
+
+      let entries = logContent.split("\n")
+        .filter(Boolean)
+        .map(line => {
+          try { return JSON.parse(line); } catch { return null; }
+        })
+        .filter(Boolean);
+
+      if (ipFilter) entries = entries.filter(e => e.ip && e.ip.includes(ipFilter));
+      if (methodFilter) entries = entries.filter(e => e.method === methodFilter);
+      if (statusFilter) {
+        const code = parseInt(statusFilter, 10);
+        if (!isNaN(code)) entries = entries.filter(e => e.statusCode === code);
+      }
+
+      const total = entries.length;
+      const paged = entries.slice(-Math.max(lines, 1)).reverse();
+
+      res.json({ ok: true, entries: paged, total });
+    } catch (err) {
+      res.json({ ok: false, error: err.message, entries: [] });
     }
   });
 
   router.post("/logs/clear", function (req, res) {
+    const type = req.body.type || "server";
     try {
-      fs.writeFileSync(logsPath(), "", "utf8");
+      if (type === "access") {
+        fs.writeFileSync(accessLogPath(), "", "utf8");
+      } else {
+        fs.writeFileSync(logsPath(), "", "utf8");
+      }
     } catch {}
     res.json({ ok: true });
   });

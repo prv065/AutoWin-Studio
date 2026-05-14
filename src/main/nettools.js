@@ -553,18 +553,58 @@ function getWindowsNetworkDevices() {
     windowsHide: true,
     timeout: 6000
   });
-  if (result.status !== 0 || !result.stdout.trim()) return [];
-
-  let configs = [];
-  try {
-    const parsed = JSON.parse(result.stdout);
-    configs = Array.isArray(parsed) ? parsed : [parsed];
-  } catch {
-    return [];
+  
+  if (result.status !== 0 || !result.stdout.trim()) {
+    return getWindowsNetworkDevicesFallback();
   }
 
+  try {
+    const parsed = JSON.parse(result.stdout);
+    const configs = Array.isArray(parsed) ? parsed : [parsed];
+
+    const devices = [];
+    const localIp = configs.map((item) => item.IPv4Address).find(Boolean) || "";
+    devices.push({
+      name: os.hostname(),
+      type: "本机",
+      ip: localIp,
+      interfaceName: "",
+      online: true,
+      latency: 0
+    });
+
+    const seen = new Set();
+    for (const item of configs) {
+      const interfaceName = item.InterfaceAlias || "";
+      const addTarget = (ip, type) => {
+        const value = String(ip || "").trim();
+        if (!value || seen.has(`${type}:${value}`) || devices.length >= 9) return;
+        seen.add(`${type}:${value}`);
+        const probe = pingDevice(value);
+        devices.push({
+          name: type === "默认网关" ? `${interfaceName || "网络"} 网关` : `${type} ${value}`,
+          type,
+          ip: value,
+          interfaceName,
+          ...probe
+        });
+      };
+      String(item.Gateways || "")
+        .split(",")
+        .forEach((ip) => addTarget(ip, "默认网关"));
+      String(item.DnsServers || "")
+        .split(",")
+        .forEach((ip) => addTarget(ip, "DNS服务器"));
+    }
+    return devices;
+  } catch {
+    return getWindowsNetworkDevicesFallback();
+  }
+}
+
+function getWindowsNetworkDevicesFallback() {
   const devices = [];
-  const localIp = configs.map((item) => item.IPv4Address).find(Boolean) || "";
+  const localIp = getPrimaryLanIp();
   devices.push({
     name: os.hostname(),
     type: "本机",
@@ -573,30 +613,39 @@ function getWindowsNetworkDevices() {
     online: true,
     latency: 0
   });
-
-  const seen = new Set();
-  for (const item of configs) {
-    const interfaceName = item.InterfaceAlias || "";
-    const addTarget = (ip, type) => {
-      const value = String(ip || "").trim();
-      if (!value || seen.has(`${type}:${value}`) || devices.length >= 9) return;
-      seen.add(`${type}:${value}`);
-      const probe = pingDevice(value);
-      devices.push({
-        name: type === "默认网关" ? `${interfaceName || "网络"} 网关` : `${type} ${value}`,
-        type,
-        ip: value,
-        interfaceName,
-        ...probe
-      });
-    };
-    String(item.Gateways || "")
-      .split(",")
-      .forEach((ip) => addTarget(ip, "默认网关"));
-    String(item.DnsServers || "")
-      .split(",")
-      .forEach((ip) => addTarget(ip, "DNS服务器"));
+  
+  const gateways = [];
+  try {
+    const result = spawnSync("ipconfig", ["/all"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 5000
+    });
+    const output = result.stdout || "";
+    const gatewayRegex = /Default Gateway[\s.]*:[\s]*([\d.]+)/gi;
+    let match;
+    while ((match = gatewayRegex.exec(output)) !== null) {
+      const gw = match[1].trim();
+      if (gw && !gateways.includes(gw)) {
+        gateways.push(gw);
+      }
+    }
+  } catch {}
+  
+  const seen = new Set(['本机:' + localIp]);
+  for (const gw of gateways.slice(0, 3)) {
+    if (seen.has('默认网关:' + gw)) continue;
+    seen.add('默认网关:' + gw);
+    devices.push({
+      name: `网关 ${gw}`,
+      type: "默认网关",
+      ip: gw,
+      interfaceName: "",
+      online: true,
+      latency: null
+    });
   }
+  
   return devices;
 }
 

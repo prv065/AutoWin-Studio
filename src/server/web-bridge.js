@@ -117,11 +117,27 @@
     getAppInfo: function () { return GET("/api/app/info"); },
 
     // Logs
-    readLogs: function () { return GET("/api/logs"); },
-    clearLogs: function () { return POST("/api/logs/clear"); },
+    readLogs: function (params) {
+      const qs = params ? "?" + Object.entries(params).filter(([,v]) => v != null).map(([k,v]) => k + "=" + encodeURIComponent(v)).join("&") : "";
+      return GET("/api/logs" + qs);
+    },
+    readAccessLogs: function (params) {
+      const qs = params ? "?" + Object.entries(params).filter(([,v]) => v != null).map(([k,v]) => k + "=" + encodeURIComponent(v)).join("&") : "";
+      return GET("/api/logs/access" + qs);
+    },
+    clearLogs: function (type) { return POST("/api/logs/clear", { type: type || "server" }); },
     exportLogs: function () {
       return GET("/api/logs").then(function (result) {
         if (result.ok) downloadBlob(result.content || "", "autowin-server.log", "text/plain");
+        return result;
+      });
+    },
+    exportAccessLogs: function () {
+      return GET("/api/logs/access?lines=10000").then(function (result) {
+        if (result.ok && result.entries) {
+          const text = result.entries.map(function(e) { return JSON.stringify(e); }).join("\n");
+          downloadBlob(text, "autowin-access.log", "application/json");
+        }
         return result;
       });
     },

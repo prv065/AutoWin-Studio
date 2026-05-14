@@ -85,6 +85,47 @@ function main() {
     "utf8"
   );
 
+  const EXECUTABLE_EXTENSIONS = new Set([".sh", ".service"]);
+  const TEXT_EXTENSIONS = new Set([
+    ".sh", ".service", ".conf", ".json", ".js", ".ts",
+    ".md", ".txt", ".html", ".htm", ".css", ".scss",
+    ".yaml", ".yml", ".xml", ".env", ".gitignore"
+  ]);
+  const EXECUTABLE_NAMES = new Set(["install-interactive"]);
+
+  function normalizeForLinux(dir) {
+    if (!fs.existsSync(dir)) return;
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        normalizeForLinux(fullPath);
+        continue;
+      }
+      try {
+        const ext = path.extname(entry.name).toLowerCase();
+        const isExecutable = EXECUTABLE_EXTENSIONS.has(ext) || EXECUTABLE_NAMES.has(entry.name);
+        const isTextFile = TEXT_EXTENSIONS.has(ext);
+
+        if (isTextFile) {
+          const content = fs.readFileSync(fullPath, "utf8");
+          if (content.includes("\r\n")) {
+            fs.writeFileSync(fullPath, content.replace(/\r\n/g, "\n"), "utf8");
+          }
+        }
+
+        if (isExecutable) {
+          fs.chmodSync(fullPath, 0o755);
+        } else if (isTextFile) {
+          fs.chmodSync(fullPath, 0o644);
+        }
+      } catch {}
+    }
+  }
+
+  console.log("[INFO] Normalizing file permissions and line endings for Linux...");
+  normalizeForLinux(stagingDir);
+
   fs.rmSync(artifact, { force: true });
   if (process.platform === "win32") {
     run("tar", ["-czf", artifact, "-C", stagingRoot, packageDirName], ROOT);
