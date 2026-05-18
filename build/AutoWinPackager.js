@@ -2,6 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { spawnSync, execFileSync } = require("node:child_process");
+const { VersionManager } = require("./VersionManager");
 
 class AutoWinPackager {
   constructor(options = {}) {
@@ -20,13 +21,99 @@ class AutoWinPackager {
     this.skipPython = Boolean(options.skipPython || process.env.AUTOWIN_SKIP_PYTHON);
     this.prepareOnly = Boolean(options.prepareOnly);
     this.refreshPython = Boolean(options.refreshPython || process.env.AUTOWIN_REFRESH_PYTHON);
+
+    // 🆕 双版本支持
+    this.targetVersion = options.targetVersion || process.env.AUTOWIN_TARGET_VERSION || null;
+    this.versionManager = new VersionManager(this.root);
   }
 
   run() {
+    console.log(`[AutoWinPackager] Starting packaging process...`);
+    console.log(`[AutoWinPackager] Target version: ${this.targetVersion || 'default (latest)'}`);
+
+    // 如果指定了目标版本，使用版本管理系统
+    if (this.targetVersion && this.targetVersion !== "default") {
+      return this.runWithVersion();
+    }
+
+    // 原有逻辑（向后兼容）
     this.ensureIcon();
     if (!this.skipPython) this.prepareEmbeddedPython();
     if (this.prepareOnly) return;
     this.withPackageConfig(() => this.runBuilder());
+  }
+
+  // 🆕 基于版本的打包流程
+  async runWithVersion() {
+    try {
+      const versionConfig = this.versionManager.loadVersion(this.targetVersion);
+      if (!versionConfig) {
+        throw new Error(`Version not found: ${this.targetVersion}`);
+      }
+
+      console.log(`[AutoWinPackager] Loaded version: ${versionConfig.version} (${versionConfig.codeName})`);
+
+      // 验证版本完整性
+      const validation = this.versionManager.validateVersion(versionConfig);
+      if (!validation.valid) {
+        throw new Error(`Version validation failed:\n${validation.errors.join("\n")}`);
+      }
+
+      if (validation.warnings.length > 0) {
+        console.warn("[AutoWinPackager] Warnings:", validation.warnings.join("\n"));
+      }
+
+      // 应用版本配置
+      this.applyVersionConfig(versionConfig);
+
+      // 执行打包
+      this.ensureIcon();
+      if (!this.skipPython) this.prepareEmbeddedPython();
+      if (this.prepareOnly) return;
+
+      this.withPackageConfig(() => {
+        // 覆盖package.json为版本特定配置
+        const versionOverride = this.versionManager.generatePackageOverride(
+          versionConfig,
+          JSON.parse(fs.readFileSync(this.packagePath, "utf8"))
+        );
+
+        fs.writeFileSync(this.packagePath, `${JSON.stringify(versionOverride, null, 2)}\n`, "utf8");
+        try {
+          this.runBuilder();
+        } finally {
+          // 恢复原始package.json（如果需要）
+        }
+      });
+
+      console.log(`[AutoWinPackager] ✅ Version ${versionConfig.version} packaged successfully!`);
+    } catch (error) {
+      console.error(`[AutoWinPackager] ❌ Failed to package version ${this.targetVersion}:`, error.message);
+      throw error;
+    }
+  }
+
+  // 🆕 应用版本特定配置
+  applyVersionConfig(versionConfig) {
+    if (versionConfig.buildConfig) {
+      const bc = versionConfig.buildConfig;
+
+      if (bc.productName && !this.productName) {
+        this.productName = bc.productName;
+      }
+
+      if (bc.appId && !this.appId) {
+        this.appId = bc.appId;
+      }
+
+      if (bc.outputSubdir && this.output === "release") {
+        this.output = `release/${bc.outputSubdir}`;
+      }
+
+      if (versionConfig.version && !this.version) {
+        this.version = versionConfig.version;
+      }
+    }
   }
 
   ensureIcon() {

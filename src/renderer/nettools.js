@@ -13,10 +13,12 @@
     { id: "port-scan", title: "端口扫描", group: "诊断工具", iconName: "scan", tag: "诊断调试", desc: "扫描开放端口和运行中的服务" },
     { id: "config", title: "配置生成器", group: "配置工具", iconName: "file-code", tag: "配置工具", desc: "生成路由器、交换机常用配置模板" },
     { id: "monitor", title: "网络监控", group: "监控工具", iconName: "activity", tag: "监控工具", desc: "实时监控网络状态和流量" },
-    { id: "speedtest", title: "测网速", group: "监控工具", iconName: "gauge", tag: "测速工具", desc: "检测本地IP、运营商、带宽和上传下载速度" },
+    { id: "smart-speedtest", title: "智能测速", group: "监控工具", iconName: "smart-gauge", tag: "核心功能", desc: "SVG仪表盘动画，多节点选择，下载/上传/延迟/抖动/ISP检测" },
+    { id: "network-diagnosis", title: "网络健康诊断", group: "监控工具", iconName: "health-check", tag: "监控工具", desc: "8站连通性批量检测，智能评分圆环，问题定位报告" },
+    { id: "whois-query", title: "WHOIS域名查询", group: "监控工具", iconName: "whois-search", tag: "查询工具", desc: "域名注册信息查询，隐私保护检测，状态码告警" },
     { id: "ip-geo", title: "IP归属地查询", group: "监控工具", iconName: "map-pin", tag: "查询工具", desc: "查询IP地址的地理位置、运营商、时区等详细信息" },
     { id: "ip-tools", title: "IP计算器", group: "快速参考", iconName: "calculator", tag: "计算工具", desc: "换算IP整数、二进制、反向解析和地址类型" },
-    { id: "rfc", title: "RFC文档库", group: "快速参考", iconName: "book", tag: "参考手册", desc: "15个常用网络RFC文档速查" },
+    { id: "ip-knowledge", title: "IP知识库", group: "快速参考", iconName: "ip-book", tag: "知识库", desc: "IP地址体系、子网划分方法、RFC标准文档三大知识库" },
     { id: "ports", title: "常用端口列表", group: "快速参考", iconName: "list", tag: "参考手册", desc: "36个常用网络端口速查" },
     { id: "http", title: "HTTP状态码", group: "快速参考", iconName: "badge", tag: "参考手册", desc: "HTTP响应状态码完整参考手册" },
     { id: "regex", title: "正则表达式测试", group: "快速参考", iconName: "regex", tag: "测试工具", desc: "实时匹配测试，内置常用模板" }
@@ -219,7 +221,11 @@
     speedtest: { loading: false, result: null, message: "" },
     ipGeo: { ip: "", result: null, loading: false, message: "" },
     filters: { rfc: "全部", ports: "全部", http: "全部", search: "" },
-    regex: { pattern: "", text: "", flags: "g", error: "", matches: [] }
+    regex: { pattern: "", text: "", flags: "g", error: "", matches: [] },
+    smartSpeedtest: { loading: false, result: null, message: "", selectedNode: "auto", nodes: [], phase: "idle" },
+    diagnosis: { loading: false, result: null, message: "", targets: [], score: null },
+    whois: { domain: "", loading: false, result: null, message: "" },
+    ipKnowledge: { activeTab: "overview", search: "" }
   };
 
   const inputRenderTimers = new Map();
@@ -257,7 +263,11 @@
     book: `<path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M8 4v13a3 3 0 0 0 3 3"></path>`,
     list: `<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"></path>`,
     badge: `<path d="M5 5h14v14H5z"></path><path d="M8 9h8M8 13h8M8 17h5"></path>`,
-    regex: `<path d="M4 12h16M8 8v8M16 8v8M7 7l10 10M17 7 7 17"></path>`
+    regex: `<path d="M4 12h16M8 8v8M16 8v8M7 7l10 10M17 7 7 17"></path>`,
+    "smart-gauge": `<circle cx="12" cy="13" r="9" fill="none" stroke-width="2"/><path d="M12 13l5-6" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="13" r="2"/><path d="M3 13a9 9 0 0 1 18 0" fill="none" stroke-opacity="0.15" stroke-width="3"/>`,
+    "health-check": `<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9" fill="none"/><path d="M12 3a9 9 0 0 1 9 9"/>`,
+    "whois-search": `<circle cx="11" cy="11" r="7"/><path d="m16 16 4.5 4.5"/><path d="M8 11h6M11 8v6"/>`,
+    "ip-book": `<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6M9 16h4"/><text x="8" y="19" font-size="6" font-weight="bold">IP</text>`
   };
 
   function iconSvg(name, className = "nt-svg-icon") {
@@ -330,10 +340,12 @@
     else if (state.activeTool === "traceroute") content.innerHTML = renderTraceroute();
     else if (state.activeTool === "config") content.innerHTML = renderConfig();
     else if (state.activeTool === "monitor") content.innerHTML = renderMonitor();
-    else if (state.activeTool === "speedtest") content.innerHTML = renderSpeedTest();
+    else if (state.activeTool === "smart-speedtest") content.innerHTML = renderSmartSpeedTest();
+    else if (state.activeTool === "network-diagnosis") content.innerHTML = renderDiagnosis();
+    else if (state.activeTool === "whois-query") content.innerHTML = renderWhoisQuery();
     else if (state.activeTool === "ip-geo") content.innerHTML = renderIpGeo();
     else if (state.activeTool === "ip-tools") content.innerHTML = renderIpTools();
-    else if (state.activeTool === "rfc") content.innerHTML = renderRfc();
+    else if (state.activeTool === "ip-knowledge") content.innerHTML = renderIPKnowledge();
     else if (state.activeTool === "ports") content.innerHTML = renderPorts();
     else if (state.activeTool === "http") content.innerHTML = renderHttp();
     else if (state.activeTool === "regex") content.innerHTML = renderRegex();
@@ -361,26 +373,60 @@
   function renderDashboard() {
     const query = state.globalSearch.trim().toLowerCase();
     const visibleTools = tools.filter((tool) => !query || `${tool.title} ${tool.desc} ${tool.group}`.toLowerCase().includes(query));
+    const sr = state.smartSpeedtest.result || {};
+    const dlVal = sr.downloadMBps || 0;
+    const ulVal = sr.uploadMBps || 0;
+    const dlPct = Math.min(100, (dlVal / 100) * 100);
+    const ulPct = Math.min(100, (ulVal / 40) * 100);
     return `
       <div class="nt-container nt-dashboard">
-        <section class="nt-hero">
-          <div class="nt-hero-title">
-            <div class="nt-mark">NT</div>
-            <div>
-              <h1>NetTools</h1>
-              <p>专业网络工程师的在线工具箱</p>
+        <section class="nt-hero v12-dash-hero">
+          <div class="v12-dash-hero-left">
+            <div class="nt-hero-title">
+              <div class="nt-mark">NT</div>
+              <div>
+                <h1>NetTools</h1>
+                <p>网络工程师工具箱 · 智能测速 · 健康诊断</p>
+              </div>
+            </div>
+            <div class="v12-gauge-row v12-dash-gauges">
+              <div class="v12-gauge-wrap v12-dash-gauge">
+                <svg viewBox="0 0 200 130" class="v12-gauge-svg">
+                  <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="var(--border)" stroke-width="14" stroke-linecap="round"/>
+                  <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="var(--primary)" stroke-width="14" stroke-linecap="round"
+                    stroke-dasharray="${dlPct * 2.51} 251" style="transition:stroke-dasharray .8s ease"/>
+                  <text x="100" y="82" text-anchor="middle" class="v12-gauge-val">${dlVal > 0 ? dlVal.toFixed(1) : "--"}</text>
+                  <text x="100" y="102" text-anchor="middle" class="v12-gauge-label">下载 MB/s</text>
+                </svg>
+              </div>
+              <div class="v12-gauge-wrap v12-dash-gauge">
+                <svg viewBox="0 0 200 130" class="v12-gauge-svg">
+                  <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="var(--border)" stroke-width="14" stroke-linecap="round"/>
+                  <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round"
+                    stroke-dasharray="${ulPct * 2.51} 251" style="transition:stroke-dasharray .8s ease"/>
+                  <text x="100" y="82" text-anchor="middle" class="v12-gauge-val">${ulVal > 0 ? ulVal.toFixed(1) : "--"}</text>
+                  <text x="100" y="102" text-anchor="middle" class="v12-gauge-label">上传 MB/s</text>
+                </svg>
+              </div>
             </div>
           </div>
-          <div class="nt-hero-stats">
-            <div class="nt-hero-stat"><span>工具数量</span><strong>${tools.length}+</strong></div>
-            <div class="nt-hero-stat"><span>安全检测</span><strong>实时</strong></div>
-            <div class="nt-hero-stat"><span>响应速度</span><strong>&lt;10ms</strong></div>
+          <div class="v12-dash-hero-right">
+            <button class="nt-btn v12-primary-btn v12-dash-btn" data-nt-tool="smart-speedtest">
+              ${sr.sampledAt ? "重新测速" : "开始智能测速"} →
+            </button>
+            ${sr.sampledAt ? `
+            <div class="v12-dash-quick-stats">
+              ${resultBoxCopy("公网IP", sr.localIp || "--", true)}
+              ${resultBoxCopy("运营商", sr.isp || "--")}
+              ${resultBoxCopy("延迟", sr.latencyMs != null ? sr.latencyMs.toFixed(0) + " ms" : "--")}
+            </div>
+            `: `<p class="v12-dash-hint">一键检测下载/上传速度、延迟、抖动</p>`}
           </div>
         </section>
         <div class="nt-dashboard-grid">
           <section>
             <div class="nt-section-title">
-              <h3>常用工具</h3>
+              <h3>全部工具</h3>
               <span>共 ${visibleTools.length} 个工具</span>
             </div>
             <div class="nt-tool-grid">
@@ -396,7 +442,7 @@
                         <h4>${escapeHtml(tool.title)}</h4>
                         <p>${escapeHtml(tool.desc)}</p>
                       </div>
-                      <button class="nt-launch" data-nt-tool="${tool.id}">启动工具 →</button>
+                      <button class="nt-launch" data-nt-tool="${tool.id}">启动 →</button>
                     </article>
                   `
                 )
@@ -405,12 +451,14 @@
           </section>
           <aside class="nt-side-stack">
             <section class="nt-card">
-              <h3>快速链接</h3>
+              <h3>快速入口</h3>
               <ul class="nt-quick-list">
-                <li><button data-nt-tool="rfc">RFC文档库</button></li>
+                <li><button data-nt-tool="smart-speedtest">🚀 智能测速</button></li>
+                <li><button data-nt-tool="network-diagnosis">🔍 网络健康诊断</button></li>
+                <li><button data-nt-tool="whois-query">🌐 WHOIS域名查询</button></li>
+                <li><button data-nt-tool="ip-knowledge">📚 IP知识库</button></li>
                 <li><button data-nt-tool="ports">常用端口列表</button></li>
                 <li><button data-nt-tool="http">HTTP状态码</button></li>
-                <li><button data-nt-tool="regex">正则表达式测试</button></li>
               </ul>
             </section>
           </aside>
@@ -1029,6 +1077,274 @@
     `;
   }
 
+  function renderSmartSpeedTest() {
+    const r = state.smartSpeedtest.result || {};
+    const phase = state.smartSpeedtest.phase || "idle";
+    const dlVal = r.downloadMBps || 0;
+    const ulVal = r.uploadMBps || 0;
+    const latVal = r.latencyMs ?? null;
+    const jitterVal = r.jitterMs ?? null;
+    const dlPct = Math.min(100, (dlVal / 100) * 100);
+    const ulPct = Math.min(100, (ulVal / 40) * 100);
+    const statusMap = { idle: "待测速", connecting: "连接节点中...", downloading: "下载测试中...", uploading: "上传测试中...", done: "完成" };
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("smart-speedtest")}
+        <section class="nt-card v12-speed-hero">
+          <div class="v12-speed-header">
+            <div>
+              <h3>智能网络测速</h3>
+              <p>${state.smartSpeedtest.loading ? escapeHtml(statusMap[phase] || "测速中...") : (r.sampledAt ? `完成于 ${new Date(r.sampledAt).toLocaleTimeString("zh-CN",{hour12:false})}` : "选择节点开始测速")}</p>
+            </div>
+            <button class="nt-btn v12-primary-btn" data-nt-action="smart-speedtest-start" ${state.smartSpeedtest.loading ? "disabled" : ""}>
+              ${state.smartSpeedtest.loading ? `<span class="v12-spinner"></span>` + (statusMap[phase] || "测速中...") : "开始测速"}
+            </button>
+          </div>
+          <div class="v12-gauge-row">
+            <div class="v12-gauge-wrap">
+              <svg viewBox="0 0 200 130" class="v12-gauge-svg">
+                <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="var(--border)" stroke-width="14" stroke-linecap="round"/>
+                <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="var(--primary)" stroke-width="14" stroke-linecap="round"
+                  stroke-dasharray="${dlPct * 2.51} 251" style="transition:stroke-dasharray .8s ease"/>
+                <text x="100" y="85" text-anchor="middle" class="v12-gauge-val">${dlVal > 0 ? dlVal.toFixed(2) : "--"}</text>
+                <text x="100" y="105" text-anchor="middle" class="v12-gauge-label">下载 MB/s</text>
+              </svg>
+            </div>
+            <div class="v12-gauge-wrap">
+              <svg viewBox="0 0 200 130" class="v12-gauge-svg">
+                <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="var(--border)" stroke-width="14" stroke-linecap="round"/>
+                <path d="M20 110 A80 80 0 0 1 180 110" fill="none" stroke="var(--accent)" stroke-width="14" stroke-linecap="round"
+                  stroke-dasharray="${ulPct * 2.51} 251" style="transition:stroke-dasharray .8s ease"/>
+                <text x="100" y="85" text-anchor="middle" class="v12-gauge-val">${ulVal > 0 ? ulVal.toFixed(2) : "--"}</text>
+                <text x="100" y="105" text-anchor="middle" class="v12-gauge-label">上传 MB/s</text>
+              </svg>
+            </div>
+          </div>
+          <div class="v12-node-select">
+            <label>测速节点</label>
+            <select id="v12SpeedNode" class="nt-select" data-nt-action="smart-speedtest-setnode">
+              <option value="auto" ${state.smartSpeedtest.selectedNode === "auto" ? "selected" : ""}>🌐 自动选择最优节点</option>
+              <option value="cn-default" ${state.smartSpeedtest.selectedNode === "cn-default" ? "selected" : ""}>🇨🇳 默认节点 (speedtest.cn)</option>
+              <option value="shanghai" ${state.smartSpeedtest.selectedNode === "shanghai" ? "selected" : ""}>📍 上海电信</option>
+              <option value="beijing" ${state.smartSpeedtest.selectedNode === "beijing" ? "selected" : ""}>📍 北京联通</option>
+              <option value="guangzhou" ${state.smartSpeedtest.selectedNode === "guangzhou" ? "selected" : ""}>📍 广州移动</option>
+              <option value="hk" ${state.smartSpeedtest.selectedNode === "hk" ? "selected" : ""}>🇭🇰 香港</option>
+              <option value="tokyo" ${state.smartSpeedtest.selectedNode === "tokyo" ? "selected" : ""}>🇯🇵 东京</option>
+              <option value="singapore" ${state.smartSpeedtest.selectedNode === "singapore" ? "selected" : ""}>🇸🇬 新加坡</option>
+            </select>
+          </div>
+        </section>
+        <div class="v12-stats-grid">
+          ${resultBoxCopy("公网IP", r.localIp || "--", true)}
+          ${resultBoxCopy("运营商", r.isp || "--")}
+          ${resultBoxCopy("延迟", latVal != null ? `${latVal.toFixed(0)} ms` : "--")}
+          ${resultBoxCopy("抖动", jitterVal != null ? `${jitterVal.toFixed(1)} ms` : "--")}
+          ${resultBoxCopy("带宽", r.bandwidthMBps ? speedText(r.bandwidthMBps) : "--")}
+          ${resultBoxCopy("耗时", r.durationMs ? `${(r.durationMs/1000).toFixed(1)} s` : "--")}
+        </div>
+        ${state.smartSpeedtest.message ? `<div class="${r.ok===false?"nt-error":"nt-empty"}">${escapeHtml(state.smartSpeedtest.message)}</div>`:""}
+      </div>`;
+  }
+
+  function renderDiagnosis() {
+    const r = state.diagnosis.result || null;
+    const score = state.diagnosis.score;
+    const targets = state.diagnosis.targets.length ? state.diagnosis.targets : [
+      { name: "百度", host: "www.baidu.com" },
+      { name: "腾讯", host: "www.qq.com" },
+      { name: "阿里云", host: "www.aliyun.com" },
+      { name: "GitHub", host: "github.com" },
+      { name: "Google DNS", host: "8.8.8.8" },
+      { name: "Cloudflare", host: "1.1.1.1" },
+      { name: "Bing", host: "www.bing.com" },
+      { name: "淘宝", host: "www.taobao.com" }
+    ];
+    const scoreVal = score != null ? score : (r ? r.score : null);
+    const scoreColor = scoreVal == null ? "var(--text-muted)" : scoreVal >= 90 ? "var(--success)" : scoreVal >= 70 ? "var(--warning)" : "var(--danger)";
+    const scoreLabel = scoreVal == null ? "--" : scoreVal >= 90 ? "优秀" : scoreVal >= 70 ? "良好" : "需关注";
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("network-diagnosis")}
+        <section class="nt-card v12-diag-hero">
+          <div class="v12-diag-header">
+            <div><h3>网络健康诊断</h3><p>${state.diagnosis.loading ? "正在检测8个目标站点..." : (r ? `诊断完成，共检测${targets.length}个目标` : "点击开始进行8站连通性批量检测")}</p></div>
+            <button class="nt-btn v12-primary-btn" data-nt-action="diagnosis-start" ${state.diagnosis.loading?"disabled":""}>
+              ${state.diagnosis.loading ? `<span class="v12-spinner"></span>检测中...` : "开始诊断"}
+            </button>
+          </div>
+          <div class="v12-score-row">
+            <div class="v12-score-ring">
+              <svg viewBox="0 0 120 120" class="v12-score-svg">
+                <circle cx="60" cy="60" r="52" fill="none" stroke="var(--border)" stroke-width="10"/>
+                <circle cx="60" cy="60" r="52" fill="none" stroke="${scoreColor}" stroke-width="10"
+                  stroke-dasharray="${scoreVal!=null?scoreVal*3.27:0} 327" stroke-linecap="round"
+                  transform="rotate(-90 60 60)" style="transition:stroke-dasharray 1s ease"/>
+                <text x="60" y="58" text-anchor="middle" class="v12-score-val" fill="${scoreColor}">${scoreVal!=null?scoreVal:"--"}</text>
+                <text x="60" y="76" text-anchor="middle" class="v12-score-label">${scoreLabel}</text>
+              </svg>
+            </div>
+            <div class="v12-score-legend">
+              <div class="v12-legend-item"><span class="v12-dot" style="background:var(--success)"></span>优秀 ≥90</div>
+              <div class="v12-legend-item"><span class="v12-dot" style="background:var(--warning)"></span>良好 70-89</div>
+              <div class="v12-legend-item"><span class="v12-dot" style="background:var(--danger)"></span>需关注 &lt;70</div>
+            </div>
+          </div>
+        </section>
+        ${r && r.results ? `
+        <section class="nt-table-card">
+          <div class="nt-table-header"><h3>检测结果</h3></div>
+          <div class="nt-table-wrap">
+            <table class="nt-table v12-diag-table">
+              <thead><tr><th>目标</th><th>地址</th><th>状态</th><th>延迟</th><th>丢包</th></tr></thead>
+              <tbody>${r.results.map(item=>`
+                <tr>
+                  <td><strong>${escapeHtml(item.name)}</strong></td>
+                  <td class="nt-code">${escapeHtml(item.host)}</td>
+                  <td><span class="nt-tag ${item.ok?'ok':'danger'}">${item.ok?'✅ 通达':'❌ 不通'}</span></td>
+                  <td>${item.latencyMs!=null?item.latencyMs.toFixed(0)+'ms':'--'}</td>
+                  <td>${item.lossPercent!=null?item.lossPercent.toFixed(1)+'%':'--'}</td>
+                </tr>`).join("")}</tbody>
+            </table>
+          </div>
+        </section>
+        ${r.issues&&r.issues.length?`
+        <section class="nt-card v12-issues">
+          <h3>⚠️ 发现的问题</h3>
+          <ul>${r.issues.map(i=>`<li class="v12-issue-item">${escapeHtml(i)}</li>`).join("")}</ul>
+        </section>`:""}
+        `:``}
+        ${state.diagnosis.message&&!r?`<div class="nt-error">${escapeHtml(state.diagnosis.message)}</div>`:""}
+      </div>`;
+  }
+
+  function renderWhoisQuery() {
+    const r = state.whois.result || null;
+    if (!r) return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("whois-query")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-9"><label>域名</label><input id="v12WhoisDomain" class="nt-input" placeholder="例如: example.com" value="${attr(state.whois.domain)}"/></div>
+            <button class="nt-btn v12-primary-btn nt-col-3" data-nt-action="whois-query" ${state.whois.loading?"disabled":""}>
+              ${state.whois.loading?"查询中...":"查询"}
+            </button>
+          </div>
+        </section>
+        ${state.whois.message?`<div class="nt-empty">${escapeHtml(state.whois.message)}</div>`:""}
+      </div>`;
+    const fields = [];
+    if (r.registrar) fields.push({ label: "注册商", value: r.registrar, type: "text" });
+    if (r.registrantOrg) fields.push({ label: "注册组织", value: r.registrantOrg, type: "text" });
+    if (r.creationDate) fields.push({ label: "创建时间", value: r.creationDate, type: "time" });
+    if (r.expirationDate) {
+      const expWarn = r.daysUntilExpiry != null && r.daysUntilExpiry < 30;
+      fields.push({ label: "到期时间", value: r.expirationDate + (r.daysUntilExpiry != null ? ` (${r.daysUntilExpiry}天)` : ""), type: "time", warn: expWarn });
+    }
+    if (r.updatedDate) fields.push({ label: "更新时间", value: r.updatedDate, type: "time" });
+    if (r.registrarWhoisServer) fields.push({ label: "WHOIS服务器", value: r.registrarWhoisServer, type: "code" });
+    const nsList = r.nameServers && r.nameServers.length ? r.nameServers : null;
+    const statusList = r.statusCodes && r.statusCodes.length ? r.statusCodes : null;
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("whois-query")}
+        <section class="nt-card">
+          <div class="nt-form">
+            <div class="nt-field nt-col-9"><label>域名</label><input id="v12WhoisDomain" class="nt-input" placeholder="例如: example.com" value="${attr(state.whois.domain)}"/></div>
+            <button class="nt-btn v12-primary-btn nt-col-3" data-nt-action="whois-query" ${state.whois.loading?"disabled":""}>
+              ${state.whois.loading?"查询中...":"查询"}
+            </button>
+          </div>
+        </section>
+        <section class="nt-table-card v12-whois-result">
+          <div class="v12-whois-head">
+            <h3>查询结果 · <code>${escapeHtml(r.domainName||state.whois.domain)}</code></h3>
+            <span class="nt-tag ${r.privacyProtected?'warning':'ok'}">${r.privacyProtected?'🔒 隐私保护':'公开信息'}</span>
+          </div>
+          <div class="v12-whois-body">
+            <div class="v12-w-fields">${fields.map(f => `
+              <div class="v12-w-row">
+                <span class="v12-w-label">${f.label}</span>
+                <span class="v12-w-val ${f.type} ${f.warn?'warn':''}">${f.type==="code"?`<code>${escapeHtml(f.value)}</code>`:escapeHtml(f.value)}</span>
+              </div>`).join("")}
+            </div>
+            ${nsList?`
+            <div class="v12-w-block">
+              <span class="v12-w-label">DNS服务器</span>
+              <div class="v12-w-tags">${nsList.map(ns => `<code class="nt-code v12-w-tag">${escapeHtml(ns)}</code>`).join("")}</div>
+            </div>`:""}
+            ${statusList?`
+            <div class="v12-w-block">
+              <span class="v12-w-label">域名状态</span>
+              <div class="v12-w-tags">${statusList.map(s => {
+                const danger = ["clientTransferProhibited","pendingDelete","inactive"].includes(s);
+                return `<span class="nt-tag ${danger?'danger':'ok'} v12-w-sbadge">${escapeHtml(s)}</span>`;
+              }).join("")}</div>
+            </div>`:""}
+          </div>
+        </section>
+      </div>`;
+  }
+
+  function renderIPKnowledge() {
+    const tab = state.ipKnowledge.activeTab || "overview";
+    const ipSections = [
+      { key: "overview", title: "IP地址体系", icon: "📖",
+        items: [
+          ["IPv4地址","32位地址，点分十进制表示，约43亿个地址","192.168.1.1"],
+          ["IPv6地址","128位地址，冒号十六进制，几乎无限","2001:db8::1"],
+          ["公网IP","全球唯一，可直接被互联网访问","203.0.113.50"],
+          ["私有IP","仅在内部网络使用，不可路由","192.168.0.0/16, 10.0.0.0/8, 172.16.0.0/12"],
+          ["回环地址","本机自测专用，始终指向本机","127.0.0.1"],
+          ["链路本地地址","单网段通信，无需DHCP","169.254.x.x / fe80::/10"]
+        ]
+      },
+      { key: "subnetting", title: "子网划分", icon: "🔢",
+        items: [
+          ["/8","255.0.0.0","16,777,214主机","A类（大型网络）"],
+          ["/16","255.255.0.0","65,534主机","B类（中型网络）"],
+          ["/24","255.255.255.0","254主机","C类（小型网络）"],
+          ["/26","255.255.255.192","62主机","划分4个子网"],
+          ["/27","255.255.255.224","30主机","划分8个子网"],
+          ["/30","255.255.255.252","2主机","点到点链路"]
+        ]
+      },
+      { key: "rfc", title: "RFC标准文档", icon: "📚",
+        items: rfcDocs.map(d => [d.number, d.title, d.category, d.url])
+      }
+    ];
+    const activeSection = ipSections.find(s => s.key === tab) || ipSections[0];
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("ip-knowledge")}
+        <section class="nt-card v12-ipk-tabs">
+          <div class="v12-tab-bar">${ipSections.map(s => `<button class="v12-tab-btn ${s.key===tab?'active':''}" data-nt-action="ipk-tab" data-tab="${s.key}">${s.icon} ${s.title}</button>`).join("")}</div>
+        </section>
+        <section class="nt-table-card v12-ipk-content">
+          <div class="nt-table-header"><h3>${activeSection.icon} ${activeSection.title}</h3></div>
+          ${tab==="rfc"?`
+          <div class="nt-doc-grid">${activeSection.items.map(item => `
+            <article class="nt-doc-card">
+              <span class="nt-code">${item[0]}</span>
+              <h4>${escapeHtml(item[1])}</h4>
+              <span class="nt-tag">${escapeHtml(item[2])}</span>
+              <button class="nt-btn secondary" data-nt-action="open-link" data-url="${attr(item[3])}">查看原文</button>
+            </article>`).join("")}</div>
+          `:`
+          <div class="v12-ipk-list">${activeSection.items.map((item,idx)=>`
+            <div class="v12-ipk-item">
+              <div class="v12-ipk-item-head">
+                <strong>${escapeHtml(item[0])}</strong>
+                ${item[3]?`<span class="nt-tag">${escapeHtml(item[3])}</span>`:""}
+              </div>
+              <p>${escapeHtml(item[1])}</p>
+              ${item[2]?`<code class="nt-code v12-ipk-code">${escapeHtml(item[2])}</code>`:""}
+            </div>`).join("")}
+          </div>
+          `}
+        </section>
+      </div>`;
+  }
+
   function regexOutput() {
     if (!state.regex.text) return "等待输入测试文本...";
     if (state.regex.error || !state.regex.pattern) return escapeHtml(state.regex.text);
@@ -1222,6 +1538,7 @@
     }
   }
 
+  let _polling = false;
   async function startMonitor() {
     if (state.monitor.timer) return;
     await pollMonitor();
@@ -1235,16 +1552,21 @@
   }
 
   async function pollMonitor() {
-    const latest = await api.getNetToolsNetworkStats();
-    const previous = state.monitor.latest;
-    state.monitor.latest = latest;
-    const totalBytes = (latest.adapters || []).reduce((sum, item) => sum + Number(item.receivedBytes || 0) + Number(item.sentBytes || 0), 0);
-    const previousBytes = (previous?.adapters || []).reduce((sum, item) => sum + Number(item.receivedBytes || 0) + Number(item.sentBytes || 0), 0);
-    const seconds = previous ? Math.max(1, (latest.sampledAt - previous.sampledAt) / 1000) : 1;
-    const speed = previous ? Math.max(0, (totalBytes - previousBytes) / seconds) : 0;
-    state.monitor.samples.push(speed);
-    state.monitor.samples = state.monitor.samples.slice(-36);
-    updateMonitorDom();
+    if (_polling) return;
+    _polling = true;
+    try {
+      const latest = await api.getNetToolsNetworkStats();
+      const previous = state.monitor.latest;
+      state.monitor.latest = latest;
+      const totalBytes = (latest.adapters || []).reduce((sum, item) => sum + Number(item.receivedBytes || 0) + Number(item.sentBytes || 0), 0);
+      const previousBytes = (previous?.adapters || []).reduce((sum, item) => sum + Number(item.receivedBytes || 0) + Number(item.sentBytes || 0), 0);
+      const seconds = previous ? Math.max(1, (latest.sampledAt - previous.sampledAt) / 1000) : 1;
+      const speed = previous ? Math.max(0, (totalBytes - previousBytes) / seconds) : 0;
+      state.monitor.samples.push(speed);
+      state.monitor.samples = state.monitor.samples.slice(-36);
+      requestAnimationFrame(() => updateMonitorDom());
+    } catch (_) {}
+    _polling = false;
   }
 
   function updateMonitorDom() {
@@ -1508,6 +1830,75 @@
       state.regex.flags = unique(state.regex.flags.split("")).join("");
       evaluateRegex();
       renderContent();
+      return;
+    }
+    if (action === "smart-speedtest-setnode") {
+      state.smartSpeedtest.selectedNode = root.querySelector("#v12SpeedNode")?.value || "auto";
+      return;
+    }
+    if (action === "smart-speedtest-start") {
+      state.smartSpeedtest.loading = true;
+      state.smartSpeedtest.phase = "connecting";
+      state.smartSpeedtest.message = "";
+      state.smartSpeedtest.result = null;
+      renderContent();
+      try {
+        const result = await api.runNetToolsSmartSpeedTest({ node: state.smartSpeedtest.selectedNode });
+        state.smartSpeedtest.result = result;
+        state.smartSpeedtest.phase = "done";
+        state.smartSpeedtest.message = result.ok ? "" : (result.message || "测速失败");
+      } catch (error) {
+        state.smartSpeedtest.result = { ok: false, downloadMBps: 0, uploadMBps: 0 };
+        state.smartSpeedtest.phase = "done";
+        state.smartSpeedtest.message = error.message || "智能测速引擎不可用，请使用基础测速工具";
+      }
+      state.smartSpeedtest.loading = false;
+      renderContent();
+      return;
+    }
+    if (action === "diagnosis-start") {
+      state.diagnosis.loading = true;
+      state.diagnosis.result = null;
+      state.diagnosis.score = null;
+      state.diagnosis.message = "";
+      renderContent();
+      try {
+        const result = await api.runNetToolsDiagnosis({});
+        state.diagnosis.result = result;
+        state.diagnosis.score = result.score ?? null;
+        state.diagnosis.message = "";
+      } catch (error) {
+        state.diagnosis.result = null;
+        state.diagnosis.message = error.message || "诊断引擎不可用";
+      }
+      state.diagnosis.loading = false;
+      renderContent();
+      return;
+    }
+    if (action === "whois-query") {
+      const domainInput = root.querySelector("#v12WhoisDomain");
+      state.whois.domain = domainInput?.value?.trim() || state.whois.domain;
+      if (!state.whois.domain) { state.whois.message = "请输入域名"; renderContent(); return; }
+      state.whois.loading = true;
+      state.whois.result = null;
+      state.whois.message = `正在查询 WHOIS: ${state.whois.domain}...`;
+      renderContent();
+      try {
+        const result = await api.runNetToolsWhois({ domain: state.whois.domain });
+        state.whois.result = result;
+        state.whois.message = result.ok ? "" : (result.message || "查询失败");
+      } catch (error) {
+        state.whois.result = null;
+        state.whois.message = error.message || "WHOIS查询服务暂不可用";
+      }
+      state.whois.loading = false;
+      renderContent();
+      return;
+    }
+    if (action === "ipk-tab") {
+      state.ipKnowledge.activeTab = target.dataset.tab || "overview";
+      renderContent();
+      return;
     }
   }
 

@@ -1,4 +1,4 @@
-﻿﻿/**
+﻿/**
  * AutoWin Studio 打包 GUI 工具
  * 支持 Windows / Linux / Web（Linux x64 server tar.gz）三种打包模式
  * 内置环境自动检测与修复功能
@@ -593,6 +593,80 @@ ipcMain.handle("open-output-folder", async (event, payload = {}) => {
   const outputDir = payload.outputDir ? path.resolve(ROOT, payload.outputDir) : path.join(ROOT, "release");
   const outputFiles = Array.isArray(payload.files) ? payload.files : [];
   return revealOutputFolder(outputDir, outputFiles, Boolean(payload.preferSetup), sendProgress);
+});
+
+// 🆕 v2 GUI 版本管理相关IPC
+const { VersionManager: VersionManagerClass } = require("./VersionManager");
+const versionManagerInstance = new VersionManagerClass(ROOT);
+
+ipcMain.handle("get-version-details", async (event, versionId) => {
+  try {
+    const config = versionManagerInstance.loadVersion(versionId);
+    if (!config) throw new Error(`版本不存在: ${versionId}`);
+
+    return {
+      ok: true,
+      version: config.version,
+      codeName: config.codeName,
+      status: config.status,
+      releaseDate: config.releaseDate,
+      featureCount: (config.features || []).length,
+      features: config.features,
+      newFeaturesInVersion: config.newFeaturesInVersion || null,
+      description: config.description
+    };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+});
+
+ipcMain.handle("get-version-diff", async (event, versionA, versionB) => {
+  try {
+    const diff = versionManagerInstance.getVersionDiff(versionA, versionB);
+    return { ok: true, ...diff };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+});
+
+ipcMain.handle("list-versions", async () => {
+  try {
+    const versions = versionManagerInstance.listVersions();
+    return { ok: true, versions };
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+});
+
+// 🆕 增强的环境检测（返回详细信息）
+ipcMain.handle("env-check-v2", async () => {
+  const envResult = runEnvironmentCheck();
+
+  // 提取关键信息供v2 GUI使用
+  const nodeVer = envResult.nodeVersion;
+  const npmVer = envResult.npmVersion;
+
+  const electronBuilderPkg = checkNpmPackage("electron-builder");
+
+  let gitVer = null;
+  let gitOk = false;
+  try {
+    gitVer = getGitVersion();
+    gitOk = !!gitVer;
+  } catch {}
+
+  return {
+    ...envResult,
+    nodeVersion: nodeVer,
+    nodeOk: !!nodeVer && parseInt(nodeVer.split(".")[0], 10) >= 18,
+    npmVersion: npmVer,
+    npmOk: !!npmVer,
+    builderVersion: electronBuilderPkg.ok ? electronBuilderPkg.version : null,
+    builderOk: electronBuilderPkg.ok,
+    gitVersion: gitVer,
+    gitOk,
+    timestamp: new Date().toISOString()
+  };
 });
 
 ipcMain.handle("run-packager", async (event, config) => {

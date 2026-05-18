@@ -289,6 +289,33 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
     }
   });
 
+  router.post("/nettools/smart-speedtest", async function (req, res) {
+    try {
+      const result = await runSmartSpeedTestDirect(req.body || {});
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, downloadMBps: 0, uploadMBps: 0, message: err.message });
+    }
+  });
+
+  router.get("/nettools/diagnosis", async function (req, res) {
+    try {
+      const result = await runDiagnosisDirect();
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, score: 0, message: err.message });
+    }
+  });
+
+  router.post("/nettools/whois", async function (req, res) {
+    try {
+      const result = await runWhoisDirect(req.body || {});
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
   router.post("/nettools/ipgeo", async function (req, res) {
     try {
       const result = await queryIpGeoDirect(req.body || {});
@@ -747,6 +774,110 @@ async function getWeatherImpl() {
   } catch (err) {
     return { ok: false, city: "自动定位", summary: "天气不可用", temperature: "", message: err.message };
   }
-}
+
+  async function runSmartSpeedTestDirect(payload) {
+    const base = await runSpeedTestImpl();
+    let latencyMs = null, jitterMs = null;
+    try {
+      const dns = require("node:dns").promises;
+      const host = "www.baidu.com";
+      const times = [];
+      for (let i = 0; i < 3; i++) { const s = Date.now(); await dns.resolve4(host); times.push(Date.now() - s); }
+      const valid = times.filter(t => t >= 0);
+      latencyMs = valid.length ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length) : null;
+      if (times.length >= 2) {
+        const diffs = []; for (let i = 1; i < times.length; i++) { if (times[i] >= 0 && times[i-1] >= 0) diffs.push(Math.abs(times[i] - times[i-1])); }
+        jitterMs = diffs.length ? Math.round(diffs.reduce((a,b) => a+b, 0) / diffs.length * 10) / 10 : null;
+      }
+    } catch {}
+    return { ...base, latencyMs, jitterMs, phase: "done", node: (payload && payload.node) || "auto" };
+  }
+
+  async function runDiagnosisDirect() {
+    const net = require("node:net");
+    const dnsPromises = require("node:dns").promises;
+    const httpMod = require("node:http");
+    const targets = [
+      { name: "百度", host: "www.baidu.com" },
+      { name: "腾讯", host: "www.qq.com" },
+      { name: "阿里云", host: "www.aliyun.com" },
+      { name: "GitHub", host: "github.com" },
+      { name: "Google DNS", host: "8.8.8.8" },
+      { name: "Cloudflare", host: "1.1.1.1" },
+      { name: "Bing", host: "www.bing.com" },
+      { name: "淘宝", host: "www.taobao.com" }
+    ];
+    function probeTarget(host, timeoutMs) {
+      return new Promise(function(resolve) {
+        var isIP = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+        var start = Date.now();
+        if (isIP) {
+          var s = net.createConnection({ host: host, port: 80, timeout: timeoutMs || 5000 }, function() { resolve({ latency: Date.now() - start, loss: 0 }); s.destroy(); });
+          s.on("error", function() { resolve({ latency: null, loss: 100 }); });
+          s.on("timeout", function() { s.destroy(); resolve({ latency: null, loss: 100 }); });
+        } else {
+          dnsPromises.resolve4(host).then(function() {
+            var s2 = net.createConnection({ host: host, port: 443, timeout: Math.max((timeoutMs || 5000) - (Date.now() - start), 2000) }, function() { resolve({ latency: Date.now() - start, loss: 0 }); s2.destroy(); });
+            s2.on("error", function() { resolve({ latency: null, loss: 100 }); });
+            s2.on("timeout", function() { s2.destroy(); resolve({ latency: null, loss: 100 }); });
+          }).catch(function() { resolve({ latency: null, loss: 100 }); });
+        }
+      });
+    }
+    try {
+      var rawResults = await Promise.all(targets.map(function(t) { return probeTarget(t.host); }));
+      var mapped = rawResults.map(function(r, i) {
+        return Object.assign({}, targets[i], { ok: r.latency != null && r.loss === 0, latencyMs: r.latency, lossPercent: r.loss || 0 });
+      });
+      var passed = mapped.filter(function(r) { return r.ok; }).length;
+      var score = Math.round((passed / mapped.length) * 100);
+      var issues = [];
+      if (passed < mapped.length) issues.push(mapped.length - passed + "个目标站点不可达，网络连接可能存在问题");
+      var validLatencies = mapped.filter(function(r) { return r.latencyMs != null; });
+      if (validLatencies.length > 0) {
+        var avgLatency = validLatencies.reduce(function(s, r) { return s + r.latencyMs; }, 0) / validLatencies.length;
+        if (avgLatency > 200) issues.push("平均延迟偏高 (" + avgLatency.toFixed(0) + "ms)，可能存在网络拥堵");
+      }
+      return { ok: true, score: score, results: mapped, issues: issues, sampledAt: new Date().toISOString() };
+    } catch (err) {
+      return { ok: false, score: 0, message: err.message };
+    }
+  }
+
+  async function runWhoisDirect(payload) {
+    var domain = String(payload.domain || "").trim().replace(/^https?:\/\//, "").split("/")[0];
+    if (!domain) return { ok: false, message: "请输入域名" };
+    try {
+      var https = require("node:https");
+      var result = await new Promise(function(resolve, reject) {
+        var url = "https://whois.freeaiapi.com/?d=" + encodeURIComponent(domain);
+        https.get(url, { timeout: 12000 }, function(res) {
+          if (res.statusCode < 200 || res.statusCode >= 300) { res.resume(); reject(new Error("HTTP " + res.statusCode)); return; }
+          var body = "";
+          res.on("data", function(c) { body += c; });
+          res.on("end", function() { try { resolve(JSON.parse(body)); } catch(e) { reject(e); } });
+        }).on("error", reject).on("timeout", function() { this.destroy(); reject(new Error("WHOIS查询超时")); });
+      });
+      if (result.code === 200 && result.data) {
+        var d = result.data;
+        return {
+          ok: true, domainName: d.domain || domain,
+          registrar: d.registrar || d.registrant_organization || "",
+          registrantOrg: d.registrant_organization || "",
+          creationDate: d.creation_date || d.created || "",
+          expirationDate: d.expiration_date || d.expired || "",
+          updatedDate: d.updated_date || d.changed || "",
+          nameServers: d.name_servers || d.ns || [],
+          statusCodes: d.status || [],
+          registrarWhoisServer: d.whois_server || d.registrar_whois || "",
+          privacyProtected: Boolean(d.privacy_protected || d.redacted_for_privacy),
+          daysUntilExpiry: d.expiration_date ? Math.max(0, Math.ceil((new Date(d.expiration_date) - Date.now()) / 86400000)) : null
+        };
+      }
+      return { ok: false, message: (result.msg || result.message || "查询失败") };
+    } catch (err) {
+      return { ok: false, message: err.message };
+    }
+  }
 
 module.exports = { createApiRouter };

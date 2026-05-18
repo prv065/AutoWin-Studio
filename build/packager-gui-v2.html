@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoWin Studio 打包工具 v2.0</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #333;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 30px;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+      padding-bottom: 20px;
+      border-bottom: 2px solid #f0f0f0;
+    }
+
+    .header h1 {
+      font-size: 28px;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    .header p {
+      color: #666;
+      font-size: 14px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .panel {
+      background: #fafafa;
+      border: 1px solid #e5e5e5;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .version-option {
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+
+    .version-option:hover {
+      border-color: #667eea;
+      background: #f8f9ff;
+      transform: translateX(4px);
+    }
+
+    .version-option.selected {
+      border-color: #667eea;
+      background: linear-gradient(135deg, #f0f3ff, #fff);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+    }
+
+    .version-option input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+    }
+
+    .version-header {
+      font-weight: 600;
+      font-size: 15px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .version-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: #e3f2fd;
+      color: #1976d2;
+      font-weight: 500;
+    }
+
+    .version-desc {
+      font-size: 13px;
+      color: #666;
+      line-height: 1.4;
+    }
+
+    .detail-section {
+      margin-bottom: 18px;
+    }
+
+    .detail-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .detail-value {
+      font-size: 14px;
+      color: #333;
+      line-height: 1.6;
+    }
+
+    .feature-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .feature-item {
+      padding: 6px 0;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .feature-new {
+      color: #764ba2;
+      font-weight: 600;
+      font-size: 11px;
+      background: #f3e8ff;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .platform-card {
+      padding: 14px;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    .platform-card:hover {
+      border-color: #667eea;
+      background: #f8f9ff;
+    }
+
+    .platform-card.selected {
+      border-color: #667eea;
+      background: linear-gradient(135deg, #f0f3ff, #fff);
+    }
+
+    .platform-icon {
+      font-size: 28px;
+      margin-bottom: 6px;
+    }
+
+    .platform-name {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 2px;
+    }
+
+    .platform-status {
+      font-size: 11px;
+      color: #666;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 13px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    .form-group select,
+    .form-group input {
+      padding: 10px 14px;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: border-color 0.3s;
+    }
+
+    .form-group select:focus,
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .checkbox-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .checkbox-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      cursor: pointer;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 24px;
+    }
+
+    .env-checks {
+      list-style: none;
+    }
+
+    .env-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #f0f0f0;
+      font-size: 13px;
+    }
+
+    .env-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    .status-ok { background: #22c55e; }
+    .status-warn { background: #eab308; }
+    .status-error { background: #ef4444; }
+
+    .progress-container {
+      background: white;
+      border: 1px solid #e5e5e5;
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .progress-bar-container {
+      width: 100%;
+      height: 24px;
+      background: #e5e7eb;
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      border-radius: 12px;
+      transition: width 0.3s ease;
+      width: 0%;
+    }
+
+    .log-window {
+      background: #1e1e1e;
+      color: #d4d4d4;
+      padding: 16px;
+      border-radius: 8px;
+      font-family: "Cascadia Code", "Fira Code", Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      height: 200px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .log-line { margin: 2px 0; }
+    .log-info { color: #569cd6; }
+    .log-success { color: #4ec9b0; }
+    .log-error { color: #f48771; }
+    .log-warn { color: #dcdcaa; }
+
+    .action-buttons {
+      display: flex;
+      gap: 12px;
+      margin-top: 24px;
+      justify-content: center;
+    }
+
+    .btn {
+      padding: 12px 32px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(102, 126, 234, 0.5);
+    }
+
+    .btn-secondary {
+      background: #f3f4f6;
+      color: #374151;
+      border: 2px solid #e5e7eb;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #e5e7eb;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .loading { animation: pulse 1.5s infinite; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 头部 -->
+    <div class="header">
+      <h1>📦 AutoWin Studio 打包工具</h1>
+      <p>支持多版本管理 · 智能环境检测 · 一键打包发布</p>
+    </div>
+
+    <!-- 主内容区 -->
+    <div class="main-grid">
+      <!-- 左侧：版本选择 + 平台选择 -->
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <!-- 版本选择面板 -->
+        <div class="panel">
+          <div class="panel-title">🔖 选择版本</div>
+
+          <label class="version-option selected" id="option-v11">
+            <input type="radio" name="version" value="v1.1" checked>
+            <div class="version-header">
+              🟢 v1.1 (稳定版)
+              <span class="version-badge">Stable</span>
+            </div>
+            <div class="version-desc">基础网络工具箱，17个常用工具，适合生产环境</div>
+          </label>
+
+          <label class="version-option" id="option-v12">
+            <input type="radio" name="version" value="v1.2">
+            <div class="version-header">
+              🔴 v1.2 (增强版)
+              <span class="version-badge" style="background: #fce4ec; color: #c2185b;">Latest</span>
+            </div>
+            <div class="version-desc">新增测速引擎、网络诊断、WHOIS等功能</div>
+          </label>
+        </div>
+
+        <!-- 平台选择面板 -->
+        <div class="panel">
+          <div class="panel-title">🖥️ 目标平台</div>
+          <div class="platform-grid">
+            <div class="platform-card selected" data-platform="win">
+              <div class="platform-icon">🪟</div>
+              <div class="platform-name">Windows</div>
+              <div class="platform-status">NSIS / Portable</div>
+            </div>
+            <div class="platform-card" data-platform="linux">
+              <div class="platform-icon">🐧</div>
+              <div class="platform-name">Linux</div>
+              <div class="platform-status">AppImage / deb</div>
+            </div>
+            <div class="platform-card" data-platform="web">
+              <div class="platform-icon">🌐</div>
+              <div class="platform-name">Web Server</div>
+              <div class="platform-status">tar.gz 部署包</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧：版本详情 -->
+      <div class="panel" id="version-detail-panel">
+        <div class="panel-title">⚙️ 当前版本详情</div>
+
+        <div class="detail-section">
+          <div class="detail-label">版本信息</div>
+          <div class="detail-value" id="version-info">
+            <strong>版本号:</strong> 1.1.1<br>
+            <strong>代码名:</strong> Stable Foundation<br>
+            <strong>状态:</strong> ✅ 稳定版<br>
+            <strong>功能数:</strong> 17个网络工具<br>
+            <strong>发布日期:</strong> 2026-01-15
+          </div>
+        </div>
+
+        <div class="detail-section">
+          <div class="detail-label">包含功能</div>
+          <ul class="feature-list" id="feature-list">
+            <li class="feature-item"><span>✅</span> Ping 工具 (延迟测试)</li>
+            <li class="feature-item"><span>✅</span> DNS 查询 (8种记录类型)</li>
+            <li class="feature-item"><span>✅</span> Traceroute (路由追踪)</li>
+            <li class="feature-item"><span>✅</span> 端口扫描器</li>
+            <li class="feature-item"><span>✅</span> 网络测速 (v1.1基础版)</li>
+            <li class="feature-item"><span>✅</span> IP子网计算器</li>
+            <li class="feature-item"><span>✅</span> MAC地址查询</li>
+            <li class="feature-item"><span>✅</span> 配置生成器</li>
+            <li class="feature-item"><span>✅</span> 网络监控</li>
+            <li class="feature-item"><span>✅</span> RFC文档库</li>
+            <li class="feature-item"><span>✅</span> HTTP状态码参考</li>
+            <li class="feature-item">... 等17个工具</li>
+          </ul>
+        </div>
+
+        <div class="detail-section" id="new-features-section" style="display: none;">
+          <div class="detail-label">🆕 v1.2 新增功能</div>
+          <ul class="feature-list">
+            <li class="feature-item"><span>🆕</span> 测速引擎重写 <span class="feature-new">NEW</span></li>
+            <li class="feature-item"><span>🆕</span> 多节点并行测试 <span class="feature-new">NEW</span></li>
+            <li class="feature-item"><span>🆕</span> SVG仪表盘可视化 <span class="feature-new">NEW</span></li>
+            <li class="feature-item"><span>🆕</span> 网络诊断 (8站检测) <span class="feature-new">NEW</span></li>
+            <li class="feature-item"><span>🆕</span> 健康评分系统 <span class="feature-new">NEW</span></li>
+            <li class="feature-item"><span>🆕</span> WHOIS域名查询 <span class="feature-new">NEW</span></li>
+            <li class="feature-item"><span>🆕</span> IP知识库增强 <span class="feature-new">NEW</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- 构建选项 -->
+    <div class="options-grid">
+      <div class="form-group">
+        <label>输出格式</label>
+        <div class="checkbox-group">
+          <label class="checkbox-item">
+            <input type="checkbox" name="target" value="nsis" checked>
+            NSIS 安装包 (.exe)
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" name="target" value="portable" checked>
+            便携版 (.exe)
+          </label>
+          <label class="checkbox-item">
+            <input type="checkbox" name="target" value="zip">
+            ZIP 压缩包
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>架构选择</label>
+        <select name="arch">
+          <option value="x64" selected>x64 (64位)</option>
+          <option value="ia32">ia32 (32位)</option>
+          <option value="arm64">ARM64</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>输出目录</label>
+        <input type="text" name="output" value="release/" placeholder="默认: release/{version}/">
+      </div>
+
+      <div class="form-group">
+        <label>自定义产品名称 (可选)</label>
+        <input type="text" name="productName" placeholder="留空使用默认名称">
+      </div>
+    </div>
+
+    <!-- 底部区域 -->
+    <div class="bottom-grid">
+      <!-- 环境检测 -->
+      <div class="panel">
+        <div class="panel-title">🌍 环境检测</div>
+        <ul class="env-checks" id="env-checks">
+          <li class="env-item">
+            <span>Node.js</span>
+            <span class="env-status">
+              <span class="status-dot status-ok"></span>
+              <span id="node-version">检测中...</span>
+            </span>
+          </li>
+          <li class="env-item">
+            <span>npm</span>
+            <span class="env-status">
+              <span class="status-dot status-ok"></span>
+              <span id="npm-version">检测中...</span>
+            </span>
+          </li>
+          <li class="env-item">
+            <span>electron-builder</span>
+            <span class="env-status">
+              <span class="status-dot status-ok"></span>
+              <span id="builder-version">检测中...</span>
+            </span>
+          </li>
+          <li class="env-item">
+            <span>Git</span>
+            <span class="env-status">
+              <span class="status-dot"></span>
+              <span id="git-version">检测中...</span>
+            </span>
+          </li>
+        </ul>
+        <button class="btn btn-secondary" onclick="refreshEnvCheck()" style="margin-top: 12px; width: 100%; font-size: 13px;">
+          🔄 刷新环境检测
+        </button>
+      </div>
+
+      <!-- 进度与日志 -->
+      <div class="progress-container">
+        <div class="panel-title" style="margin-bottom: 14px;">📊 打包进度</div>
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div style="font-size: 13px; color: #666; margin-bottom: 12px;" id="progress-text">
+          准备就绪，点击"开始打包"按钮开始...
+        </div>
+        <div class="log-window" id="log-window">
+<div class="log-line log-info">[系统] AutoWin Studio 打包工具 v2.0 已启动</div>
+<div class="log-line log-info">[系统] 等待用户操作...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 操作按钮 -->
+    <div class="action-buttons">
+      <button class="btn btn-primary" id="btn-start" onclick="startPackaging()">
+        🚀 开始打包
+      </button>
+      <button class="btn btn-secondary" id="btn-open-output" onclick="openOutputFolder()">
+        📂 打开输出目录
+      </button>
+      <button class="btn btn-secondary" onclick="showVersionDiff()">
+        🔍 版本对比
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require("electron");
+
+    let selectedVersion = "v1.1";
+    let isPackaging = false;
+
+    // 初始化
+    document.addEventListener("DOMContentLoaded", () => {
+      initVersionSelection();
+      initPlatformSelection();
+      refreshEnvCheck();
+      loadVersionDetails(selectedVersion);
+    });
+
+    // 版本选择逻辑
+    function initVersionSelection() {
+      const options = document.querySelectorAll(".version-option");
+      options.forEach(option => {
+        option.addEventListener("click", () => {
+          options.forEach(opt => opt.classList.remove("selected"));
+          option.classList.add("selected");
+          selectedVersion = option.querySelector("input").value;
+          loadVersionDetails(selectedVersion);
+          addLog(`info`, `[选择] 已切换到 ${selectedVersion} 版本`);
+        });
+      });
+    }
+
+    // 平台选择逻辑
+    function initPlatformSelection() {
+      const cards = document.querySelectorAll(".platform-card");
+      cards.forEach(card => {
+        card.addEventListener("click", () => {
+          const wasSelected = card.classList.contains("selected");
+          cards.forEach(c => c.classList.remove("selected"));
+
+          if (!wasSelected) {
+            card.classList.add("selected");
+          } else {
+            // 至少保留一个选中
+            card.classList.add("selected");
+          }
+        });
+      });
+    }
+
+    // 加载版本详情
+    async function loadVersionDetails(version) {
+      try {
+        const result = await ipcRenderer.invoke("get-version-details", version);
+
+        document.getElementById("version-info").innerHTML = `
+          <strong>版本号:</strong> ${result.version}<br>
+          <strong>代码名:</strong> ${result.codeName}<br>
+          <strong>状态:</strong> ${result.status === "stable" ? "✅ 稳定版" : "🔵 测试版"}<br>
+          <strong>功能数:</strong> ${result.featureCount}个网络工具<br>
+          <strong>发布日期:</strong> ${result.releaseDate}
+        `;
+
+        const featureListEl = document.getElementById("feature-list");
+        featureListEl.innerHTML = result.features.slice(0, 12).map(f =>
+          `<li class="feature-item"><span>✅</span> ${formatFeatureName(f)}</li>`
+        ).join("");
+
+        if (result.features.length > 12) {
+          featureListEl.innerHTML += `<li class="feature-item">... 等${result.features.length}个工具</li>`;
+        }
+
+        // 显示/隐藏新功能区块
+        const newFeaturesSection = document.getElementById("new-features-section");
+        if (version === "v1.2" && result.newFeaturesInVersion) {
+          newFeaturesSection.style.display = "block";
+          newFeaturesSection.querySelector(".feature-list").innerHTML =
+            result.newFeaturesInVersion.map(f =>
+              `<li class="feature-item"><span>🆕</span> ${f.name} <span class="feature-new">${f.priority}</span></li>`
+            ).join("");
+        } else {
+          newFeaturesSection.style.display = "none";
+        }
+
+      } catch (error) {
+        addLog("error", `加载版本详情失败: ${error.message}`);
+      }
+    }
+
+    function formatFeatureName(featureId) {
+      const names = {
+        "nettools:ping": "Ping 工具",
+        "nettools:dns": "DNS 查询",
+        "nettools:speedtest-v1": "网络测速 (v1.1)",
+        "nettools:speedtest-engine": "网络测速引擎 (v1.2)",
+        "nettools:diagnosis": "网络诊断",
+        "nettools:whois": "WHOIS 查询"
+      };
+      return names[featureId] || featureId.replace("nettools:", "");
+    }
+
+    // 环境检测
+    async function refreshEnvCheck() {
+      try {
+        const envResult = await ipcRenderer.invoke("env-check");
+        updateEnvStatus("node-version", envResult.nodeVersion, envResult.nodeOk);
+        updateEnvStatus("npm-version", envResult.npmVersion, envResult.npmOk);
+        updateEnvStatus("builder-version", envResult.builderVersion, envResult.builderOk);
+        updateEnvStatus("git-version", envResult.gitVersion, envResult.gitOk);
+        addLog("info", "[环境] 检测完成");
+      } catch (error) {
+        addLog("error", `环境检测失败: ${error.message}`);
+      }
+    }
+
+    function updateEnvStatus(elementId, value, ok) {
+      const el = document.getElementById(elementId);
+      const dot = el.previousElementSibling;
+
+      if (value) {
+        el.textContent = value;
+        dot.className = `status-dot ${ok ? "status-ok" : "status-error"}`;
+      } else {
+        el.textContent = "未安装";
+        dot.className = "status-dot status-error";
+      }
+    }
+
+    // 开始打包
+    async function startPackaging() {
+      if (isPackaging) return;
+
+      const config = gatherConfig();
+
+      // 验证配置
+      if (!config.targets || config.targets.length === 0) {
+        alert("请至少选择一个输出格式！");
+        return;
+      }
+
+      isPackaging = true;
+      updateUIForPackaging(true);
+      clearLog();
+      addLog("info", `========================================`);
+      addLog("info", `[开始] 打包 ${config.productName} v${config.version}`);
+      addLog("info", `       平台: ${config.platform}`);
+      addLog("info", `       格式: ${config.targets.join(", ")}`);
+      addLog("info", `========================================`);
+
+      try {
+        setProgress(5, "正在验证环境...");
+
+        // 执行打包
+        const result = await ipcRenderer.invoke("run-packager", config);
+
+        if (result.success) {
+          setProgress(100, "✅ 打包完成！");
+          addLog("success", `\n========================================`);
+          addLog("success", `[成功] 打包已完成！`);
+          addLog("success", `       耗时: ${result.duration || "N/A"}`);
+          addLog("success", `       输出: ${result.outputPath || "release/"}`);
+          addLog("success", `========================================`);
+        } else {
+          throw new Error(result.error || "未知错误");
+        }
+
+      } catch (error) {
+        setProgress(0, "❌ 打包失败");
+        addLog("error", `\n❌ 错误: ${error.message}`);
+        alert(`打包失败: ${error.message}`);
+      } finally {
+        isPackaging = false;
+        updateUIForPackaging(false);
+      }
+    }
+
+    function gatherConfig() {
+      const version = document.querySelector('input[name="version"]:checked').value;
+      const platforms = [...document.querySelectorAll(".platform-card.selected")]
+        .map(card => card.dataset.platform);
+      const targets = [...document.querySelectorAll('input[name="target"]:checked')]
+        .map(cb => cb.value);
+
+      return {
+        version,
+        platforms: platforms.length ? platforms : ["win"],
+        targets,
+        arch: document.querySelector('[name="arch"]').value,
+        output: document.querySelector('[name="output"]').value,
+        productName: document.querySelector('[name="productName"]').value || undefined
+      };
+    }
+
+    // UI更新函数
+    function updateUIForPackaging(packaging) {
+      const btnStart = document.getElementById("btn-start");
+      btnStart.disabled = packaging;
+      btnStart.textContent = packaging ? "⏳ 打包中..." : "🚀 开始打包";
+
+      if (packaging) {
+        btnStart.classList.add("loading");
+      } else {
+        btnStart.classList.remove("loading");
+      }
+    }
+
+    function setProgress(percent, message) {
+      document.getElementById("progress-bar").style.width = `${percent}%`;
+      document.getElementById("progress-text").textContent = message;
+    }
+
+    function addLog(type, message) {
+      const logWindow = document.getElementById("log-window");
+      const line = document.createElement("div");
+      line.className = `log-line log-${type}`;
+      line.textContent = message;
+      logWindow.appendChild(line);
+      logWindow.scrollTop = logWindow.scrollHeight;
+    }
+
+    function clearLog() {
+      document.getElementById("log-window").innerHTML = "";
+    }
+
+    // 其他功能
+    async function openOutputFolder() {
+      try {
+        await ipcRenderer.invoke("open-output-folder", {});
+      } catch (error) {
+        alert(`无法打开目录: ${error.message}`);
+      }
+    }
+
+    async function showVersionDiff() {
+      try {
+        const diff = await ipcRenderer.invoke("get-version-diff", "v1.1", "v1.2");
+        if (diff) {
+          alert(
+            `版本对比: ${diff.from} → ${diff.to}\n\n` +
+            `+ 新增 (${diff.added.length}个):\n${diff.added.join("\n")}\n\n` +
+            `- 移除 (${diff.removed.length}个):\n${diff.removed.join("\n") || "无"}\n\n` +
+            `= 保持 (${diff.common.length}个):\n${diff.common.slice(0, 5).join("\n")}...`
+          );
+        }
+      } catch (error) {
+        alert(`获取版本对比失败: ${error.message}`);
+      }
+    }
+
+    // 监听打包进度事件
+    ipcRenderer.on("packager-progress", (event, data) => {
+      if (data.progress !== undefined) {
+        setProgress(data.progress, data.message || "");
+      } else {
+        addLog("info", data.message || "");
+      }
+    });
+  </script>
+</body>
+</html>

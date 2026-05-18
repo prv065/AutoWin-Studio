@@ -6,6 +6,10 @@ const net = require("node:net");
 const os = require("node:os");
 const fs = require("node:fs");
 const { spawn, spawnSync } = require("node:child_process");
+const path = require("node:path");
+
+let whoisEngine = null;
+try { const { WHOISEngine } = require(path.join(__dirname, "..", "v1.2", "nettools", "tools", "whois")); whoisEngine = new WHOISEngine(); } catch (_) {}
 
 const COMMON_PORTS = [
   20, 21, 22, 23, 25, 53, 67, 68, 69, 80, 110, 123, 135, 137, 138, 139, 143, 161,
@@ -725,6 +729,42 @@ function getLinuxNetworkStats(addressMap) {
   return { ok: true, sampledAt: Date.now(), adapters, devices: getLinuxNetworkDevices(adapters) };
 }
 
+function getAdapterStats() {
+  const addressMap = getInterfaceAddressMap();
+  if (process.platform === "win32") {
+    const command = [
+      "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8;",
+      "Get-NetAdapterStatistics |",
+      "Select-Object Name,ReceivedBytes,SentBytes,ReceivedUnicastPackets,SentUnicastPackets |",
+      "ConvertTo-Json -Compress -Depth 2"
+    ].join(" ");
+    const result = spawnSync("powershell.exe", ["-NoProfile", "-Command", command], {
+      encoding: "utf8", windowsHide: true, timeout: 5000
+    });
+    if (result.status === 0 && result.stdout.trim()) {
+      try {
+        const parsed = JSON.parse(result.stdout);
+        return (Array.isArray(parsed) ? parsed : [parsed]).map((item) => ({
+          name: item.Name,
+          addresses: addressMap.get(item.Name) || "",
+          receivedBytes: Number(item.ReceivedBytes || 0),
+          sentBytes: Number(item.SentBytes || 0),
+          receivedPackets: Number(item.ReceivedUnicastPackets || 0),
+          sentPackets: Number(item.SentUnicastPackets || 0),
+          online: Number(item.ReceivedBytes || 0) + Number(item.SentBytes || 0) > 0
+        }));
+      } catch { return []; }
+    }
+    return [];
+  }
+  return Object.entries(os.networkInterfaces()).map(([name, addresses]) => ({
+    name,
+    addresses: (addresses || []).map((item) => item.address).join(", "),
+    receivedBytes: 0, sentBytes: 0, receivedPackets: 0, sentPackets: 0,
+    online: (addresses || []).some((item) => !item.internal)
+  }));
+}
+
 function getNetworkStats() {
   const addressMap = getInterfaceAddressMap();
   if (process.platform === "win32") {
@@ -1120,6 +1160,55 @@ async function runSpeedTest() {
   };
 }
 
+async function measureLatency(host = "www.baidu.com", samples = 3) {
+  const times = [];
+  for (let i = 0; i < samples; i++) {
+    const start = Date.now();
+    try { await dns.resolve4(host); times.push(Date.now() - start); } catch { times.push(-1); }
+  }
+  const valid = times.filter(t => t >= 0);
+  return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length) : null;
+}
+
+async function measureJitter(host = "www.baidu.com", samples = 5) {
+  const times = [];
+  for (let i = 0; i < samples; i++) {
+    const start = Date.now();
+    try { await dns.resolve4(host); times.push(Date.now() - start); } catch { times.push(-1); }
+  }
+  if (times.length < 2) return null;
+  const diffs = [];
+  for (let i = 1; i < times.length; i++) {
+    if (times[i] >= 0 && times[i - 1] >= 0) diffs.push(Math.abs(times[i] - times[i - 1]));
+  }
+  return diffs.length ? Math.round(diffs.reduce((a, b) => a + b, 0) / diffs.length * 10) / 10 : null;
+}
+
+function pingTarget(host, timeoutMs = 5000) {
+  return new Promise((resolve) => {
+    const isIP = /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+    const start = Date.now();
+    if (isIP) {
+      const socket = net.createConnection({ host, port: 80, timeout: timeoutMs }, () => {
+        resolve({ latency: Date.now() - start, loss: 0 });
+        socket.destroy();
+      });
+      socket.on("error", () => { resolve({ latency: null, loss: 100 }); });
+      socket.on("timeout", () => { socket.destroy(); resolve({ latency: null, loss: 100 }); });
+    } else {
+      dns.resolve4(host).then(() => {
+        const t1 = Date.now();
+        const socket = net.createConnection({ host, port: 443, timeout: Math.max(timeoutMs - (t1 - start), 2000) }, () => {
+          resolve({ latency: Date.now() - start, loss: 0 });
+          socket.destroy();
+        });
+        socket.on("error", () => resolve({ latency: null, loss: 100 }));
+        socket.on("timeout", () => { socket.destroy(); resolve({ latency: null, loss: 100 }); });
+      }).catch(() => resolve({ latency: null, loss: 100 }));
+    }
+  });
+}
+
 function weatherText(code) {
   const map = {
     0: "晴",
@@ -1185,9 +1274,19 @@ function registerNetToolsHandlers({ ipcMain, shell, getMainWindow }) {
   ipcMain.handle("nettools:dns", resolveDns);
   ipcMain.handle("nettools:ports", scanPorts);
   ipcMain.handle("nettools:traceroute", traceRoute);
+  let _deviceCache = null;
+  let _deviceCacheTime = 0;
+  const DEVICE_CACHE_TTL = 60000;
+
   ipcMain.handle("nettools:networkStats", async () => {
     try {
-      return getNetworkStats();
+      const now = Date.now();
+      const adapters = getAdapterStats();
+      if (!_deviceCache || (now - _deviceCacheTime) > DEVICE_CACHE_TTL) {
+        _deviceCache = getWindowsNetworkDevices();
+        _deviceCacheTime = now;
+      }
+      return { ok: true, sampledAt: Date.now(), adapters, devices: _deviceCache };
     } catch (error) {
       return { ok: false, sampledAt: Date.now(), adapters: [], message: error.message };
     }
@@ -1197,6 +1296,60 @@ function registerNetToolsHandlers({ ipcMain, shell, getMainWindow }) {
       return runSpeedTest();
     } catch (error) {
       return { ok: false, localIp: "-", isp: "-", bandwidthMBps: 0, downloadMBps: 0, uploadMBps: 0, message: error.message };
+    }
+  });
+  ipcMain.handle("nettools:smart-speedtest", async (_event, payload = {}) => {
+    try {
+      const base = await runSpeedTest();
+      const latencyMs = await measureLatency();
+      const jitterMs = await measureJitter();
+      return { ...base, latencyMs, jitterMs, phase: "done", node: payload.node || "auto" };
+    } catch (error) {
+      return { ok: false, downloadMBps: 0, uploadMBps: 0, message: error.message };
+    }
+  });
+  ipcMain.handle("nettools:diagnosis", async () => {
+    try {
+      const targets = [
+        { name: "百度", host: "www.baidu.com" },
+        { name: "腾讯", host: "www.qq.com" },
+        { name: "阿里云", host: "www.aliyun.com" },
+        { name: "GitHub", host: "github.com" },
+        { name: "Google DNS", host: "8.8.8.8" },
+        { name: "Cloudflare", host: "1.1.1.1" },
+        { name: "Bing", host: "www.bing.com" },
+        { name: "淘宝", host: "www.taobao.com" }
+      ];
+      const rawResults = await Promise.all(targets.map(t => pingTarget(t.host)));
+      const mapped = rawResults.map((r, i) => ({
+        ...targets[i],
+        ok: r.latency != null && r.loss === 0,
+        latencyMs: r.latency,
+        lossPercent: r.loss || 0
+      }));
+      const passed = mapped.filter(r => r.ok).length;
+      const score = Math.round((passed / mapped.length) * 100);
+      const issues = [];
+      if (passed < mapped.length) issues.push(`${mapped.length - passed}个目标站点不可达，网络连接可能存在问题`);
+      const validLatencies = mapped.filter(r => r.latencyMs != null);
+      if (validLatencies.length > 0) {
+        const avgLatency = validLatencies.reduce((s, r) => s + r.latencyMs, 0) / validLatencies.length;
+        if (avgLatency > 200) issues.push(`平均延迟偏高 (${avgLatency.toFixed(0)}ms)，可能存在网络拥堵`);
+      }
+      return { ok: true, score, results: mapped, issues, sampledAt: new Date().toISOString() };
+    } catch (error) {
+      return { ok: false, score: 0, message: error.message };
+    }
+  });
+  ipcMain.handle("nettools:whois", async (_event, payload = {}) => {
+    if (!whoisEngine) return { ok: false, message: "WHOIS引擎未加载" };
+    try {
+      const domain = String(payload.domain || "").trim().replace(/^https?:\/\//, "").split("/")[0];
+      if (!domain) return { ok: false, message: "请输入域名" };
+      const result = await whoisEngine.query(domain);
+      return { ok: true, ...result };
+    } catch (error) {
+      return { ok: false, message: error.message };
     }
   });
   ipcMain.handle("nettools:ipgeo", queryIpGeo);

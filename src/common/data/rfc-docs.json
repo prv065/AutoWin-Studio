@@ -1,0 +1,17 @@
+[
+  ["RFC 768", "UDP", "User Datagram Protocol", "传输层", "https://www.rfc-editor.org/rfc/rfc768"],
+  ["RFC 791", "IPv4", "Internet Protocol", "网络层", "https://www.rfc-editor.org/rfc/rfc791"],
+  ["RFC 792", "ICMP", "Internet Control Message Protocol", "网络层", "https://www.rfc-editor.org/rfc/rfc792"],
+  ["RFC 793", "TCP", "Transmission Control Protocol", "传输层", "https://www.rfc-editor.org/rfc/rfc793"],
+  ["RFC 826", "ARP", "Address Resolution Protocol", "网络层", "https://www.rfc-editor.org/rfc/rfc826"],
+  ["RFC 1034", "DNS Concepts", "Domain names concepts and facilities", "应用层", "https://www.rfc-editor.org/rfc/rfc1034"],
+  ["RFC 1035", "DNS Implementation", "Domain names implementation and specification", "应用层", "https://www.rfc-editor.org/rfc/rfc1035"],
+  ["RFC 1918", "Private Address", "Address Allocation for Private Internets", "网络层", "https://www.rfc-editor.org/rfc/rfc1918"],
+  ["RFC 2328", "OSPFv2", "OSPF Version 2", "路由协议", "https://www.rfc-editor.org/rfc/rfc2328"],
+  ["RFC 4251", "SSH", "The Secure Shell Protocol Architecture", "安全协议", "https://www.rfc-editor.org/rfc/rfc4251"],
+  ["RFC 4271", "BGP-4", "Border Gateway Protocol 4", "路由协议", "https://www.rfc-editor.org/rfc/rfc4271"],
+  ["RFC 4291", "IPv6 Addressing", "IPv6 Addressing Architecture", "网络层", "https://www.rfc-editor.org/rfc/rfc4291"],
+  ["RFC 4861", "IPv6 ND", "Neighbor Discovery for IPv6", "网络层", "https://www.rfc-editor.org/rfc/rfc4861"],
+  ["RFC 8200", "IPv6", "Internet Protocol Version 6", "网络层", "https://www.rfc-editor.org/rfc/rfc8200"],
+  ["RFC 8446", "TLS 1.3", "The Transport Layer Security Protocol Version 1.3", "安全协议", "https://www.rfc-editor.org/rfc/rfc8446"]
+]

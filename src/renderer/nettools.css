@@ -1135,3 +1135,120 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ═══════════════════ 网络工具增强样式 ═══════════════════ */
+
+/* 主按钮 */
+.v12-primary-btn {
+  background: linear-gradient(135deg, var(--nt-primary), var(--nt-primary-2));
+  color: #fff;
+  font-weight: 600;
+  padding: 10px 28px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  transition: transform .15s, box-shadow .2s;
+}
+.v12-primary-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(79,156,255,.35);
+}
+.v12-primary-btn:disabled { opacity: .55; cursor: not-allowed; }
+
+/* 加载旋转器 */
+.v12-spinner {
+  display: inline-block; width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+  border-radius: 50%; animation: v12-spin .65s linear infinite; margin-right: 6px; vertical-align: -2px;
+}
+@keyframes v12-spin { to { transform: rotate(360deg); } }
+
+/* ─── 智能测速 SVG仪表盘 ─── */
+.v12-speed-hero { background: linear-gradient(145deg,var(--nt-panel),var(--nt-panel-3)); border-radius: 12px; padding: 24px; }
+.v12-speed-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+.v12-speed-header h3 { margin: 0 0 4px; font-size: 18px; }
+.v12-speed-header p { margin: 0; color: var(--nt-muted); font-size: 13px; }
+.v12-gauge-row { display: flex; gap: 32px; justify-content: center; align-items: center; margin: 16px 0 24px; }
+.v12-gauge-wrap { width: 200px; text-align: center; }
+.v12-gauge-svg { width: 100%; height: auto; filter: drop-shadow(0 2px 8px rgba(0,0,0,.25)); }
+.v12-gauge-val { font-size: 32px; font-weight: 700; fill: var(--nt-text); }
+.v12-gauge-label { font-size: 13px; fill: var(--nt-faint); letter-spacing: .5px; }
+.v12-node-select { max-width: 360px; margin: 0 auto; }
+.v12-node-select label { display: block; font-size: 12px; color: var(--nt-faint); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+.v12-stats-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(160px,1fr)); gap: 12px; margin-top: 16px; }
+
+/* ─── 网络诊断 评分圆环 ─── */
+.v12-diag-hero { background: linear-gradient(145deg,var(--nt-panel),var(--nt-panel-3)); border-radius: 12px; padding: 24px; }
+.v12-diag-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+.v12-diag-header h3 { margin: 0 0 4px; font-size: 18px; }
+.v12-diag-header p { margin: 0; color: var(--nt-muted); font-size: 13px; }
+.v12-score-row { display: flex; align-items: center; justify-content: center; gap: 40px; margin: 20px 0; flex-wrap: wrap; }
+.v12-score-ring { width: 140px; height: 140px; }
+.v12-score-svg { width: 100%; height: 100%; filter: drop-shadow(0 2px 12px rgba(0,0,0,.25)); }
+.v12-score-val { font-size: 36px; font-weight: 800; }
+.v12-score-label { font-size: 14px; fill: var(--nt-faint); }
+.v12-score-legend { display: flex; flex-direction: column; gap: 10px; }
+.v12-legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nt-muted); }
+.v12-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.v12-diag-table td,.v12-diag-table th { padding: 10px 14px; }
+.v12-issues { margin-top: 16px; }
+.v12-issues h3 { color: var(--nt-warn); margin-bottom: 10px; }
+.v12-issue-item { padding: 8px 12px; margin: 4px 0; background: rgba(242,170,53,.08); border-left: 3px solid var(--nt-warn); border-radius: 0 6px 6px 0; color: var(--nt-muted); font-size: 13px; list-style: none; }
+
+/* ─── WHOIS 查询卡片 ─── */
+.v12-whois-result { margin-top: 16px; }
+.v12-whois-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 0; }
+.v12-whois-head h3 { margin: 0; font-size: 16px; }
+.v12-whois-head code { background: var(--nt-code-bg); padding: 2px 8px; border-radius: 4px; font-size: 14px; }
+.v12-whois-body { padding: 4px 4px 8px; }
+.v12-w-fields { display: flex; flex-direction: column; border: 1px solid var(--nt-line); border-radius: 10px; overflow: hidden; }
+.v12-w-row { display: flex; align-items: baseline; gap: 16px; padding: 11px 18px; border-bottom: 1px solid var(--nt-line); transition: background .15s; }
+.v12-w-row:last-child { border-bottom: none; }
+.v12-w-row:hover { background: rgba(79,156,255,.04); }
+.v12-w-label { flex-shrink: 0; width: 90px; font-size: 12px; color: var(--nt-faint); font-weight: 500; letter-spacing: .3px; }
+.v12-w-val { flex: 1; min-width: 0; font-size: 14px; line-height: 1.5; word-break: break-all; }
+.v12-w-val.text { color: var(--nt-text); font-weight: 500; }
+.v12-w-val.time { font-family: var(--nt-mono, "SF Mono", Consolas, monospace); font-size: 13px; color: var(--nt-sub); }
+.v12-w-val.time.warn { color: #e85d40; font-weight: 600; }
+.v12-w-val.code code { background: transparent; padding: 0; font-size: 13px; color: var(--primary); }
+.v12-w-block { margin-top: 14px; padding: 12px 18px; background: var(--nt-code-bg, rgba(0,0,0,.03)); border: 1px solid var(--nt-line); border-radius: 10px; }
+.v12-w-block .v12-w-label { display: block; width: auto; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--nt-sub); }
+.v12-w-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.v12-w-tag { display: inline-block; padding: 3px 10px; font-size: 12px; border-radius: 5px; background: var(--nt-card, #fff); border: 1px solid var(--nt-line); color: var(--primary); }
+.v12-w-sbadge { font-size: 11px; padding: 2px 9px; }
+
+/* ─── IP知识库 标签页 ─── */
+.v12-ipk-tabs { margin-bottom: 4px; }
+.v12-tab-bar { display: flex; gap: 4px; flex-wrap: wrap; }
+.v12-tab-btn { padding: 9px 18px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--nt-muted); cursor: pointer; font-size: 13px; transition: all .2s; white-space: nowrap; }
+.v12-tab-btn:hover { background: var(--nt-panel-2); color: var(--nt-text); }
+.v12-tab-btn.active { background: var(--nt-primary); color: #fff; border-color: var(--nt-primary); font-weight: 600; }
+.v12-ipk-content { margin-top: 12px; }
+.v12-ipk-list { display: flex; flex-direction: column; gap: 10px; }
+.v12-ipk-item { background: var(--nt-code-bg); border: 1px solid var(--nt-line); border-radius: 8px; padding: 16px 18px; }
+.v12-ipk-item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.v12-ipk-item-head strong { font-size: 15px; }
+.v12-ipk-item p { margin: 0 0 6px; color: var(--nt-muted); font-size: 13px; line-height: 1.5; }
+.v12-ipk-code { display: inline-block; margin-top: 4px; padding: 4px 10px; font-size: 12px; }
+
+/* Dashboard Hero - 智能测速仪表盘 */
+.v12-dash-hero {
+  display: flex; gap: 28px; align-items: center;
+  padding: 24px 28px !important;
+  background: linear-gradient(135deg, rgba(79,156,255,.06), rgba(99,102,241,.04));
+  border-radius: 14px; margin-bottom: 20px;
+}
+.v12-dash-hero-left { flex: 1; min-width: 0; }
+.v12-dash-hero-right { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 180px; }
+.v12-dash-gauges { display: flex; gap: 20px; margin-top: 18px; }
+.v12-dash-gauge { width: 160px; flex-shrink: 0; }
+.v12-dash-btn { font-size: 15px; padding: 13px 32px; white-space: nowrap; }
+.v12-dash-hint { color: var(--nt-faint); font-size: 13px; text-align: center; margin: 0; line-height: 1.5; }
+.v12-dash-quick-stats { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+/* 深色主题适配 */
+[data-theme="dark"] .v12-dash-hero {
+  background: linear-gradient(135deg, rgba(79,156,255,.10), rgba(99,102,241,.07));
+}
+[data-theme="dark"] .v12-gauge-val,
+[data-theme="dark"] .v12-score-val { fill: #e9f2ff; }
