@@ -169,6 +169,7 @@
     runNetToolsDiagnosis: function() { return GET("/api/nettools/diagnosis"); },
     runNetToolsWhois: function(payload) { return POST("/api/nettools/whois", payload || {}); },
     getNetToolsIpGeo: function (payload) { return POST("/api/nettools/ipgeo", payload); },
+    checkPublicPrivateIp: function (payload) { return POST("/api/nettools/public-private-ip", payload || {}); },
     getNetToolsWeather: function () { return GET("/api/nettools/weather"); },
     openNetToolsLink: function (url) { window.open(url, "_blank"); return Promise.resolve({ ok: true }); },
 

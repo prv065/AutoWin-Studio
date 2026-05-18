@@ -1050,7 +1050,7 @@ ipcMain.handle("license:get", async () => getLicenseState());
 
 ipcMain.handle("license:remove", async () => removeLicense());
 
-ipcMain.handle("logs:read", async () => readLogs());
+ipcMain.handle("logs:read", async (_event, params) => readLogs(params));
 
 ipcMain.handle("logs:clear", async () => {
   for (const name of ["main.log", "runtime.log"]) {
@@ -1067,8 +1067,24 @@ ipcMain.handle("logs:export", async () => {
     filters: [{ name: "Text", extensions: ["txt"] }]
   });
   if (canceled || !filePath) return { ok: false, canceled: true };
-  const logs = readLogs();
-  fs.writeFileSync(filePath, logs.combined, "utf8");
+  const main = (function () { try { return fs.readFileSync(logFile("main.log"), "utf8"); } catch { return ""; } })();
+  const runtime = (function () { try { return fs.readFileSync(logFile("runtime.log"), "utf8"); } catch { return ""; } })();
+  const combined = [
+    "=== AutoWin Studio Diagnostics ===",
+    "Time: " + new Date().toISOString(),
+    "App version: " + app.getVersion(),
+    "User data: " + app.getPath("userData"),
+    "Resources: " + process.resourcesPath,
+    "Selected runtime: " + getRuntimePath(),
+    "Selected bundled Python: " + getBundledPythonPath() || "(not found)",
+    "",
+    "=== main.log ===",
+    main || "(empty)",
+    "",
+    "=== runtime.log ===",
+    runtime || "(empty)"
+  ].join("\n");
+  fs.writeFileSync(filePath, combined, "utf8");
   return { ok: true, path: filePath };
 });
 
@@ -1592,37 +1608,36 @@ app.whenReady().then(() => {
   createWindow();
 });
 
-function readLogs() {
-  const read = (name) => {
+function readLogs(params) {
+  const lines = parseInt((params && params.lines) || "500", 10);
+  const filter = (params && params.filter) || "";
+  const type = (params && params.type) || "server";
+
+  try {
+    const filePath = logFile(type === "access" ? "access.log" : "main.log");
+    let logContent;
     try {
-      return fs.readFileSync(logFile(name), "utf8");
+      logContent = fs.readFileSync(filePath, "utf8");
     } catch {
-      return "";
+      return { ok: true, content: "", totalLines: 0, returnedLines: 0, filter: filter || null };
     }
-  };
-  const main = read("main.log");
-  const runtime = read("runtime.log");
-  return {
-    dir: logDir(),
-    main,
-    runtime,
-    combined: [
-      "=== AutoWin Studio Diagnostics ===",
-      `Time: ${new Date().toISOString()}`,
-      `App version: ${app.getVersion()}`,
-      `User data: ${app.getPath("userData")}`,
-      `Resources: ${process.resourcesPath}`,
-      `Selected runtime: ${getRuntimePath()}`,
-      `Selected bundled Python: ${getBundledPythonPath() || "(not found)"}`,
-      `Path probe: ${JSON.stringify(getPathProbe(), null, 2)}`,
-      "",
-      "=== main.log ===",
-      main || "(empty)",
-      "",
-      "=== runtime.log ===",
-      runtime || "(empty)"
-    ].join("\n")
-  };
+
+    let allLines = logContent.split("\n").filter(Boolean);
+    if (filter) {
+      allLines = allLines.filter(function (l) { return l.toLowerCase().includes(filter.toLowerCase()); });
+    }
+    const tailLines = allLines.slice(-Math.max(lines, 1));
+
+    return {
+      ok: true,
+      content: tailLines.join("\n"),
+      totalLines: allLines.length,
+      returnedLines: tailLines.length,
+      filter: filter || null
+    };
+  } catch (err) {
+    return { ok: false, error: err.message, content: "" };
+  }
 }
 
 function defaultSandboxLogPath() {

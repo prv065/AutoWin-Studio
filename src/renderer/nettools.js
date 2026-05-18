@@ -5,6 +5,7 @@
 
   const tools = [
     { id: "ip-calc", title: "IP子网计算器", group: "基础工具", iconName: "ip", tag: "基础工具", desc: "计算IP地址、子网掩码、广播地址等网络参数" },
+    { id: "public-private-ip", title: "公/私网IP判断", group: "基础工具", iconName: "public-private-ip", tag: "基础工具", desc: "判断IP属于公网还是私网，展示RFC 1918私网范围与特殊地址" },
     { id: "subnet", title: "子网划分工具", group: "基础工具", iconName: "sitemap", tag: "基础工具", desc: "快速划分子网，生成子网分配表" },
     { id: "mac", title: "MAC查询", group: "基础工具", iconName: "search", tag: "基础工具", desc: "查询MAC地址厂商信息和OUI数据库" },
     { id: "ping", title: "Ping工具", group: "诊断工具", iconName: "pulse", tag: "诊断调试", desc: "测试网络连通性和延迟，实时流式输出" },
@@ -211,6 +212,7 @@
     globalSearch: "",
     ping: { running: false, sessionId: "", lines: [], stats: null },
     ipCalc: { ip: "192.168.1.1", prefix: 24, result: null, error: "" },
+    publicPrivateIp: { ip: "", result: null, loading: false, message: "", expanded: { concept: false, privateRange: false, specialRange: false } },
     subnet: { ip: "192.168.1.0", prefix: 24, bits: 2, rows: [], error: "" },
     mac: { value: "00:50:56:00:00:01", result: null, error: "" },
     dns: { domain: "www.example.com", type: "A", customServer: "", rows: [], message: "", resolverServer: "", resolverServers: [], loading: false },
@@ -267,7 +269,8 @@
     "smart-gauge": `<circle cx="12" cy="13" r="9" fill="none" stroke-width="2"/><path d="M12 13l5-6" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="13" r="2"/><path d="M3 13a9 9 0 0 1 18 0" fill="none" stroke-opacity="0.15" stroke-width="3"/>`,
     "health-check": `<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9" fill="none"/><path d="M12 3a9 9 0 0 1 9 9"/>`,
     "whois-search": `<circle cx="11" cy="11" r="7"/><path d="m16 16 4.5 4.5"/><path d="M8 11h6M11 8v6"/>`,
-    "ip-book": `<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6M9 16h4"/><text x="8" y="19" font-size="6" font-weight="bold">IP</text>`
+    "ip-book": `<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6M9 16h4"/><text x="8" y="19" font-size="6" font-weight="bold">IP</text>`,
+    "public-private-ip": `<path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" fill="none" stroke-width="2"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>`
   };
 
   function iconSvg(name, className = "nt-svg-icon") {
@@ -332,6 +335,7 @@
     if (!content) return;
     if (state.activeTool === "dashboard") content.innerHTML = renderDashboard();
     else if (state.activeTool === "ip-calc") content.innerHTML = renderIpCalc();
+    else if (state.activeTool === "public-private-ip") content.innerHTML = renderPublicPrivateIp();
     else if (state.activeTool === "subnet") content.innerHTML = renderSubnet();
     else if (state.activeTool === "mac") content.innerHTML = renderMac();
     else if (state.activeTool === "ping") content.innerHTML = renderPing();
@@ -889,6 +893,183 @@
     `;
   }
 
+  function renderPublicPrivateIp() {
+    const s = state.publicPrivateIp;
+    const result = s.result || {};
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("public-private-ip")}
+        <section class="nt-card ppi-query-card">
+          <div class="ppi-input-wrap">
+            <svg class="ppi-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input id="ppiInput" class="nt-input ppi-input" value="${attr(s.ip)}" placeholder="${s.result ? attr(s.ip) : "输入IP地址，如 192.168.1.1"}" />
+          </div>
+          <button id="ppiQueryBtn" class="nt-btn ppi-btn primary" data-nt-action="ppi-query" ${s.loading ? "disabled" : ""}>${s.loading ? "查询中..." : "查询"}</button>
+        </section>
+        ${s.message && !result?.ok ? `<div class="nt-error">${escapeHtml(s.message)}</div>` : ""}
+        ${result?.ok ? renderPublicPrivateIpResult(result) : ""}
+        ${renderPublicPrivateIpInfo()}
+      </div>
+    `;
+  }
+
+  function renderPublicPrivateIpResult(result) {
+    const s = state.publicPrivateIp;
+    const isPrivate = result.isPrivate;
+    const typeLabel = isPrivate ? "私网地址" : "公网地址";
+    const typeClass = isPrivate ? "ppi-tag-private" : "ppi-tag-public";
+    const categoryLabel = result.categoryLabel || "";
+    const categoryDesc = result.categoryDesc || "";
+    const octets = (result.ip || "").split(".");
+    return `
+      <section class="ppi-result-card">
+        <div class="ppi-result-header">
+          <div class="ppi-result-icon ${isPrivate ? 'ppi-icon-private' : 'ppi-icon-public'}">
+            ${isPrivate
+              ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2.29 3.616 3.5 5 1 1.25 1.5 2.625 1.5 4 0 2.485-2.239 4.5-5 4.5-1.007 0-1.94-.273-2.742-.67"/><path d="M15 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/></svg>'
+              : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>'
+            }
+          </div>
+          <div class="ppi-result-info">
+            <span class="ppi-type-tag ${typeClass}">${typeLabel}</span>
+            <strong class="ppi-ip-text">${escapeHtml(result.ip || "")}</strong>
+          </div>
+        </div>
+        <p class="ppi-desc">${categoryLabel ? escapeHtml(categoryLabel) + "地址，" : ""}${isPrivate
+          ? (categoryDesc || "属于私有网络") + "，NAT后不可直接从公网访问"
+          : "全球唯一分配的公网地址，可直接直接在互联网上被访问"
+        }</p>
+        <p class="ppi-sub">所属地址段：${escapeHtml(result.networkAddress || "--")} / ${escapeHtml(String(result.prefixLength || "--"))}${categoryLabel && isPrivate ? " " + escapeHtml(categoryLabel) : ""}</p>
+        <div class="ppi-octets-grid">
+          ${(octets || []).map((o, i) => `<div class="ppi-octet"><strong>${escapeHtml(o || "0")}</strong><span>第${i + 1}段</span></div>`).join("")}
+        </div>
+      </section>
+      <section class="ppi-collapse-section ppi-concept-section">
+        <button class="ppi-collapse-header" data-nt-action="ppi-toggle-concept">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          什么是公网IP和私网IP?
+          <span class="ppi-collapse-arrow">${s.expanded.concept ? "▼" : "▶"}</span>
+        </button>
+        ${s.expanded.concept ? `
+        <div class="ppi-collapse-body ppi-concept-body">
+          <div class="ppi-concept-cards">
+            <div class="ppi-concept-card ppi-public-card">
+              <div class="ppi-concept-badge ppi-badge-public">🌐 公网IP</div>
+              <p>全球唯一的IP地址，由IANA统一分配。可以直接在互联网上被访问，服务器、网站使用公网IP对外提供服务。例如你的家庭宽带拨号获得的IP。</p>
+            </div>
+            <div class="ppi-concept-card ppi-private-card">
+              <div class="ppi-concept-badge ppi-badge-private">📡 私网IP</div>
+              <p>局域网内部使用的IP地址，不可在公网直接路由由。多个家庭/企业可以使用相同的私网IP段，通过NAT转换后共享一个公网IP上网。既安全又节省IP资源。</p>
+            </div>
+          </div>
+        </div>` : ""}
+      </section>
+      <section class="ppi-collapse-section ppi-range-section">
+        <button class="ppi-collapse-header" data-nt-action="ppi-toggle-range">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          私网IP地址范围（RFC 1918）
+          <span class="ppi-collapse-arrow">${s.expanded.privateRange ? "▼" : "▶"}</span>
+        </button>
+        ${s.expanded.privateRange ? `
+        <div class="ppi-collapse-body">
+          <table class="ppi-table">
+            <thead><tr><th>类别</th><th>CIDR</th><th>IP范围</th><th>可用地址数/典型用途</th></tr></thead>
+            <tbody>
+              <tr><td>A类私网</td><td class="ppi-code">10.0.0.0/8</td><td class="ppi-code">10.0.0.0 — 10.255.255.255</td><td>约 1677 万大型企业内网</td></tr>
+              <tr><td>B类私网</td><td class="ppi-code">172.16.0.0/12</td><td class="ppi-code">172.16.0.0 — 172.31.255.255</td><td>约 104 万中型企业内网</td></tr>
+              <tr><td>C类私网</td><td class="ppi-code">192.168.0.0/16</td><td class="ppi-code">192.168.0.0 — 192.168.255.255</td><td>约 6.5 万家庭/小型网络</td></tr>
+            </tbody>
+          </table>
+        </div>` : ""}
+      </section>
+      <section class="ppi-collapse-section ppi-special-section">
+        <button class="ppi-collapse-header" data-nt-action="ppi-toggle-special">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          其他特殊地址范围
+          <span class="ppi-collapse-arrow">${s.expanded.specialRange ? "▼" : "▶"}</span>
+        </button>
+        ${s.expanded.specialRange ? `
+        <div class="ppi-collapse-body">
+          <table class="ppi-table">
+            <thead><tr><th>类别</th><th>CIDR</th><th>IP范围</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>回环地址</td><td class="ppi-code">127.0.0.0/8</td><td class="ppi-code">127.0.0.0 — 127.255.255.255</td><td>本机通信测试（localhost）</td></tr>
+              <tr><td>链路本地</td><td class="ppi-code">169.254.0.0/16</td><td class="ppi-code">169.254.0.0 — 169.254.255.255</td><td>DHCP失败自动分配（APIPA）</td></tr>
+              <tr><td>CGNAT地址</td><td class="ppi-code">100.64.0.0/10</td><td class="ppi-code">100.64.0.0 — 100.127.255.255</td><td>运营商级NAT共享地址</td></tr>
+              <tr><td>组播地址</td><td class="ppi-code">224.0.0.0/4</td><td class="ppi-code">224.0.0.0 — 239.255.255.255</td><td>IP组播通信</td></tr>
+              <tr><td>保留地址</td><td class="ppi-code">240.0.0.0/4</td><td class="ppi-code">240.0.0.0 — 255.255.255.255</td><td>未来使用/实验保留</td></tr>
+            </tbody>
+          </table>
+        </div>` : ""}
+      </section>
+    `;
+  }
+
+  function renderPublicPrivateIpInfo() {
+    if (state.publicPrivateIp.result?.ok) return "";
+    const s = state.publicPrivateIp;
+    return `
+      <section class="ppi-collapse-section ppi-concept-section">
+        <button class="ppi-collapse-header" data-nt-action="ppi-toggle-concept">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+          什么是公网IP和私网IP?
+          <span class="ppi-collapse-arrow">${s.expanded.concept ? "▼" : "▶"}</span>
+        </button>
+        ${s.expanded.concept ? `
+        <div class="ppi-collapse-body ppi-concept-body">
+          <div class="ppi-concept-cards">
+            <div class="ppi-concept-card ppi-public-card">
+              <div class="ppi-concept-badge ppi-badge-public">公网IP</div>
+              <p>全球唯一的IP地址，由IANA统一分配。可以直接在互联网上被访问，服务器、网站使用公网IP对外提供服务。例如你的家庭宽带拨号获得的IP。</p>
+            </div>
+            <div class="ppi-concept-card ppi-private-card">
+              <div class="ppi-concept-badge ppi-badge-private">私网IP</div>
+              <p>局域网内部使用的IP地址，不可在公网直接路由。多个家庭/企业可以使用相同的私网IP段，通过NAT转换后共享一个公网IP上网。既安全又节省IP资源。</p>
+            </div>
+          </div>
+        </div>` : ""}
+      </section>
+      <section class="ppi-collapse-section ppi-range-section">
+        <button class="ppi-collapse-header" data-nt-action="ppi-toggle-range">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          私网IP地址范围（RFC 1918）
+          <span class="ppi-collapse-arrow">${s.expanded.privateRange ? "▼" : "▶"}</span>
+        </button>
+        ${s.expanded.privateRange ? `
+        <div class="ppi-collapse-body">
+          <table class="ppi-table">
+            <thead><tr><th>类别</th><th>CIDR</th><th>IP范围</th><th>可用地址数/典型用途</th></tr></thead>
+            <tbody>
+              <tr><td>A类私网</td><td class="ppi-code">10.0.0.0/8</td><td class="ppi-code">10.0.0.0 — 10.255.255.255</td><td>约 1677 万大型企业内网</td></tr>
+              <tr><td>B类私网</td><td class="ppi-code">172.16.0.0/12</td><td class="ppi-code">172.16.0.0 — 172.31.255.255</td><td>约 104 万中型企业内网</td></tr>
+              <tr><td>C类私网</td><td class="ppi-code">192.168.0.0/16</td><td class="ppi-code">192.168.0.0 — 192.168.255.255</td><td>约 6.5 万家庭/小型网络</td></tr>
+            </tbody>
+          </table>
+        </div>` : ""}
+      </section>
+      <section class="ppi-collapse-section ppi-special-section">
+        <button class="ppi-collapse-header" data-nt-action="ppi-toggle-special">
+          <svg viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          其他特殊地址范围
+          <span class="ppi-collapse-arrow">${s.expanded.specialRange ? "▼" : "▶"}</span>
+        </button>
+        ${s.expanded.specialRange ? `
+        <div class="ppi-collapse-body">
+          <table class="ppi-table">
+            <thead><tr><th>类别</th><th>CIDR</th><th>IP范围</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>回环地址</td><td class="ppi-code">127.0.0.0/8</td><td class="ppi-code">127.0.0.0 — 127.255.255.255</td><td>本机通信测试（localhost）</td></tr>
+              <tr><td>链路本地</td><td class="ppi-code">169.254.0.0/16</td><td class="ppi-code">169.254.0.0 — 169.254.255.255</td><td>DHCP失败自动分配（APIPA）</td></tr>
+              <tr><td>CGNAT地址</td><td class="ppi-code">100.64.0.0/10</td><td class="ppi-code">100.64.0.0 — 100.127.255.255</td><td>运营商级NAT共享地址</td></tr>
+              <tr><td>组播地址</td><td class="ppi-code">224.0.0.0/4</td><td class="ppi-code">224.0.0.0 — 239.255.255.255</td><td>IP组播通信</td></tr>
+              <tr><td>保留地址</td><td class="ppi-code">240.0.0.0/4</td><td class="ppi-code">240.0.0.0 — 255.255.255.255</td><td>未来使用/实验保留</td></tr>
+            </tbody>
+          </table>
+        </div>` : ""}
+      </section>
+    `;
+  }
+
   function renderSpeedTest() {
     const result = state.speedtest.result || {};
     const finishedAt = result.sampledAt ? new Date(result.sampledAt).toLocaleTimeString("zh-CN", { hour12: false }) : "";
@@ -1222,66 +1403,68 @@
     if (!r) return `
       <div class="nt-container nt-stack">
         ${renderHeading("whois-query")}
-        <section class="nt-card">
-          <div class="nt-form">
-            <div class="nt-field nt-col-9"><label>域名</label><input id="v12WhoisDomain" class="nt-input" placeholder="例如: example.com" value="${attr(state.whois.domain)}"/></div>
-            <button class="nt-btn v12-primary-btn nt-col-3" data-nt-action="whois-query" ${state.whois.loading?"disabled":""}>
-              ${state.whois.loading?"查询中...":"查询"}
-            </button>
+        <section class="nt-card whois-query-card">
+          <div class="whois-input-wrap">
+            <svg class="whois-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input id="v12WhoisDomain" class="nt-input whois-input" placeholder="输入域名，如 example.com" value="${attr(state.whois.domain)}"/>
           </div>
+          <button class="nt-btn whois-btn primary" data-nt-action="whois-query" ${state.whois.loading?"disabled":""}>${state.whois.loading?"查询中...":"查询"}</button>
         </section>
         ${state.whois.message?`<div class="nt-empty">${escapeHtml(state.whois.message)}</div>`:""}
       </div>`;
-    const fields = [];
-    if (r.registrar) fields.push({ label: "注册商", value: r.registrar, type: "text" });
-    if (r.registrantOrg) fields.push({ label: "注册组织", value: r.registrantOrg, type: "text" });
-    if (r.creationDate) fields.push({ label: "创建时间", value: r.creationDate, type: "time" });
-    if (r.expirationDate) {
-      const expWarn = r.daysUntilExpiry != null && r.daysUntilExpiry < 30;
-      fields.push({ label: "到期时间", value: r.expirationDate + (r.daysUntilExpiry != null ? ` (${r.daysUntilExpiry}天)` : ""), type: "time", warn: expWarn });
-    }
-    if (r.updatedDate) fields.push({ label: "更新时间", value: r.updatedDate, type: "time" });
-    if (r.registrarWhoisServer) fields.push({ label: "WHOIS服务器", value: r.registrarWhoisServer, type: "code" });
     const nsList = r.nameServers && r.nameServers.length ? r.nameServers : null;
     const statusList = r.statusCodes && r.statusCodes.length ? r.statusCodes : null;
+    const expWarn = r.daysUntilExpiry != null && r.daysUntilExpiry < 30;
     return `
       <div class="nt-container nt-stack">
         ${renderHeading("whois-query")}
-        <section class="nt-card">
-          <div class="nt-form">
-            <div class="nt-field nt-col-9"><label>域名</label><input id="v12WhoisDomain" class="nt-input" placeholder="例如: example.com" value="${attr(state.whois.domain)}"/></div>
-            <button class="nt-btn v12-primary-btn nt-col-3" data-nt-action="whois-query" ${state.whois.loading?"disabled":""}>
-              ${state.whois.loading?"查询中...":"查询"}
-            </button>
+        <section class="nt-card whois-query-card">
+          <div class="whois-input-wrap">
+            <svg class="whois-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+            <input id="v12WhoisDomain" class="nt-input whois-input" value="${attr(state.whois.domain)}"/>
           </div>
+          <button class="nt-btn whois-btn primary" data-nt-action="whois-query" ${state.whois.loading?"disabled":""}>${state.whois.loading?"查询中...":"查询"}</button>
         </section>
-        <section class="nt-table-card v12-whois-result">
-          <div class="v12-whois-head">
-            <h3>查询结果 · <code>${escapeHtml(r.domainName||state.whois.domain)}</code></h3>
-            <span class="nt-tag ${r.privacyProtected?'warning':'ok'}">${r.privacyProtected?'🔒 隐私保护':'公开信息'}</span>
+        <div class="whois-result-wrap">
+          <div class="whois-result-head">
+            <div class="whois-domain-row">
+              <svg class="whois-globe-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              <code class="whois-domain-code">${escapeHtml(r.domainName||state.whois.domain)}</code>
+              <span class="whois-status-badge ${r.privacyProtected?'whois-private':'whois-public'}">${r.privacyProtected?'🔒 隐私保护':'🌐 公开信息'}</span>
+            </div>
           </div>
-          <div class="v12-whois-body">
-            <div class="v12-w-fields">${fields.map(f => `
-              <div class="v12-w-row">
-                <span class="v12-w-label">${f.label}</span>
-                <span class="v12-w-val ${f.type} ${f.warn?'warn':''}">${f.type==="code"?`<code>${escapeHtml(f.value)}</code>`:escapeHtml(f.value)}</span>
-              </div>`).join("")}
+          <div class="whois-sections">
+            <div class="whois-section whois-basic-section">
+              <div class="whois-section-title">基本信息</div>
+              <div class="whois-info-grid">
+                ${r.registrar?`<div class="whois-info-item"><span class="whois-info-label">注册商</span><span class="whois-info-value">${escapeHtml(r.registrar)}</span></div>`:""}
+                ${r.registrantOrg?`<div class="whois-info-item"><span class="whois-info-label">注册组织</span><span class="whois-info-value">${escapeHtml(r.registrantOrg)}</span></div>`:""}
+                ${r.registrarWhoisServer?`<div class="whois-info-item"><span class="whois-info-label">WHOIS服务器</span><span class="whois-info-value whois-info-code">${escapeHtml(r.registrarWhoisServer)}</span></div>`:""}
+              </div>
+            </div>
+            <div class="whois-section whois-time-section">
+              <div class="whois-section-title">时间信息</div>
+              <div class="whois-info-grid whois-time-grid">
+                ${r.creationDate?`<div class="whois-info-item"><span class="whois-info-label">创建时间</span><span class="whois-info-value whois-info-time">${escapeHtml(r.creationDate)}</span></div>`:""}
+                ${r.updatedDate?`<div class="whois-info-item"><span class="whois-info-label">更新时间</span><span class="whois-info-value whois-info-time">${escapeHtml(r.updatedDate)}</span></div>`:""}
+                ${r.expirationDate?`<div class="whois-info-item ${expWarn?'whois-warn':''}"><span class="whois-info-label">到期时间</span><span class="whois-info-value whois-info-time ${expWarn?'whois-time-warn':''}">${escapeHtml(r.expirationDate)}${r.daysUntilExpiry!=null?`<em>（剩余${r.daysUntilExpiry}天）</em>`:""}</span></div>`:""}
+              </div>
             </div>
             ${nsList?`
-            <div class="v12-w-block">
-              <span class="v12-w-label">DNS服务器</span>
-              <div class="v12-w-tags">${nsList.map(ns => `<code class="nt-code v12-w-tag">${escapeHtml(ns)}</code>`).join("")}</div>
+            <div class="whois-section whois-dns-section">
+              <div class="whois-section-title">DNS 服务器</div>
+              <div class="whois-tags-row">${nsList.map(ns=>`<code class="whois-dns-tag">${escapeHtml(ns)}</code>`).join("")}</div>
             </div>`:""}
             ${statusList?`
-            <div class="v12-w-block">
-              <span class="v12-w-label">域名状态</span>
-              <div class="v12-w-tags">${statusList.map(s => {
-                const danger = ["clientTransferProhibited","pendingDelete","inactive"].includes(s);
-                return `<span class="nt-tag ${danger?'danger':'ok'} v12-w-sbadge">${escapeHtml(s)}</span>`;
+            <div class="whois-section whois-status-section">
+              <div class="whois-section-title">域名状态</div>
+              <div class="whois-tags-row">${statusList.map(s=>{
+                const danger=["clientTransferProhibited","pendingDelete","inactive"].includes(s);
+                return`<span class="whois-status-tag ${danger?'whois-status-danger':'whois-status-ok'}">${escapeHtml(s)}</span>`;
               }).join("")}</div>
             </div>`:""}
           </div>
-        </section>
+        </div>
       </div>`;
   }
 
@@ -1778,6 +1961,35 @@
       renderContent();
       return;
     }
+    if (action === "ppi-query") {
+      const input = root.querySelector("#ppiInput");
+      state.publicPrivateIp.ip = (input?.value || state.publicPrivateIp.ip).trim();
+      if (!state.publicPrivateIp.ip) { state.publicPrivateIp.message = "请输入IP地址"; renderContent(); return; }
+      state.publicPrivateIp.loading = true;
+      state.publicPrivateIp.result = null;
+      state.publicPrivateIp.message = `正在判断: ${state.publicPrivateIp.ip}...`;
+      renderContent();
+      try {
+        const result = await api.checkPublicPrivateIp({ ip: state.publicPrivateIp.ip });
+        state.publicPrivateIp.result = result;
+        state.publicPrivateIp.message = result.ok ? "" : (result.message || "判断失败");
+      } catch (error) {
+        state.publicPrivateIp.result = null;
+        state.publicPrivateIp.message = error.message || "公私网判断服务暂不可用";
+      }
+      state.publicPrivateIp.loading = false;
+      renderContent();
+      return;
+    }
+    if (action === "ppi-toggle-concept" || action === "ppi-toggle-range" || action === "ppi-toggle-special") {
+      const map = { concept: "concept", range: "privateRange", special: "specialRange" };
+      const key = map[action.replace("ppi-toggle-", "")];
+      if (key && key in state.publicPrivateIp.expanded) {
+        state.publicPrivateIp.expanded[key] = !state.publicPrivateIp.expanded[key];
+        renderContent();
+      }
+      return;
+    }
     if (action === "ip-geo-query" || action === "ip-geo-auto") {
       if (action === "ip-geo-auto") state.ipGeo.ip = "";
       state.ipGeo.loading = true;
@@ -2015,7 +2227,21 @@
   });
 
   root.addEventListener("keydown", (event) => {
-    if (event.target.id === "ntGlobalSearch" && event.key === "Enter") {
+    if (event.key !== "Enter") return;
+    const enterActionMap = {
+      ppiInput: "ppi-query",
+      v12WhoisDomain: "whois-query",
+      ntPingTarget: "ping-start",
+      ntDnsDomain: "dns-query",
+      ntPortHost: "port-scan",
+      ntTraceTarget: "traceroute",
+      ntIpGeoInput: "ip-geo-query"
+    };
+    const actionName = enterActionMap[event.target.id];
+    if (actionName) {
+      event.preventDefault();
+      handleAction(actionName, event.target);
+    } else if (event.target.id === "ntGlobalSearch") {
       const query = state.globalSearch.trim().toLowerCase();
       const match = tools.find((tool) => `${tool.title} ${tool.desc}`.toLowerCase().includes(query));
       if (match) setTool(match.id);

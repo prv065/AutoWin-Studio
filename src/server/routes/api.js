@@ -325,6 +325,15 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
     }
   });
 
+  router.post("/nettools/public-private-ip", function (req, res) {
+    try {
+      const result = checkPublicPrivateIpDirect(req.body || {});
+      res.json(result);
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
   router.get("/nettools/weather", async function (req, res) {
     try {
       const result = await getWeatherDirect();
@@ -393,9 +402,9 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
 function getPackageVersion() {
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "..", "package.json"), "utf8"));
-    return pkg.version || "1.1.1";
+    return pkg.version || "1.2.1";
   } catch {
-    return "1.1.1";
+    return "1.2.1";
   }
 }
 
@@ -511,6 +520,54 @@ async function queryIpGeoDirect(payload) {
 
 async function getWeatherDirect() {
   return getWeatherImpl();
+}
+
+function checkPublicPrivateIpDirect(payload = {}) {
+  const ip = String(payload.ip || "").trim();
+  if (!ip) return { ok: false, message: "请输入IP地址" };
+  const parts = ip.split(".");
+  if (parts.length !== 4 || !parts.every((p) => /^\d+$/.test(p) && Number(p) >= 0 && Number(p) <= 255)) {
+    return { ok: false, ip, message: "请输入合法的 IPv4 地址" };
+  }
+  const octets = parts.map(Number);
+  const intVal = ((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0;
+  const privateRanges = [
+    { cidr: "10.0.0.0/8", start: 0x0A000000, end: 0x0AFFFFFF, prefix: 8, category: "A类私网", desc: "常用于大型企业内网" },
+    { cidr: "172.16.0.0/12", start: 0xAC100000, end: 0xAC1FFFFF, prefix: 12, category: "B类私网", desc: "常用于中型企业内网" },
+    { cidr: "192.168.0.0/16", start: 0xC0A80000, end: 0xC0A8FFFF, prefix: 16, category: "C类私网", desc: "常用于家庭/小型网络" }
+  ];
+  let isPrivate = false;
+  let matchedRange = null;
+  for (const r of privateRanges) {
+    if (intVal >= r.start && intVal <= r.end) { isPrivate = true; matchedRange = r; break; }
+  }
+  const specialRanges = [
+    { name: "回环地址", start: 0x7F000000, end: 0x7FFFFFFF },
+    { name: "链路本地", start: 0xA9FE0000, end: 0xA9FEFFFF },
+    { name: "CGNAT地址", start: 0x64400000, end: 0x647FFFFF },
+    { name: "组播地址", start: 0xE0000000, end: 0xEFFFFFFF },
+    { name: "保留地址", start: 0xF0000000, end: 0xFFFFFFFF }
+  ];
+  let specialType = null;
+  for (const sr of specialRanges) {
+    if (intVal >= sr.start && intVal <= sr.end) { specialType = sr.name; break; }
+  }
+  const mask = matchedRange ? (0xFFFFFFFF << (32 - matchedRange.prefix)) >>> 0 : 0xFF000000;
+  const netInt = (intVal & mask) >>> 0;
+  const networkAddress = [(netInt >> 24) & 255, (netInt >> 16) & 255, (netInt >> 8) & 255, netInt & 255].join(".");
+  return {
+    ok: true,
+    ip,
+    isPrivate,
+    type: isPrivate ? "private" : "public",
+    typeLabel: isPrivate ? "私网地址" : "公网地址",
+    categoryLabel: matchedRange ? matchedRange.category : (specialType || (octets[0] >= 224 ? octets[0] >= 240 ? "保留地址" : "组播/多播地址" : "公网地址")),
+    categoryDesc: matchedRange ? matchedRange.desc : "",
+    networkAddress,
+    prefixLength: matchedRange ? matchedRange.prefix : (octets[0] >= 224 ? 4 : 8),
+    specialType,
+    octets
+  };
 }
 
 // --- Inline implementations reusing nettools.js patterns ---
@@ -881,3 +938,4 @@ async function getWeatherImpl() {
   }
 
 module.exports = { createApiRouter };
+}

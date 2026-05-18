@@ -1053,6 +1053,51 @@ async function queryIpGeo(_event, payload = {}) {
   };
 }
 
+function checkPublicPrivateIp(payload = {}) {
+  const ip = String(payload.ip || "").trim();
+  if (!ip) return { ok: false, message: "请输入IP地址" };
+  if (!isValidIpv4(ip)) return { ok: false, ip, message: "请输入合法的 IPv4 地址" };
+  const octets = ip.split(".").map(Number);
+  const intVal = ((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0;
+  const privateRanges = [
+    { cidr: "10.0.0.0/8", start: 0x0A000000, end: 0x0AFFFFFF, prefix: 8, category: "A类私网", desc: "常用于大型企业内网" },
+    { cidr: "172.16.0.0/12", start: 0xAC100000, end: 0xAC1FFFFF, prefix: 12, category: "B类私网", desc: "常用于中型企业内网" },
+    { cidr: "192.168.0.0/16", start: 0xC0A80000, end: 0xC0A8FFFF, prefix: 16, category: "C类私网", desc: "常用于家庭/小型网络" }
+  ];
+  let isPrivate = false;
+  let matchedRange = null;
+  for (const r of privateRanges) {
+    if (intVal >= r.start && intVal <= r.end) { isPrivate = true; matchedRange = r; break; }
+  }
+  const specialRanges = [
+    { name: "回环地址", cidr: "127.0.0.0/8", start: 0x7F000000, end: 0x7FFFFFFF },
+    { name: "链路本地", cidr: "169.254.0.0/16", start: 0xA9FE0000, end: 0xA9FEFFFF },
+    { name: "CGNAT地址", cidr: "100.64.0.0/10", start: 0x64400000, end: 0x647FFFFF },
+    { name: "组播地址", cidr: "224.0.0.0/4", start: 0xE0000000, end: 0xEFFFFFFF },
+    { name: "保留地址", cidr: "240.0.0.0/4", start: 0xF0000000, end: 0xFFFFFFFF }
+  ];
+  let specialType = null;
+  for (const sr of specialRanges) {
+    if (intVal >= sr.start && intVal <= sr.end) { specialType = sr.name; break; }
+  }
+  const networkAddress = matchedRange
+    ? [(intVal & (0xFFFFFFFF << (32 - matchedRange.prefix))) >>> 24, (intVal & (0xFFFFFFFF << (32 - matchedRange.prefix))) >> 16 & 255, (intVal & (0xFFFFFFFF << (32 - matchedRange.prefix))) >> 8 & 255, (intVal & (0xFFFFFFFF << (32 - matchedRange.prefix))) & 255].join(".")
+    : [octets[0], 0, 0, 0].join(".");
+  return {
+    ok: true,
+    ip,
+    isPrivate,
+    type: isPrivate ? "private" : "public",
+    typeLabel: isPrivate ? "私网地址" : "公网地址",
+    categoryLabel: matchedRange ? matchedRange.category : (specialType || (octets[0] >= 224 ? octets[0] >= 240 ? "保留地址" : "组播/多播地址" : "公网地址")),
+    categoryDesc: matchedRange ? matchedRange.desc : "",
+    networkAddress,
+    prefixLength: matchedRange ? matchedRange.prefix : (octets[0] >= 224 ? 4 : 8),
+    specialType,
+    octets
+  };
+}
+
 async function getSpeedTestIpInfo() {
   const sources = [
     ["https://nodes-api.speedtest.cn/ip", "speedtest.cn"],
@@ -1353,6 +1398,7 @@ function registerNetToolsHandlers({ ipcMain, shell, getMainWindow }) {
     }
   });
   ipcMain.handle("nettools:ipgeo", queryIpGeo);
+  ipcMain.handle("nettools:public-private-ip", (_event, payload = {}) => checkPublicPrivateIp(payload));
   ipcMain.handle("nettools:weather", async () => getWeather());
   ipcMain.handle("nettools:openLink", async (_event, url) => {
     const value = String(url || "");

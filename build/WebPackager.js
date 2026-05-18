@@ -1,4 +1,4 @@
-﻿const fs = require("node:fs");
+const fs = require("node:fs");
 const path = require("node:path");
 const { execSync } = require("node:child_process");
 
@@ -28,9 +28,9 @@ class WebPackager {
   readVersion() {
     try {
       const pkg = JSON.parse(fs.readFileSync(path.join(this.rootDir, "package.json"), "utf8"));
-      return pkg.version || "1.1.1";
+      return pkg.version || "1.2.1";
     } catch {
-      return "1.1.1";
+      return "1.2.1";
     }
   }
 

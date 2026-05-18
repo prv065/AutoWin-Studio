@@ -145,9 +145,9 @@ async function main() {
   ], getDefaultPlatform());
   options.platform = platform;
   
-  options.version = await ask("Version", "1.1.1", (value) => {
+  options.version = await ask("Version", "1.2.1", (value) => {
     if (!/^\d+\.\d+\.\d+$/.test(value)) {
-      return "Invalid version format. Use x.y.z (e.g. 1.1.1)";
+      return "Invalid version format. Use x.y.z (e.g. 1.2.1)";
     }
     return true;
   });

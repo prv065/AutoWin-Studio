@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   runNetToolsDiagnosis: (payload) => ipcRenderer.invoke("nettools:diagnosis", payload),
   runNetToolsWhois: (payload) => ipcRenderer.invoke("nettools:whois", payload),
   getNetToolsIpGeo: (payload) => ipcRenderer.invoke("nettools:ipgeo", payload),
+  checkPublicPrivateIp: (payload) => ipcRenderer.invoke("nettools:public-private-ip", payload),
   getNetToolsWeather: () => ipcRenderer.invoke("nettools:weather"),
   openNetToolsLink: (url) => ipcRenderer.invoke("nettools:openLink", url),
   getSettings: () => ipcRenderer.invoke("settings:get"),
