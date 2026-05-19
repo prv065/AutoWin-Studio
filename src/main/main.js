@@ -6,6 +6,7 @@ const crypto = require("node:crypto");
 const { pathToFileURL } = require("node:url");
 const os = require("node:os");
 const { maskLicenseKey, normalizeLicenseKey, verifyLicenseKey } = require("../shared/license");
+const { decryptFile } = require("../shared/configDecryptor");
 const { registerNetToolsHandlers } = require("./nettools");
 
 const DEV_ROOT = path.resolve(__dirname, "..", "..");
@@ -1113,6 +1114,41 @@ ipcMain.handle("sandboxLog:select", async () => {
   settings.sandboxLogPath = filePaths[0];
   saveSettings();
   return readSandboxLog(filePaths[0]);
+});
+
+ipcMain.handle("configDecrypt:select", async () => {
+  const locked = requireLicense({ text: "", path: "", defaultPath: "" });
+  if (locked) return locked;
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+    title: "选择配置文件",
+    filters: [
+      { name: "Config", extensions: ["conf", "cfg", "config", "txt", "xml", "json", "ini", "properties", "sdp"] },
+      { name: "All Files", extensions: ["*"] }
+    ],
+    properties: ["openFile"]
+  });
+  if (canceled || !filePaths?.[0]) return { canceled: true };
+  return decryptFile(filePaths[0]);
+});
+
+ipcMain.handle("configDecrypt:decrypt", async (_event, filePath) => {
+  const locked = requireLicense({ text: "", path: filePath || "", defaultPath: "" });
+  if (locked) return locked;
+  if (!filePath) return { ok: false, error: "未提供文件路径。" };
+  return decryptFile(filePath);
+});
+
+ipcMain.handle("configDecrypt:save", async (_event, payload) => {
+  const locked = requireLicense({ text: "", path: payload?.sourcePath || "", defaultPath: "" });
+  if (locked) return locked;
+  const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+    title: "保存解密结果",
+    defaultPath: "decrypted-config.txt",
+    filters: [{ name: "Text", extensions: ["txt"] }]
+  });
+  if (canceled || !filePath) return { ok: false, canceled: true };
+  fs.writeFileSync(filePath, payload?.text || "", "utf8");
+  return { ok: true, path: filePath };
 });
 
 ipcMain.handle("language:set", async (_event, language) => {
