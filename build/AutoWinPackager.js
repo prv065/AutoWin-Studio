@@ -27,6 +27,47 @@ class AutoWinPackager {
     this.versionManager = new VersionManager(this.root);
   }
 
+  normalizedIconPath() {
+    const absoluteIcon = path.resolve(this.root, this.icon);
+    return path.relative(this.root, absoluteIcon).split(path.sep).join("/");
+  }
+
+  isInsideRoot(filePath) {
+    const relative = path.relative(this.root, filePath);
+    return relative === "" || (relative && !relative.startsWith("..") && !path.isAbsolute(relative));
+  }
+
+  stageExternalIcon() {
+    const source = path.resolve(this.root, this.icon);
+    if (!fs.existsSync(source)) {
+      if (path.isAbsolute(this.icon)) throw new Error(`Icon file not found: ${source}`);
+      return;
+    }
+
+    if (this.isInsideRoot(source)) {
+      const relative = path.relative(this.root, source);
+      this.icon = relative ? relative.split(path.sep).join("/") : "app-icon.ico";
+      return;
+    }
+
+    const ext = path.extname(source).toLowerCase();
+    if (![".ico", ".png"].includes(ext)) {
+      throw new Error("Icon file must be .ico or .png");
+    }
+    const stats = fs.statSync(source);
+    const hash = crypto
+      .createHash("sha1")
+      .update(`${path.resolve(source).toLowerCase()}:${stats.size}:${stats.mtimeMs}`)
+      .digest("hex")
+      .slice(0, 10);
+    const safeName = path.basename(source).replace(/[^a-zA-Z0-9._-]/g, "_") || `icon${ext}`;
+    const relativeDest = path.join("build", "custom-icons", `${hash}-${safeName}`);
+    const dest = path.resolve(this.root, relativeDest);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(source, dest);
+    this.icon = relativeDest.split(path.sep).join("/");
+  }
+
   run() {
     console.log(`[AutoWinPackager] Starting packaging process...`);
     console.log(`[AutoWinPackager] Target version: ${this.targetVersion || 'default (latest)'}`);
@@ -117,6 +158,7 @@ class AutoWinPackager {
   }
 
   ensureIcon() {
+    this.stageExternalIcon();
     const iconPath = path.resolve(this.root, this.icon);
     if (!fs.existsSync(iconPath)) {
       fs.mkdirSync(path.dirname(iconPath), { recursive: true });
@@ -134,7 +176,7 @@ class AutoWinPackager {
 
   syncBuildIcon() {
     const source = path.resolve(this.root, this.icon);
-    const buildIcon = path.join(this.root, "build", path.basename(this.icon));
+    const buildIcon = path.join(this.root, "build", path.basename(source));
     fs.mkdirSync(path.dirname(buildIcon), { recursive: true });
     if (path.resolve(source).toLowerCase() !== path.resolve(buildIcon).toLowerCase()) {
       fs.copyFileSync(source, buildIcon);
@@ -312,8 +354,9 @@ class AutoWinPackager {
     pkg.build.appId = this.appId;
     pkg.build.productName = this.productName;
     pkg.build.directories = { ...(pkg.build.directories || {}), output: this.output, buildResources: "build" };
-    pkg.build.files = [...new Set([...(pkg.build.files || []), this.icon])];
-    pkg.build.extraResources = [...(pkg.build.extraResources || []).filter((item) => item?.to !== "icon.ico"), { from: this.icon, to: "icon.ico" }];
+    const iconPath = this.normalizedIconPath();
+    pkg.build.files = [...new Set([...(pkg.build.files || []), iconPath])];
+    pkg.build.extraResources = [...(pkg.build.extraResources || []).filter((item) => item?.to !== "icon.ico"), { from: iconPath, to: "icon.ico" }];
     pkg.build.win = {
       ...(pkg.build.win || {}),
       icon: this.iconForBuilder(),
@@ -374,7 +417,7 @@ class AutoWinPackager {
   }
 
   iconForBuilder() {
-    return path.basename(this.icon);
+    return path.basename(path.resolve(this.root, this.icon));
   }
 }
 

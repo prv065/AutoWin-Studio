@@ -426,6 +426,11 @@ function getAppIconPath() {
   return devIcons.find((icon) => fs.existsSync(icon));
 }
 
+function getAppIconUrl() {
+  const iconPath = getAppIconPath();
+  return iconPath ? pathToFileURL(iconPath).href : "";
+}
+
 function createWindow() {
   mainLog("createWindow", { pathProbe: getPathProbe() });
   mainWindow = new BrowserWindow({
@@ -435,6 +440,8 @@ function createWindow() {
     minHeight: 760,
     title: tr("appName"),
     icon: getAppIconPath(),
+    frame: false,
+    autoHideMenuBar: true,
     backgroundColor: "#f4f6f8",
       webPreferences: {
         preload: path.join(__dirname, "preload.js"),
@@ -443,10 +450,12 @@ function createWindow() {
         webviewTag: true
       }
     });
+  mainWindow.setMenuBarVisibility(false);
 
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"), {
     hash: isPackagerGuiMode() ? "packager" : ""
   });
+  proxyServer.setMainWindow(mainWindow);
   mainWindow.webContents.on("did-finish-load", () => {
     mainWindow?.webContents.send("language:changed", settings.language);
   });
@@ -673,6 +682,11 @@ function getPythonEnv() {
 }
 
 function setApplicationMenu() {
+  // The renderer owns the visible menu bar. Keep Electron's native menu hidden.
+  Menu.setApplicationMenu(null);
+  mainWindow?.setMenuBarVisibility(false);
+  return;
+
   const template = [
     {
       label: tr("edit"),
@@ -777,6 +791,67 @@ function setApplicationMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+function runRendererMenuCommand(command) {
+  const win = BrowserWindow.getFocusedWindow() || mainWindow;
+  const wc = win?.webContents;
+  if (!win || !wc) return { ok: false };
+
+  switch (command) {
+    case "undo":
+      wc.undo();
+      break;
+    case "redo":
+      wc.redo();
+      break;
+    case "cut":
+      wc.cut();
+      break;
+    case "copy":
+      wc.copy();
+      break;
+    case "paste":
+      wc.paste();
+      break;
+    case "selectAll":
+      wc.selectAll();
+      break;
+    case "reload":
+      wc.reload();
+      break;
+    case "devTools":
+      wc.toggleDevTools();
+      break;
+    case "resetZoom":
+      wc.setZoomLevel(0);
+      break;
+    case "zoomIn":
+      wc.setZoomLevel(wc.getZoomLevel() + 1);
+      break;
+    case "zoomOut":
+      wc.setZoomLevel(wc.getZoomLevel() - 1);
+      break;
+    case "fullscreen":
+      win.setFullScreen(!win.isFullScreen());
+      break;
+    case "minimize":
+      win.minimize();
+      break;
+    case "maximize":
+      if (win.isMaximized()) {
+        win.unmaximize();
+      } else {
+        win.maximize();
+      }
+      break;
+    case "close":
+      win.close();
+      break;
+    default:
+      return { ok: false };
+  }
+  return { ok: true };
+}
+
 function parseJson(text) {
   const trimmed = text.trim();
   if (!trimmed) return null;
@@ -823,6 +898,41 @@ function normalizePackagerOutputDir(rawOutput, fallback = "release") {
   return path.resolve(DEV_ROOT, String(rawOutput || "").trim() || fallback);
 }
 
+function stagePackagerIcon(rawIcon) {
+  const icon = String(rawIcon || "app-icon.ico").trim() || "app-icon.ico";
+  const source = path.isAbsolute(icon) ? icon : path.resolve(DEV_ROOT, icon);
+  if (!fs.existsSync(source)) {
+    throw new Error(`图标文件不存在: ${source}`);
+  }
+
+  const ext = path.extname(source).toLowerCase();
+  if (![".ico", ".png"].includes(ext)) {
+    throw new Error("图标文件仅支持 .ico 或 .png");
+  }
+
+  const defaultIcon = path.resolve(DEV_ROOT, "app-icon.ico");
+  if (path.resolve(source).toLowerCase() === defaultIcon.toLowerCase()) {
+    return "app-icon.ico";
+  }
+
+  const relative = path.relative(DEV_ROOT, source);
+  const insideRoot = relative && !relative.startsWith("..") && !path.isAbsolute(relative);
+  if (insideRoot) return relative.split(path.sep).join("/");
+
+  const stats = fs.statSync(source);
+  const hash = crypto
+    .createHash("sha1")
+    .update(`${path.resolve(source).toLowerCase()}:${stats.size}:${stats.mtimeMs}`)
+    .digest("hex")
+    .slice(0, 10);
+  const safeName = path.basename(source).replace(/[^a-zA-Z0-9._-]/g, "_") || `icon${ext}`;
+  const relativeDest = path.join("build", "custom-icons", `${hash}-${safeName}`);
+  const dest = path.resolve(DEV_ROOT, relativeDest);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(source, dest);
+  return relativeDest.split(path.sep).join("/");
+}
+
 function findPackagerFiles(outputDir, config, type) {
   if (!fs.existsSync(outputDir)) return [];
   const productName = String(config.productName || "").trim().toLowerCase();
@@ -851,7 +961,8 @@ function startPackagerProcess(type, config = {}) {
   }
 
   const originalBranch = getCurrentPackagerBranch();
-  if (type === "electron" && config.branch && config.branch !== originalBranch) {
+  const branchSwitched = type === "electron" && config.branch && config.branch !== originalBranch;
+  if (branchSwitched) {
     if (hasPackagerChanges()) return { ok: false, message: "当前有未提交的更改，请先提交或暂存后再切换分支打包" };
     if (!switchPackagerBranch(config.branch)) return { ok: false, message: `无法切换到分支 ${config.branch}` };
   }
@@ -859,6 +970,13 @@ function startPackagerProcess(type, config = {}) {
   const buildId = crypto.randomUUID();
   const runner = type === "web" ? "package-web-runner.js" : "package-runner.js";
   const runnerPath = path.join(DEV_ROOT, "build", runner);
+  let stagedIcon = "app-icon.ico";
+  try {
+    if (type === "electron") stagedIcon = stagePackagerIcon(config.icon || "app-icon.ico");
+  } catch (error) {
+    if (branchSwitched) switchPackagerBranch(originalBranch);
+    return { ok: false, message: error.message || "图标文件处理失败" };
+  }
   const options = type === "web"
     ? {
         productName: config.productName || "autowin-studio-server",
@@ -871,6 +989,7 @@ function startPackagerProcess(type, config = {}) {
         version: config.version || app.getVersion(),
         platform: config.platform || (process.platform === "linux" ? "linux" : "win"),
         targets: config.targets,
+        icon: stagedIcon,
         output: config.output || "release",
         skipPython: Boolean(config.skipPython),
         refreshPython: Boolean(config.refreshPython)
@@ -894,7 +1013,7 @@ function startPackagerProcess(type, config = {}) {
     child,
     startTime: Date.now(),
     originalBranch,
-    branchSwitched: type === "electron" && config.branch && config.branch !== originalBranch
+    branchSwitched
   };
 
   const onData = (chunk, stderr = false) => {
@@ -1045,6 +1164,8 @@ ipcMain.handle("settings:setTheme", async (_event, theme) => {
   return settings;
 });
 
+ipcMain.handle("app-menu:command", async (_event, command) => runRendererMenuCommand(command));
+
 ipcMain.handle("license:activate", async (_event, key) => activateLicense(key));
 
 ipcMain.handle("license:get", async () => getLicenseState());
@@ -1151,6 +1272,359 @@ ipcMain.handle("configDecrypt:save", async (_event, payload) => {
   return { ok: true, path: filePath };
 });
 
+const proxyServer = require("./proxy-server");
+const registryProxy = require("./registry-proxy");
+const routeManager = require("./route-manager");
+const logAnalyzer = require("./log-analyzer");
+
+ipcMain.handle("proxy:start", async (_event, config) => {
+  const locked = requireLicense({ text: "", path: "", defaultPath: "" });
+  if (locked) return locked;
+  try { return await proxyServer.startProxy(config); } catch (err) { return { error: err.message }; }
+});
+ipcMain.handle("proxy:stop", async () => {
+  try {
+    if (registryProxy.getInjectionStatus().isInjected) await registryProxy.restoreSystemProxy();
+    return await proxyServer.stopProxy();
+  } catch (err) { return { error: err.message }; }
+});
+ipcMain.handle("proxy:status", () => proxyServer.getStatus());
+ipcMain.handle("proxy:list", () => proxyServer.getFlows());
+ipcMain.handle("proxy:detail", (_event, id) => proxyServer.getFlowDetail(id));
+ipcMain.handle("proxy:inject", async (_event, port) => {
+  try { return await registryProxy.injectSystemProxy(port || 9898); } catch (err) { return { error: err.message }; }
+});
+ipcMain.handle("proxy:restore", async () => {
+  try { return await registryProxy.restoreSystemProxy(); } catch (err) { return { error: err.message }; }
+});
+ipcMain.handle("proxy:injectStatus", () => registryProxy.getInjectionStatus());
+ipcMain.handle("proxy:checkStatus", async () => {
+  try { return await registryProxy.checkCurrentProxyStatus(); } catch (err) { return { error: err.message }; }
+});
+
+ipcMain.handle("proxy:setMitm", (_event, enabled) => {
+  try { return proxyServer.setMitmEnabled(enabled); } catch (err) { return { success: false, error: err.message }; }
+});
+
+const caManager = require("./ca-manager");
+ipcMain.handle("ca:getInfo", () => {
+  try { return caManager.getCAInfo(); } catch (err) { return { error: err.message }; }
+});
+ipcMain.handle("ca:install", () => {
+  try { return caManager.installCA(); } catch (err) { return { success: false, error: err.message }; }
+});
+ipcMain.handle("ca:uninstall", () => {
+  try { return caManager.uninstallCA(); } catch (err) { return { success: false, error: err.message }; }
+});
+ipcMain.handle("ca:checkInstalled", () => {
+  try { return { installed: caManager.checkCAInstalled() }; } catch (err) { return { installed: false }; }
+});
+ipcMain.handle("ca:getCertPath", () => {
+  try { return { path: caManager.getCACertDerPath() }; } catch (err) { return { path: null }; }
+});
+
+ipcMain.handle("route:getTable", async () => {
+  try { return await routeManager.getRouteTable(); } catch (err) { return { error: err.message }; }
+});
+
+ipcMain.handle("route:getInterfaces", async () => {
+  try { return await routeManager.getNetworkInterfaces(); } catch (err) { return { error: err.message }; }
+});
+
+ipcMain.handle("route:traceRoute", async (_event, targetIP) => {
+  try { return await routeManager.traceRoute(targetIP); } catch (err) { return { error: err.message }; }
+});
+
+ipcMain.handle("route:add", async (_event, params) => {
+  try { 
+    const locked = requireLicense({ text: "", path: "", defaultPath: "" });
+    if (locked) return locked;
+    return await routeManager.addRoute(params.destination, params.mask, params.gateway, params.metric, params.interfaceName);
+  } catch (err) { return { error: err.message }; }
+});
+
+ipcMain.handle("route:delete", async (_event, params) => {
+  try { 
+    const locked = requireLicense({ text: "", path: "", defaultPath: "" });
+    if (locked) return locked;
+    return await routeManager.deleteRoute(params.destination, params.mask, params.gateway);
+  } catch (err) { return { error: err.message }; }
+});
+
+ipcMain.handle("route:change", async (_event, params) => {
+  try { 
+    const locked = requireLicense({ text: "", path: "", defaultPath: "" });
+    if (locked) return locked;
+    return await routeManager.changeRoute(params.oldDestination, params.oldMask, params.newDestination, params.newMask, params.newGateway, params.metric);
+  } catch (err) { return { error: err.message }; }
+});
+
+ipcMain.handle("route:checkAdmin", async () => {
+  try { return await routeManager.checkAdminPrivileges(); } catch (err) { return { isAdmin: false, message: err.message }; }
+});
+
+ipcMain.handle("route:getLogs", async (_event, limit = 100) => {
+  try { return await routeManager.getOperationLogs(limit); } catch (err) { return []; }
+});
+
+ipcMain.handle("route:resolveHostname", async (_event, hostname) => {
+  try { return await routeManager.resolveHostname(hostname); } catch (err) { return null; }
+});
+
+ipcMain.handle("proxy:getSystemStatus", async () => {
+  try { return await routeManager.getSystemProxyStatus(); } catch (err) { return { success: false, error: err.message }; }
+});
+
+ipcMain.handle("proxy:detectProcesses", async () => {
+  try { return await routeManager.detectProxyProcesses(); } catch (err) { return { success: false, error: err.message }; }
+});
+
+ipcMain.handle("proxy:detectPorts", async () => {
+  try { return await routeManager.detectListeningPorts(); } catch (err) { return { success: false, error: err.message }; }
+});
+
+ipcMain.handle("proxy:getProcessInfo", async (_event, pid) => {
+  try { return await routeManager.getProcessInfo(pid); } catch (err) { return null; }
+});
+
+ipcMain.handle("proxy:getFullReport", async () => {
+  try { return await routeManager.getFullProxyReport(); } catch (err) { return { success: false, error: err.message }; }
+});
+
+ipcMain.handle("logAnalyzer:checkEnvironment", async () => {
+  try {
+    const claudeStatus = await logAnalyzer.checkClaudeCodeInstallation();
+    const configStatus = await logAnalyzer.validateClaudeConfig();
+    return {
+      success: true,
+      data: {
+        claudeCode: claudeStatus,
+        config: configStatus,
+        installGuide: logAnalyzer.generateInstallGuide()
+      }
+    };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle("logAnalyzer:startAnalysis", async (_event, filePath, userProblem = '') => {
+  try {
+    const result = await logAnalyzer.startAnalysis(filePath, userProblem);
+    return { success: true, data: result };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle("logAnalyzer:stopAnalysis", async () => {
+  try {
+    logAnalyzer.stopAnalysis();
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle("logAnalyzer:getStatus", async () => {
+  try {
+    return { success: true, data: logAnalyzer.getAnalysisStatus() };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle("logAnalyzer:getHistory", async () => {
+  try {
+    return { success: true, data: logAnalyzer.getAnalysisHistory() };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle("logAnalyzer:selectFile", async () => {
+  try {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      title: "选择日志文件",
+      filters: [
+        { name: "日志文件", extensions: ["log", "txt", "zip", "json", "xml", "csv"] },
+        { name: "所有文件", extensions: ["*"] }
+      ],
+      properties: ["openFile"]
+    });
+    
+    if (canceled || !filePaths?.[0]) {
+      return { success: true, data: null, canceled: true };
+    }
+    
+    return { 
+      success: true, 
+      data: {
+        path: filePaths[0],
+        name: require("path").basename(filePaths[0])
+      },
+      canceled: false
+    };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle("logAnalyzer:getFilePath", async (_event, fileName) => {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    
+    // 常见的桌面和下载目录
+    const possiblePaths = [
+      path.join(require('os').homedir(), 'Desktop', fileName),
+      path.join(require('os').homedir(), 'Downloads', fileName),
+      path.join(require('os').homedir(), fileName),
+      path.join(require('os').tmpdir(), fileName)
+    ];
+    
+    // 查找文件是否存在
+    for (const filePath of possiblePaths) {
+      if (fs.existsSync(filePath)) {
+        return { 
+          success: true, 
+          data: { path: filePath, name: fileName },
+          found: true
+        };
+      }
+    }
+    
+    // 文件未找到，返回提示
+    return { 
+      success: true, 
+      data: null, 
+      found: false,
+      message: `未找到文件 "${fileName}"，请使用"点击选择文件"方式手动定位`
+    };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle("apiClient:sendRequest", async (_event, requestConfig) => {
+  try {
+    const { url: rawUrl, method = 'GET', headers = {}, body = null, timeout = 30000 } = requestConfig;
+    
+    if (!rawUrl) {
+      return { success: false, error: 'URL不能为空' };
+    }
+
+    const http = require('http');
+    const https = require('https');
+    const { URL } = require('url');
+
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(rawUrl);
+    } catch (urlError) {
+      return { success: false, error: `无效的URL格式: ${urlError.message}` };
+    }
+
+    const isHttps = parsedUrl.protocol === 'https:';
+    const transport = isHttps ? https : http;
+
+    // 🔧 关键修复：构建干净的环境，绕过系统代理监控
+    // 当用户开启代理监控时，所有请求会被拦截到127.0.0.1:9088
+    // API请求需要直连目标服务器，避免被拦截
+    const options = {
+      hostname: parsedUrl.hostname,
+      port: parsedUrl.port || (isHttps ? 443 : 80),
+      path: parsedUrl.pathname + parsedUrl.search,
+      method: method.toUpperCase(),
+      headers: {
+        ...headers,
+        'User-Agent': 'AutoWin-Studio-API-Client/1.0',
+        'Accept': '*/*'
+      },
+      timeout: timeout,
+      rejectUnauthorized: false,  // 允许自签名证书
+      // 明确指定不使用代理（绕过系统代理监控）
+      agent: isHttps 
+        ? new https.Agent({ keepAlive: true }) 
+        : new http.Agent({ keepAlive: true })
+    };
+
+    console.log(`API请求: ${method.toUpperCase()} ${rawUrl}`);
+    console.log(`直连模式: ${parsedUrl.hostname}:${options.port}`);
+
+    // 添加Content-Length（如果有body）
+    if (body && ['POST', 'PUT', 'PATCH'].includes(method.toUpperCase())) {
+      if (typeof body === 'string') {
+        options.headers['Content-Length'] = Buffer.byteLength(body);
+      }
+    }
+
+    return new Promise((resolve, reject) => {
+      const req = transport.request(options, (res) => {
+        let data = '';
+
+        res.on('data', (chunk) => {
+          data += chunk.toString();
+        });
+
+        res.on('end', () => {
+          const respHeaders = {};
+          for (const [key, value] of Object.entries(res.headers)) {
+            respHeaders[key] = Array.isArray(value) ? value.join(', ') : value;
+          }
+
+          const responseData = {
+            success: true,
+            data: {
+              status: res.statusCode,
+              statusText: res.statusMessage || '',
+              headers: respHeaders,
+              body: data,
+              contentType: respHeaders['content-type'] || '',
+              size: Buffer.byteLength(data)
+            }
+          };
+
+          console.log('API响应数据:', {
+            status: responseData.data.status,
+            contentType: responseData.data.contentType,
+            bodyLength: data.length,
+            size: responseData.data.size,
+            bodyPreview: data.substring(0, 200)
+          });
+
+          resolve(responseData);
+        });
+      });
+
+      req.on('error', (err) => {
+        console.error('HTTP请求错误:', err.message);
+        reject(new Error(`请求失败: ${err.message}`));
+      });
+
+      req.on('timeout', () => {
+        req.destroy();
+        reject(new Error(`请求超时 (${timeout/1000}秒)`));
+      });
+
+      // 发送请求体
+      if (body && ['POST', 'PUT', 'PATCH'].includes(method.toUpperCase())) {
+        req.write(typeof body === 'string' ? body : JSON.stringify(body));
+      }
+
+      req.end();
+    });
+
+  } catch (err) {
+    console.error('API请求异常:', err);
+    return { 
+      success: false, 
+      error: err.message || '请求失败',
+      stack: err.stack 
+    };
+  }
+});
+
 ipcMain.handle("language:set", async (_event, language) => {
   setLanguage(language);
   return settings;
@@ -1162,6 +1636,7 @@ ipcMain.handle("app:info", async () => ({
   appId: APP_ID,
   userData: app.getPath("userData"),
   iconPath: getAppIconPath() || "",
+  iconUrl: getAppIconUrl(),
   platform: {
     platform: process.platform,
     arch: process.arch,
@@ -1176,6 +1651,7 @@ ipcMain.handle("packager:defaults", async () => ({
   productName: "AutoWin Studio",
   appId: APP_ID,
   version: app.getVersion(),
+  icon: "app-icon.ico",
   platform: process.platform === "linux" ? "linux" : "win",
   output: "release"
 }));
@@ -1746,6 +2222,16 @@ function resolveExecutable(candidate) {
   if (where.status !== 0) return "";
   return where.stdout.split(/\r?\n/).find(Boolean) || "";
 }
+
+app.on("before-quit", async () => {
+  try {
+    const registryProxy = require("./registry-proxy");
+    if (registryProxy.getInjectionStatus().isInjected) {
+      await registryProxy.restoreSystemProxy();
+    }
+  } catch {}
+  try { await proxyServer.stopProxy(); } catch {}
+});
 
 app.on("window-all-closed", () => {
   if (recorderProcess) recorderProcess.kill();

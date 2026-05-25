@@ -1,11 +1,13 @@
-const api = window.desktopAutopilot;
+﻿const api = window.desktopAutopilot;
+const DEFAULT_APP_ICON_URL = "../../app-icon.ico";
 
 const i18n = {
   zh: {
     appName: "奥问",
-    appSubtitle: "AutoWin Studio",
+    appSubtitle: "桌面自动化与诊断工具箱",
     navHome: "首页",
     navTestTools: "TestTools",
+    navNetTools: "NetTools",
     navOpsTools: "OpstTools",
     navWorkspace: "工作台",
     navPicked: "拾取元素名称",
@@ -88,14 +90,14 @@ const i18n = {
     devTools: "开发者工具",
     playwrightSnippet: "Playwright 片段",
     browserEngineNote: "说明：Electron 可内嵌 Chromium。IE/Firefox 不能直接嵌入当前窗口，会调用本机浏览器打开，用于兼容性验证。",
-    aboutIntro: "奥问把桌面自动化测试、网络诊断、运维排障和 Linux 命令速查收在一个轻快入口里。",
+    aboutIntro: "奥问是一体化桌面自动化与诊断工具箱，把自动化测试、网络诊断、运维排障、日志分析和 Linux 命令速查收在一个轻快入口里。",
     version: "版本",
     userData: "用户数据",
     coreFeatures: "核心能力",
-    aboutFeatureDesktop: "TestTools 集成工作台、拾取元素、浏览器调试、Agent 助手、JSON、SQL、密码和代码加解密工具。",
-    aboutFeatureSandbox: "NetTools 集成 Ping、DNS、端口扫描、Traceroute、测速、监控和网络参考。",
-    aboutFeatureBrowser: "OpstTools 集成沙箱日志分析、配置文件解密、Linux 常见命令库和 Helm Chart 生成器。",
-    aboutFeatureAgent: "固定左侧导航、首页天气、主题跟随和统一工具箱搜索。",
+    aboutFeatureDesktop: "TestTools 覆盖窗口识别、元素拾取、录制编排、代码生成、浏览器调试和 Agent 辅助。",
+    aboutFeatureSandbox: "NetTools 提供 Ping、DNS、端口扫描、Traceroute、测速、网络监控、WHOIS 和网络参考。",
+    aboutFeatureBrowser: "OpstTools 聚合沙箱日志分析、配置文件解密、AI 日志分析、Linux 命令库和 Helm Chart 生成器。",
+    aboutFeatureAgent: "统一的左侧导航、顶部菜单、主题跟随、首页天气和工具箱搜索让常用工作流更集中。",
     close: "关闭",
     runDoctorFromHelp: "检查运行环境",
     startUsing: "开始使用",
@@ -214,6 +216,134 @@ const i18n = {
     command: "命令",
     realtimeData: "数据实时刷新中",
     dataUnavailable: "监控数据不可用",
+    loading: "加载中...",
+    menuEdit: "编辑",
+    menuView: "视图",
+    menuLanguage: "语言",
+    menuTheme: "主题",
+    menuHelp: "帮助",
+    undo: "撤销",
+    redo: "重做",
+    cut: "剪切",
+    paste: "粘贴",
+    selectAll: "全选",
+    resetZoom: "实际大小",
+    zoomIn: "放大",
+    zoomOut: "缩小",
+    fullscreen: "全屏",
+    chinese: "简体中文",
+    openTestTools: "打开 TestTools",
+    menuWorkspace: "工作台",
+    menuPicked: "拾取元素",
+    agentAssistant: "Agent 助手",
+    jsonToolkit: "JSON 工具箱",
+    sqlFormatter: "SQL 格式化",
+    passwordGenerator: "密码生成器",
+    codeCrypto: "代码加解密",
+    openNetTools: "打开 NetTools",
+    pingTool: "Ping 工具",
+    dnsLookup: "DNS 查询",
+    speedTest: "测网速",
+    networkMonitor: "网络监控",
+    portScan: "端口扫描",
+    openOpsTools: "打开 OpstTools",
+    linuxCommandLib: "Linux 命令库",
+    helmChartGenerator: "Helm Chart 生成器",
+    quickGuide: "快速指南",
+    featureGuide: "功能指南",
+    viewLogs: "查看日志",
+    about: "关于",
+    windowControls: "窗口控制",
+    minimize: "最小化",
+    maximizeRestore: "最大化/还原",
+    collapseSidebar: "收起侧边栏",
+    expandSidebar: "展开侧边栏",
+    serverMonitorTitle: "服务器监控",
+    serverMonitorDesc: "实时监控服务器性能、服务状态和系统资源",
+    passwordSelectType: "请至少选择一种字符类型。",
+    homeHeroDesc: "一个轻快的桌面小助手，把自动化测试、网络诊断、运维排障和 Linux 命令速查收在一起。",
+    homeEnterWorkspace: "进入工作台",
+    homeOpen: "打开",
+    homeOpenNetTools: "打开 NetTools",
+    homeWeather: "实时天气",
+    homeWeatherLocating: "定位中",
+    homeWeatherFetching: "正在获取当前位置天气",
+    homeWeatherUnavailable: "未获取",
+    homeWeatherRefreshHint: "点击刷新获取实时天气",
+    weatherUnavailable: "天气不可用",
+    weatherFailed: "获取失败",
+    weatherServiceUnavailable: "天气服务暂不可用",
+    humidity: "湿度",
+    windSpeed: "风速",
+    homeTest: "测试",
+    homeRecordInspect: "录制 / 检查",
+    homeNetwork: "网络",
+    homeOps: "运维",
+    homeTestToolsDesc: "工作台、元素拾取、浏览器调试和 Agent 助手统一收进测试工具箱。",
+    homeNetToolsDesc: "Ping、DNS、Traceroute、端口扫描、测速、RFC 文档和网络监控都在这里。",
+    homeOpsToolsDesc: "沙箱日志分析、配置文件解密和 Linux 常见命令库集中在运维工具箱。",
+    homeRuntimeStatus: "运行状态",
+    homeRuntimeDesc: "检查 Python 运行时和桌面自动化依赖，减少打包和执行前的不确定性。",
+    homeCheck: "检查",
+    serverLog: "服务日志",
+    accessLog: "访问日志",
+    logFilterPlaceholder: "过滤关键字...",
+    ipAddress: "IP地址",
+    allMethods: "全部方法",
+    statusCode: "状态码",
+    filterButton: "过滤",
+    linesShown: (total, shown) => `${total} 行 (显示 ${shown} 行)`,
+    accessRecordsEmpty: "无访问记录",
+    accessRecordsZero: "0 条记录",
+    accessLogHeader: "时间                      | IP地址         | 方法 | 路径                          | 状态 | 耗时   | User-Agent",
+    accessRecordsShown: (total, shown) => `${total} 条访问记录 (显示 ${shown} 条)`,
+    appIcon: "应用图标",
+    appIconDefault: "默认使用: app-icon.ico",
+    appIconCustom: (name) => `自定义: ${name}`,
+    appIconHint: "选择自定义图标后，安装包图标、运行时标题栏图标和关于页图标都会使用该文件。Windows 建议使用 .ico。",
+    packagerTitle: "可视化打包平台",
+    packagerDesc: "构建 Electron 桌面安装包或 Web 服务器部署包",
+    packagerTabElectron: "Electron 桌面包",
+    packagerTabWeb: "Web 服务器包",
+    packagerBasicInfo: "基本信息",
+    packagerProductName: "产品名称",
+    packagerProductNameHint: "最终生成产物文件名会包含此名称",
+    packagerAppId: "应用 ID",
+    packagerPlatform: "目标平台",
+    packagerPlatformHint: "Windows 输出安装包/便携包；Linux 输出 AppImage/deb。",
+    packagerVersion: "版本号",
+    packagerBranch: "源分支",
+    packagerBranchHint: "打包时会切换到此分支",
+    packagerOutputConfig: "输出配置",
+    packagerOutputDir: "输出目录",
+    packagerOutputDirHint: "支持相对路径或绝对路径",
+    packagerTargets: "输出产物",
+    packagerAdvanced: "高级选项",
+    packagerSkipPython: "跳过 Python 运行时准备",
+    packagerRefreshPython: "强制刷新 Python 运行时",
+    packagerWebConfig: "Web 服务器包配置",
+    packagerWebNote: "Web 服务器包会将 src/server、src/renderer、src/shared、deploy 等目录打包为 Linux x64 部署用的 tar.gz 文件。",
+    packagerStartBuild: "开始打包",
+    packagerCancelBuild: "取消打包",
+    packagerBuildLog: "构建日志",
+    packagerArtifacts: "构建产物",
+    packagerBuildFailed: "构建失败",
+    packagerBuildComplete: "构建完成",
+    packagerUnsupported: "当前运行环境不支持可视化打包，请使用 Web 服务器版。",
+    packagerSelectTarget: "请至少选择一个输出产物",
+    packagerStarting: "正在启动构建...",
+    packagerStartFailed: "启动构建失败",
+    packagerBuilding: "构建中...",
+    packagerCancelRequested: "已请求取消构建",
+    packagerCancelFailed: "取消构建失败",
+    packagerCanceled: "已取消",
+    packagerOpenUnsupported: "当前运行环境不支持打开打包产物。",
+    setupArtifact: "安装包 (setup.exe)",
+    portableArtifact: "便携包 (portable.exe)",
+    debArtifact: "Deb 包 (.deb)",
+    openArtifact: "打开",
+    monitorLoadFailed: (message) => `监控数据加载失败: ${message}`,
+    autoRefreshEveryFiveSeconds: "每 5 秒自动刷新",
     guideHtml: `
       <h3>界面入口</h3>
       <p>奥问左侧菜单固定显示：首页、TestTools、NetTools、OpstTools、日志、运行状态。左下角状态卡始终显示当前状态，不随页面切换移动。</p>
@@ -276,10 +406,11 @@ const i18n = {
     `
   },
   en: {
-    appName: "AutoWin Studio",
-    appSubtitle: "Automation and Network Toolkit",
+    appName: "奥问",
+    appSubtitle: "Desktop Automation and Diagnostics Toolkit",
     navHome: "Home",
     navTestTools: "TestTools",
+    navNetTools: "NetTools",
     navOpsTools: "OpstTools",
     navWorkspace: "Workspace",
     navPicked: "Picked Element Names",
@@ -361,15 +492,15 @@ const i18n = {
     reload: "Reload",
     devTools: "DevTools",
     playwrightSnippet: "Playwright Snippet",
-    browserEngineNote: "Electron can embed Chromium. IE/Firefox cannot be embedded here, so AutoWin Studio launches the installed browser for compatibility checks.",
-    aboutIntro: "A light workspace for desktop automation testing, network diagnostics, operations troubleshooting, and Linux command lookup.",
+    browserEngineNote: "Electron can embed Chromium. IE/Firefox cannot be embedded here, so 奥问 launches the installed browser for compatibility checks.",
+    aboutIntro: "奥问 is an integrated desktop automation and diagnostics toolkit for automated testing, network diagnostics, operations troubleshooting, log analysis, and Linux command lookup.",
     version: "Version",
     userData: "User Data",
     coreFeatures: "Core Features",
-    aboutFeatureDesktop: "TestTools combines Workspace, Pick Element, Browser Lab, Agent Kit, JSON, SQL, password, and code crypto tools.",
-    aboutFeatureSandbox: "NetTools combines Ping, DNS, port scan, Traceroute, speed test, monitoring, and references.",
-    aboutFeatureBrowser: "OpstTools combines sandbox log analysis, config decryption, the Linux command library, and the Helm Chart generator.",
-    aboutFeatureAgent: "Fixed left navigation, Home weather, theme support, and unified suite search.",
+    aboutFeatureDesktop: "TestTools covers window discovery, element picking, recording, code generation, browser debugging, and agent assistance.",
+    aboutFeatureSandbox: "NetTools provides Ping, DNS, port scanning, Traceroute, speed tests, network monitoring, WHOIS, and network references.",
+    aboutFeatureBrowser: "OpstTools brings together sandbox log analysis, config decryption, AI log analysis, the Linux command library, and Helm Chart generation.",
+    aboutFeatureAgent: "Unified side navigation, top menu, theme support, Home weather, and toolbox search keep common workflows close.",
     close: "Close",
     runDoctorFromHelp: "Check Runtime",
     navMonitorServer: "Server Monitor",
@@ -516,6 +647,108 @@ const i18n = {
     command: "Command",
     realtimeData: "Real-time data refreshing",
     dataUnavailable: "Monitoring data unavailable",
+    loading: "Loading...",
+    menuEdit: "Edit",
+    menuView: "View",
+    menuLanguage: "Language",
+    menuTheme: "Theme",
+    menuHelp: "Help",
+    undo: "Undo",
+    redo: "Redo",
+    cut: "Cut",
+    paste: "Paste",
+    selectAll: "Select All",
+    resetZoom: "Actual Size",
+    zoomIn: "Zoom In",
+    zoomOut: "Zoom Out",
+    fullscreen: "Full Screen",
+    chinese: "Simplified Chinese",
+    openTestTools: "Open TestTools",
+    menuWorkspace: "Workspace",
+    menuPicked: "Pick Element",
+    agentAssistant: "Agent Assistant",
+    jsonToolkit: "JSON Toolkit",
+    sqlFormatter: "SQL Formatter",
+    passwordGenerator: "Password Generator",
+    codeCrypto: "Code Crypto",
+    openNetTools: "Open NetTools",
+    pingTool: "Ping Tool",
+    dnsLookup: "DNS Lookup",
+    speedTest: "Speed Test",
+    networkMonitor: "Network Monitor",
+    portScan: "Port Scan",
+    openOpsTools: "Open OpstTools",
+    linuxCommandLib: "Linux Commands",
+    helmChartGenerator: "Helm Chart Generator",
+    quickGuide: "Quick Guide",
+    featureGuide: "Feature Guide",
+    viewLogs: "View Logs",
+    about: "About",
+    windowControls: "Window Controls",
+    minimize: "Minimize",
+    maximizeRestore: "Maximize / Restore",
+    collapseSidebar: "Collapse Sidebar",
+    expandSidebar: "Expand Sidebar",
+    serverMonitorTitle: "Server Monitor",
+    serverMonitorDesc: "Monitor server performance, service status, and system resources in real time",
+    passwordSelectType: "Select at least one character type.",
+    homeHeroDesc: "A lightweight desktop assistant that brings automated testing, network diagnostics, operations troubleshooting, and Linux command lookup together.",
+    homeEnterWorkspace: "Enter Workspace",
+    homeOpen: "Open",
+    homeOpenNetTools: "Open NetTools",
+    homeWeather: "Live Weather",
+    homeWeatherLocating: "Locating",
+    homeWeatherFetching: "Fetching local weather",
+    homeWeatherUnavailable: "Unavailable",
+    homeWeatherRefreshHint: "Click refresh to get live weather",
+    weatherUnavailable: "Weather unavailable",
+    weatherFailed: "Fetch failed",
+    weatherServiceUnavailable: "Weather service unavailable",
+    humidity: "Humidity",
+    windSpeed: "Wind",
+    homeTest: "Testing",
+    homeRecordInspect: "Record / Inspect",
+    homeNetwork: "Network",
+    homeOps: "Ops",
+    homeTestToolsDesc: "Workspace, element picking, browser debugging, and Agent Assistant live together in the testing toolbox.",
+    homeNetToolsDesc: "Ping, DNS, Traceroute, port scanning, speed tests, RFC docs, and network monitoring are all here.",
+    homeOpsToolsDesc: "Sandbox log analysis, config decryption, and common Linux commands are grouped in the operations toolbox.",
+    homeRuntimeStatus: "Runtime Status",
+    homeRuntimeDesc: "Check Python runtime and desktop automation dependencies before packaging or execution.",
+    homeCheck: "Check",
+    serverLog: "Server Log",
+    accessLog: "Access Log",
+    logFilterPlaceholder: "Filter keywords...",
+    ipAddress: "IP Address",
+    allMethods: "All Methods",
+    statusCode: "Status",
+    filterButton: "Filter",
+    linesShown: (total, shown) => `${total} lines (${shown} shown)`,
+    accessRecordsEmpty: "No access records",
+    accessRecordsZero: "0 records",
+    accessLogHeader: "Time                      | IP Address     | Method | Path                          | Status | Cost   | User-Agent",
+    accessRecordsShown: (total, shown) => `${total} access records (${shown} shown)`,
+    appIcon: "App Icon",
+    appIconDefault: "Default: app-icon.ico",
+    appIconCustom: (name) => `Custom: ${name}`,
+    appIconHint: "After selecting a custom icon, installer icons, runtime title-bar icon, and About icon will all use it. .ico is recommended on Windows.",
+    packagerBuildFailed: "Build failed",
+    packagerBuildComplete: "Build complete",
+    packagerUnsupported: "The current runtime does not support visual packaging. Use the web server edition.",
+    packagerSelectTarget: "Select at least one artifact target",
+    packagerStarting: "Starting build...",
+    packagerStartFailed: "Failed to start build",
+    packagerBuilding: "Building...",
+    packagerCancelRequested: "Cancel requested",
+    packagerCancelFailed: "Failed to cancel build",
+    packagerCanceled: "Canceled",
+    packagerOpenUnsupported: "The current runtime cannot open build artifacts.",
+    setupArtifact: "Setup (setup.exe)",
+    portableArtifact: "Portable (portable.exe)",
+    debArtifact: "Deb package (.deb)",
+    openArtifact: "Open",
+    monitorLoadFailed: (message) => `Failed to load monitoring data: ${message}`,
+    autoRefreshEveryFiveSeconds: "Auto refreshes every 5 seconds",
     guideHtml: `
       <h3>Navigation</h3>
       <p>The left sidebar is fixed and ordered as Home, TestTools, NetTools, OpstTools, Logs, and Status. The status card stays pinned at the lower-left corner.</p>
@@ -582,6 +815,7 @@ const i18n = {
 const state = {
   language: "zh",
   theme: "system",
+  sidebarCollapsed: false,
   appInfo: null,
   windows: [],
   target: null,
@@ -631,11 +865,105 @@ const state = {
       iv: "1234567890abcdef",
       output: "",
       error: ""
+    },
+    regexToolkit: {
+      pattern: "",
+      text: "",
+      flags: "g",
+      error: "",
+      matches: []
+    },
+    timestampConverter: {
+      tsInput: "1779582801830",
+      tsUnit: "ms",
+      tsOutput: "",
+      dtInput: "",
+      dtOutput: ""
+    },
+    apiClient: {
+      method: "GET",
+      url: "",
+      activeTab: "params",
+      params: [],
+      headers: [{ key: "Accept", value: "*/*", enabled: true }],
+      bodyType: "none",
+      bodyRaw: "",
+      formData: [],
+      authType: "none",
+      authToken: "",
+      authUser: "",
+      authPass: "",
+      cookies: [],
+      preScript: "",
+      postScript: "",
+      settings: { timeout: 30000, followRedirects: true, sslVerify: true },
+      validateResponse: false,
+      response: null,
+      sending: false,
+      history: []
+    },
+    requestMonitor: {
+      running: false,
+      port: 9898,
+      flows: [],
+      selectedFlowId: null,
+      detailTab: "request",
+      filterProtocol: "all",
+      filterStatus: "all",
+      filterProcess: "all",
+      searchQuery: "",
+      exportFormat: "har",
+      autoCapture: false,
+      mitm: true,
+      caInstalled: false,
+    },
+    routeManager: {
+      activeTab: "table",
+      routes: [],
+      interfaces: [],
+      selectedRoute: null,
+      traceResult: [],
+      traceTarget: "",
+      isTracing: false,
+      isAdmin: null,
+      adminCheckTime: 0,
+      logs: [],
+      filters: {
+        destination: "",
+        gateway: "",
+        interface: "",
+        type: "all"
+      },
+      editingRoute: null,
+      showAddForm: false,
+      sortField: "metric",
+      sortOrder: "asc",
+      isLoading: false,
+      proxyMonitor: {
+        systemProxy: null,
+        proxySoftware: [],
+        suspiciousProcesses: [],
+        listeningPorts: [],
+        fullReport: null,
+        isLoading: false,
+        lastScanTime: null
+      }
     }
   },
   opsTools: {
     active: "dashboard",
     search: "",
+    aiLogAnalyzer: {
+      selectedFile: null,
+      fileName: '',
+      userProblem: '',
+      isAnalyzing: false,
+      progress: 0,
+      progressText: '',
+      result: null,
+      environment: null,
+      history: []
+    },
     linux: { search: "", letter: "全部", types: [], page: 1, selected: "ls", pageSize: 10 },
     helm: {
       chartName: "my-app",
@@ -693,6 +1021,7 @@ const state = {
     startTime: 0,
     elapsedTimer: null,
     unsubscribeBuildLog: null,
+    iconPreviewUrl: "",
     artifactsOutputDir: "",
     artifacts: []
   },
@@ -717,6 +1046,8 @@ const els = {
   recordingDot: document.querySelector("#recordingDot"),
   statusTitle: document.querySelector("#statusTitle"),
   statusText: document.querySelector("#statusText"),
+  globalSidebar: document.querySelector("#globalSidebar"),
+  sidebarToggle: document.querySelector("#sidebarToggle"),
   targetSummary: document.querySelector("#targetSummary"),
   addAssert: document.querySelector("#addAssert"),
   addWait: document.querySelector("#addWait"),
@@ -760,6 +1091,9 @@ const els = {
   debugWebview: document.querySelector("#debugWebview"),
   playwrightSnippet: document.querySelector("#playwrightSnippet"),
   copyPlaywright: document.querySelector("#copyPlaywright"),
+  appFavicon: document.querySelector("#appFavicon"),
+  appTitleIcon: document.querySelector("#appTitleIcon"),
+  aboutAppIcon: document.querySelector("#aboutAppIcon"),
   aboutVersion: document.querySelector("#aboutVersion"),
   aboutAppId: document.querySelector("#aboutAppId"),
   pickedList: document.querySelector("#pickedList"),
@@ -789,6 +1123,7 @@ const els = {
   homeWeatherMeta: document.querySelector("#homeWeatherMeta"),
   homeWeatherCard: document.querySelector("#homeWeatherCard"),
   testtoolsApp: document.querySelector("#testtoolsApp"),
+  nettoolsApp: document.querySelector("#nettoolsApp"),
   opstoolsApp: document.querySelector("#opstoolsApp"),
   packagerTabElectron: document.querySelector("#packagerTabElectron"),
   packagerTabWeb: document.querySelector("#packagerTabWeb"),
@@ -799,6 +1134,9 @@ const els = {
   pkgPlatform: document.querySelector("#pkgPlatform"),
   pkgVersion: document.querySelector("#pkgVersion"),
   pkgBranch: document.querySelector("#pkgBranch"),
+  pkgIconFile: document.querySelector("#pkgIconFile"),
+  pkgIconPreviewImg: document.querySelector("#pkgIconPreviewImg"),
+  pkgIconPreviewText: document.querySelector("#pkgIconPreviewText"),
   pkgOutputDir: document.querySelector("#pkgOutputDir"),
   pkgTargetSetup: document.querySelector("#pkgTargetSetup"),
   pkgTargetPortable: document.querySelector("#pkgTargetPortable"),
@@ -831,23 +1169,36 @@ const suiteIcons = {
   sandboxLogs: `<path d="M5 4h14v16H5z"></path><path d="M8 8h8M8 12h8M8 16h5"></path>`,
   configDecrypt: `<path d="M7 11V8a5 5 0 0 1 10 0v3"></path><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M12 15v2"></path>`,
   linux: `<rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m7 10 3 2-3 2M12 15h5"></path>`,
-  helm: `<path d="M5 7h14l-2 12H7L5 7Z"></path><path d="M8 7V5h8v2"></path><path d="M9 11h6M10 15h4"></path>`
+  helm: `<path d="M5 7h14l-2 12H7L5 7Z"></path><path d="M8 7V5h8v2"></path><path d="M9 11h6M10 15h4"></path>`,
+  proxyMonitor: `<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18" opacity=".4"/><circle cx="12" cy="12" r="3"/><path d="m10 8 1.5-3M14 8l-1.5-3" stroke="currentColor"/>`,
+  apiClient: `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/><path d="M6 11V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v6" opacity=".35"/>`,
+  routeManager: `<circle cx="6" cy="19" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="5" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 6.5a8.5 8.5 0 0 1-4.1 7.2L9 14l-2 3m9-11.5A8.5 8.5 0 0 0 15 10.5L13 14l2 3"/>`,
+  "chevron-left": `<path d="m15 18-6-6 6-6"></path>`,
+  "chevron-right": `<path d="m9 18 6-6-6-6"></path>`,
+  clock: `<circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline>`,
+  regex: `<path d="M4 12h16M8 8v8M16 8v8M7 7l10 10M17 7 7 17"></path>`
 };
 
 const testTools = [
-  { id: "workspace", title: "工作台", view: "workspace", icon: "workspace", tag: "录制编排", desc: "检查目标窗口、编排动作步骤并生成 Python 自动化脚本。" },
-  { id: "picked", title: "拾取元素", view: "picked", icon: "picked", tag: "元素识别", desc: "像开发者工具一样拾取控件信息，不污染录制步骤。" },
-  { id: "browser", title: "浏览器调试", view: "browser", icon: "browser", tag: "兼容验证", desc: "内嵌 Chromium 调试页面，也可外部启动 IE/Chrome/Firefox。" },
-  { id: "agent", title: "Agent 助手", view: "agent", icon: "agent", tag: "提示词", desc: "导出面向 Claude Code 等 agent 的脚本上下文和提示词。" },
-  { id: "json", title: "JSON 工具箱", icon: "json", tag: "数据处理", desc: "格式化、压缩、转义、树形查看、JSON 比对，以及 XML/CSV/Go/C# 转换。" },
-  { id: "sql", title: "SQL 格式化", icon: "sql", tag: "SQL", desc: "美化、压缩 SQL 语句，并支持关键字大写。" },
-  { id: "password", title: "密码生成器", icon: "password", tag: "安全", desc: "按长度、字符集和数量生成安全随机密码。" },
-  { id: "crypto", title: "代码加解密", icon: "crypto", tag: "编码加密", desc: "支持 Base64、URL、Hex、XOR、AES-CBC、AES-GCM 和 SHA-256。" }
+  { id: "workspace", title: "工作台", view: "workspace", icon: "workspace", tag: "自动化", group: "桌面自动化", desc: "检查目标窗口、编排动作步骤并生成 Python 自动化脚本。" },
+  { id: "picked", title: "拾取元素", view: "picked", icon: "picked", tag: "元素识别", group: "桌面自动化", desc: "像开发者工具一样拾取控件信息，不污染录制步骤。" },
+  { id: "browser", title: "浏览器调试", view: "browser", icon: "browser", tag: "兼容验证", group: "桌面自动化", desc: "内嵌 Chromium 调试页面，也可外部启动 IE/Chrome/Firefox。" },
+  { id: "agent", title: "Agent 助手", view: "agent", icon: "agent", tag: "提示词", group: "桌面自动化", desc: "导出面向 Claude Code 等 agent 的脚本上下文和提示词。" },
+  { id: "json", title: "JSON 工具箱", icon: "json", tag: "数据处理", group: "数据处理", desc: "格式化、压缩、转义、树形查看、JSON 比对，以及 XML/CSV/Go/C# 转换。" },
+  { id: "sql", title: "SQL 格式化", icon: "sql", tag: "SQL", group: "数据处理", desc: "美化、压缩 SQL 语句，并支持关键字大写。" },
+  { id: "regexToolkit", title: "正则表达式测试", icon: "regex", tag: "文本处理", group: "文本处理", desc: "实时正则匹配测试，高亮显示匹配结果，内置常用正则模板。" },
+  { id: "timestampConverter", title: "时间戳转换", icon: "clock", tag: "时间处理", group: "文本处理", desc: "Unix时间戳与日期时间双向转换，支持秒级和毫秒级格式识别。" },
+  { id: "password", title: "密码生成器", icon: "password", tag: "安全", group: "安全工具", desc: "按长度、字符集和数量生成安全随机密码。" },
+  { id: "crypto", title: "代码加解密", icon: "crypto", tag: "编码加密", group: "安全工具", desc: "支持 Base64、URL、Hex、XOR、AES-CBC、AES-GCM 和 SHA-256。" },
+  { id: "requestMonitor", title: "请求监控", icon: "requestMonitor", tag: "网络抓包", group: "网络工具", desc: "捕获并分析所有经过代理的HTTP/HTTPS网络请求，支持MITM解密。" },
+  { id: "apiClient", title: "API 请求", icon: "apiClient", tag: "接口调试", group: "网络工具", desc: "类似 Postman 的 API 请求发送工具，支持 RESTful 接口调试与响应查看。" },
+  { id: "routeManager", title: "路由管理", icon: "routeManager", tag: "网络路由", group: "网络工具", desc: "查询、编辑和管理 Windows 系统路由表，支持路径追踪和可视化展示。" }
 ];
 
 const opsTools = [
   { id: "sandboxLogs", title: "沙箱日志分析", view: "sandboxLogs", icon: "sandboxLogs", tag: "日志诊断", desc: "解析 Windows 沙箱关键流程节点，快速定位启动、策略和退出问题。" },
   { id: "configDecrypt", title: "配置文件解密", view: "configDecrypt", icon: "configDecrypt", tag: "配置排障", desc: "解密 local.conf、SpaceData、sdp 等客户端配置与缓存文件。" },
+  { id: "aiLogAnalyzer", title: "AI日志分析", view: "aiLogAnalyzer", icon: "aiLogAnalyzer", tag: "智能分析", desc: "通过 Claude Code 对日志文件进行智能化分析，自动识别错误模式和提供解决方案。" },
   { id: "linux", title: "Linux 常见命令", icon: "linux", tag: "命令速查", desc: "按首字母浏览 Linux 常用命令，查看参数、示例和 yum/apt 安装方式。" },
   { id: "helm", title: "Helm Chart 生成器", icon: "helm", tag: "K8s 交付", desc: "通过表单生成 Chart.yaml、values.yaml 和常用 Kubernetes 模板。" }
 ];
@@ -970,6 +1321,949 @@ function t(key, ...args) {
   return typeof value === "function" ? value(...args) : value;
 }
 
+const looseStaticTranslations = {
+  "网络工程师工具箱": "Network Engineer Toolkit",
+  "服务正常运行": "Services running",
+  "系统状态": "System Status",
+  "搜索工具...": "Search tools...",
+  "网络工程师工具箱 · 智能测速 · 健康诊断": "Network Engineer Toolkit · Smart Speed Test · Health Diagnosis",
+  "下载 MB/s": "Download MB/s",
+  "上传 MB/s": "Upload MB/s",
+  "开始智能测速": "Start Smart Speed Test",
+  "重新测速": "Retest",
+  "公网IP": "Public IP",
+  "运营商": "ISP",
+  "延迟": "Latency",
+  "一键检测下载/上传速度、延迟、抖动": "One-click download/upload, latency, and jitter check",
+  "全部工具": "All Tools",
+  "快速入口": "Quick Links",
+  "启动 →": "Launch ->",
+  "基础工具": "Basic Tools",
+  "诊断工具": "Diagnostic Tools",
+  "配置工具": "Config Tools",
+  "监控工具": "Monitoring Tools",
+  "快速参考": "Quick Reference",
+  "诊断调试": "Diagnostics",
+  "核心功能": "Core",
+  "查询工具": "Lookup",
+  "计算工具": "Calculator",
+  "知识库": "Knowledge Base",
+  "参考手册": "Reference",
+  "测试工具": "Testing",
+  "网络参考": "Network Reference",
+  "IP子网计算器": "IP Subnet Calculator",
+  "公/私网IP判断": "Public/Private IP Check",
+  "子网划分工具": "Subnet Planner",
+  "MAC查询": "MAC Lookup",
+  "Ping工具": "Ping Tool",
+  "DNS查询": "DNS Lookup",
+  "端口扫描": "Port Scan",
+  "配置生成器": "Config Generator",
+  "智能测速": "Smart Speed Test",
+  "网络健康诊断": "Network Health Diagnosis",
+  "WHOIS域名查询": "WHOIS Domain Lookup",
+  "IP归属地查询": "IP Geolocation",
+  "IP计算器": "IP Calculator",
+  "IP知识库": "IP Knowledge Base",
+  "常用端口列表": "Common Ports",
+  "HTTP状态码": "HTTP Status Codes",
+  "正则表达式测试": "Regex Tester",
+  "DNS大全": "DNS Directory",
+  "计算IP地址、子网掩码、广播地址等网络参数": "Calculate IP address, subnet mask, broadcast address, and other network parameters",
+  "判断IP属于公网还是私网，展示RFC 1918私网范围与特殊地址": "Check whether an IP is public or private and show RFC 1918 and special ranges",
+  "快速划分子网，生成子网分配表": "Split subnets quickly and generate an allocation table",
+  "查询MAC地址厂商信息和OUI数据库": "Look up MAC vendor and OUI information",
+  "测试网络连通性和延迟，实时流式输出": "Test connectivity and latency with real-time streaming output",
+  "可视化追踪数据包路由路径": "Visualize packet route paths",
+  "查询A、AAAA、CNAME、MX等8种记录类型": "Query A, AAAA, CNAME, MX, and other record types",
+  "扫描开放端口和运行中的服务": "Scan open ports and running services",
+  "生成路由器、交换机常用配置模板": "Generate common router and switch configuration templates",
+  "实时监控网络状态和流量": "Monitor network status and traffic in real time",
+  "SVG仪表盘动画，多节点选择，下载/上传/延迟/抖动/ISP检测": "SVG gauge animation, multi-node selection, download/upload/latency/jitter/ISP checks",
+  "8站连通性批量检测，智能评分圆环，问题定位报告": "Batch connectivity checks, smart score ring, and troubleshooting report",
+  "域名注册信息查询，隐私保护检测，状态码告警": "Query domain registration, privacy protection, and status warnings",
+  "查询IP地址的地理位置、运营商、时区等详细信息": "Query IP geolocation, ISP, timezone, and details",
+  "换算IP整数、二进制、反向解析和地址类型": "Convert IP integer, binary, reverse lookup, and address type",
+  "IP地址体系、子网划分方法、RFC标准文档三大知识库": "IP addressing, subnetting, and RFC reference knowledge bases",
+  "36个常用网络端口速查": "Quick reference for 36 common network ports",
+  "HTTP响应状态码完整参考手册": "Complete HTTP response status reference",
+  "实时匹配测试，内置常用模板": "Real-time matching with built-in templates",
+  "全国DNS服务器地址速查表，支持点击复制和平台设置教程": "DNS server directory with copy and platform setup guides",
+  "命令速查": "Command Lookup",
+  "K8s 交付": "K8s Delivery",
+  "Linux 常见命令": "Common Linux Commands",
+  "AI日志分析": "AI Log Analysis",
+  "智能分析": "Intelligent Analysis",
+  "日志诊断": "Log Diagnostics",
+  "配置排障": "Config Troubleshooting",
+  "按首字母浏览 Linux 常用命令，查看参数、示例和 yum/apt 安装方式。": "Browse common Linux commands by initial letter with options, examples, and yum/apt install commands.",
+  "通过表单生成 Chart.yaml、values.yaml 和常用 Kubernetes 模板。": "Generate Chart.yaml, values.yaml, and common Kubernetes templates from a form.",
+  "解析 Windows 沙箱关键流程节点，快速定位启动、策略和退出问题。": "Parse key Windows sandbox flow nodes and quickly locate startup, policy, and exit issues.",
+  "解密 local.conf、SpaceData、sdp 等客户端配置与缓存文件。": "Decrypt client config and cache files such as local.conf, SpaceData, and sdp.",
+  "通过 Claude Code 对日志文件进行智能化分析，自动识别错误模式和提供解决方案。": "Use Claude Code to analyze log files, identify error patterns, and suggest solutions.",
+  "打开": "Open",
+  "全部": "All",
+  "上一页": "Previous",
+  "下一页": "Next",
+  "没有匹配的命令。": "No matching commands.",
+  "命令列表": "Command List",
+  "命令类型": "Command Type",
+  "可单选或多选": "Single or multi-select",
+  "筛选后按首字母排序，右侧字母用于快速跳转": "Filtered results are sorted by initial letter; use the rail on the right for quick jumps",
+  "参数、示例与安装": "Options, Examples, and Install",
+  "软件包": "Package",
+  "常用参数": "Common Options",
+  "示例": "Examples"
+};
+
+const looseAdditionalTranslations = {
+  "打开 →": "Open ->",
+  "自动化测试工具箱": "Automation Testing Toolkit",
+  "自动化测试工具箱 · 智能测速 · 健康诊断": "Automation Testing Toolkit · Smart Speed Test · Health Diagnosis",
+  "桌面自动化": "Desktop Automation",
+  "自动化": "Automation",
+  "元素识别": "Element Recognition",
+  "兼容验证": "Compatibility",
+  "提示词": "Prompt",
+  "数据处理": "Data Processing",
+  "文本处理": "Text Processing",
+  "时间处理": "Time Processing",
+  "安全工具": "Security Tools",
+  "安全": "Security",
+  "编码加密": "Encoding / Crypto",
+  "网络工具": "Network Tools",
+  "网络抓包": "Traffic Capture",
+  "接口调试": "API Debugging",
+  "网络路由": "Network Routing",
+  "其他": "Other",
+  "测试套件": "Test Suite",
+  "自动化 / JSON / SQL / 安全": "Automation / JSON / SQL / Security",
+  "浏览器 / Agent / JSON / SQL": "Browser / Agent / JSON / SQL",
+  "搜索测试工具...": "Search testing tools...",
+  "当前工具为本地前端处理，数据不会离开应用": "This tool runs locally in the frontend; data stays in the app",
+  "桌面自动化、数据处理、SQL、安全工具集中到一个入口。": "Desktop automation, data processing, SQL, and security tools in one place.",
+  "工具数量": "Tool Count",
+  "纯前端工具": "Frontend-only Tools",
+  "目标窗口": "Target Window",
+  "Linux 暂缓": "Linux deferred",
+  "没有匹配的测试工具。": "No matching testing tools.",
+  "快捷入口": "Quick Links",
+  "检查目标窗口、编排动作步骤并生成 Python 自动化脚本。": "Inspect target windows, arrange action steps, and generate Python automation scripts.",
+  "像开发者工具一样拾取控件信息，不污染录制步骤。": "Pick control details like DevTools without adding actions to the recording.",
+  "内嵌 Chromium 调试页面，也可外部启动 IE/Chrome/Firefox。": "Debug pages in embedded Chromium, or launch IE/Chrome/Firefox externally.",
+  "导出面向 Claude Code 等 agent 的脚本上下文和提示词。": "Export script context and prompts for agents such as Claude Code.",
+  "格式化、压缩、转义、树形查看、JSON 比对，以及 XML/CSV/Go/C# 转换。": "Format, minify, escape, browse trees, compare JSON, and convert XML/CSV/Go/C#.",
+  "美化、压缩 SQL 语句，并支持关键字大写。": "Format and minify SQL with optional keyword uppercasing.",
+  "实时正则匹配测试，高亮显示匹配结果，内置常用正则模板。": "Test regular expressions in real time with highlights and built-in templates.",
+  "Unix时间戳与日期时间双向转换，支持秒级和毫秒级格式识别。": "Convert Unix timestamps and date-time values with second/millisecond detection.",
+  "按长度、字符集和数量生成安全随机密码。": "Generate secure random passwords by length, character set, and count.",
+  "捕获并分析所有经过代理的HTTP/HTTPS网络请求，支持MITM解密。": "Capture and analyze HTTP/HTTPS traffic through the proxy with MITM decryption.",
+  "类似 Postman 的 API 请求发送工具，支持 RESTful 接口调试与响应查看。": "Postman-like API request sender for REST debugging and response inspection.",
+  "查询、编辑和管理 Windows 系统路由表，支持路径追踪和可视化展示。": "Query, edit, and manage the Windows routing table with route tracing and visualization.",
+  "格式化 / 压缩": "Format / Minify",
+  "可视化树": "Visual Tree",
+  "JSON 比对": "JSON Diff",
+  "JSON 转换": "JSON Convert",
+  "格式化、压缩、转义、树形查看、差异比对和结构转换都在同一个页面完成。": "Format, minify, escape, browse trees, diff, and convert structures on one page.",
+  "JSON 输入": "JSON Input",
+  "处理结果": "Result",
+  "点击左侧操作按钮生成结果。": "Use the action buttons on the left to generate a result.",
+  "美化": "Format",
+  "压缩": "Minify",
+  "转义": "Escape",
+  "反转义": "Unescape",
+  "刷新树形视图": "Refresh Tree View",
+  "左侧 JSON": "Left JSON",
+  "右侧 JSON": "Right JSON",
+  "开始比对": "Compare",
+  "两段 JSON 内容一致。": "The two JSON documents are identical.",
+  "转换类型": "Conversion Type",
+  "转换": "Convert",
+  "复制结果": "Copy Result",
+  "输入": "Input",
+  "转换结果": "Conversion Result",
+  "选择转换类型后点击转换。": "Choose a conversion type, then click Convert.",
+  "关键字大写": "Uppercase Keywords",
+  "美化 SQL": "Format SQL",
+  "压缩 SQL": "Minify SQL",
+  "SQL 输入": "SQL Input",
+  "输出": "Output",
+  "点击美化或压缩生成 SQL。": "Click Format or Minify to generate SQL.",
+  "使用浏览器安全随机数生成密码，支持自定义长度、数量和字符规则。": "Generate passwords using browser secure randomness with custom length, count, and rules.",
+  "长度": "Length",
+  "数量": "Count",
+  "小写字母": "Lowercase",
+  "大写字母": "Uppercase",
+  "数字": "Numbers",
+  "特殊符号": "Symbols",
+  "排除相似字符": "Exclude Similar Characters",
+  "生成密码": "Generate Passwords",
+  "复制全部": "Copy All",
+  "点击“生成密码”创建结果。": "Click Generate Passwords to create results.",
+  "常见编码、摘要和对称加密工具，AES 支持向量输入。": "Common encoding, digest, and symmetric encryption tools. AES supports IV input.",
+  "规则": "Rule",
+  "操作": "Operation",
+  "加密 / 编码": "Encrypt / Encode",
+  "解密 / 解码": "Decrypt / Decode",
+  "IV / 向量": "IV / Vector",
+  "生成摘要": "Generate Digest",
+  "执行": "Run",
+  "错误": "Error",
+  "点击执行生成结果。": "Click Run to generate a result.",
+  "正则表达式": "Regular Expression",
+  "输入正则表达式...": "Enter a regular expression...",
+  "测试文本": "Test Text",
+  "输入或粘贴要匹配的文本...": "Enter or paste text to match...",
+  "等待输入测试文本...": "Waiting for test text...",
+  "常用正则模板": "Common Regex Templates",
+  "使用模板": "Use Template",
+  "时间戳转换": "Timestamp Converter",
+  "时间戳 → 日期": "Timestamp -> Date",
+  "日期 → 时间戳": "Date -> Timestamp",
+  "输入 Unix 时间戳...": "Enter a Unix timestamp...",
+  "选择或输入日期时间...": "Select or enter date-time...",
+  "输入时间戳后点击转换": "Enter a timestamp, then click Convert",
+  "选择日期后点击转换": "Choose a date, then click Convert",
+  "当前时间戳(秒):": "Current Timestamp (s):",
+  "当前时间戳(毫秒):": "Current Timestamp (ms):",
+  "无效的时间戳": "Invalid timestamp",
+  "超出有效范围": "Out of valid range",
+  "原始": "Raw",
+  "无法解析的日期格式，请使用 YYYY-MM-DD HH:mm:ss 格式": "Unable to parse date. Use YYYY-MM-DD HH:mm:ss.",
+  "值不同": "Value changed",
+  "右侧新增": "Added on right",
+  "右侧缺失": "Missing on right",
+  "前置操作": "Pre-request",
+  "后置操作": "Post-response",
+  "设置": "Settings",
+  "API 请求": "API Request",
+  "构造并发送 HTTP 请求，查看完整响应数据。": "Build and send HTTP requests, then inspect the full response.",
+  "HTTP 方法": "HTTP Method",
+  "输入请求 URL，例如 https://api.example.com/getUsers": "Enter request URL, e.g. https://api.example.com/getUsers",
+  "发送中...": "Sending...",
+  "发送": "Send",
+  "保存": "Save",
+  "参数名": "Parameter Name",
+  "参数值": "Parameter Value",
+  "说明": "Description",
+  "删除": "Delete",
+  "+ 添加参数": "+ Add Parameter",
+  "请求体内容...": "Request body...",
+  "+ 添加字段": "+ Add Field",
+  "Header 名称": "Header Name",
+  "Header 值": "Header Value",
+  "+ 添加 Header": "+ Add Header",
+  "Cookie 名称": "Cookie Name",
+  "Cookie 值": "Cookie Value",
+  "+ 添加 Cookie": "+ Add Cookie",
+  "输入 Bearer Token": "Enter Bearer Token",
+  "用户名": "Username",
+  "密码": "Password",
+  "在发送请求前执行的 JavaScript 脚本。可用于动态修改请求参数、Headers 等。": "JavaScript executed before sending the request. Use it to modify parameters, headers, and more.",
+  "在收到响应后执行的 JavaScript 测试脚本。可使用 pm.response 访问响应数据。": "JavaScript test script executed after the response. Use pm.response to access response data.",
+  "请求超时 (ms)": "Request Timeout (ms)",
+  "跟随重定向": "Follow Redirects",
+  "验证 SSL 证书": "Verify SSL Certificate",
+  "返回响应": "Response",
+  "校验响应": "Validate Response",
+  "点击\"发送\"获取响应": "Click \"Send\" to get a response",
+  "点击\"发送\"按钮获取返回结果": "Click \"Send\" to get the response",
+  "响应头": "Response Headers",
+  "响应体为空": "Response body is empty",
+  "在线": "Online",
+  "离线": "Offline",
+  "请求代理": "Request Proxy",
+  "未启用": "Disabled",
+  "清空历史": "Clear History",
+  "回收站": "Recycle Bin",
+  "监控中": "Monitoring",
+  "端口": "Port",
+  "启动": "Start",
+  "开始": "Start",
+  "抓包": "Capture",
+  "安装证书": "Install Certificate",
+  "证书已安装": "Certificate Installed",
+  "系统代理已设置为": "System proxy is set to",
+  "所有HTTP/HTTPS流量正在被捕获。": "All HTTP/HTTPS traffic is being captured.",
+  "HTTPS解密已启用。": "HTTPS decryption is enabled.",
+  "开启HTTPS开关以解密TLS流量。": "Turn on HTTPS to decrypt TLS traffic.",
+  "点击": "Click",
+  "开关自动设置系统代理，或手动配置代理为": "to set the system proxy automatically, or manually set the proxy to",
+  "错误": "Error",
+  "全部进程": "All Processes",
+  "按URL或方法过滤...": "Filter by URL or method...",
+  "条显示": "shown",
+  "条总计": "total",
+  "导出": "Export",
+  "选择请求查看详情": "Select a request to view details",
+  "等待请求中...": "Waiting for requests...",
+  "启动监控以捕获流量": "Start monitoring to capture traffic",
+  "方法": "Method",
+  "状态": "Status",
+  "大小": "Size",
+  "耗时": "Time",
+  "请求": "Request",
+  "响应": "Response",
+  "详细": "Details",
+  "请求行": "Request Line",
+  "请求头": "Request Headers",
+  "无请求头": "No request headers",
+  "请求体": "Request Body",
+  "无请求体": "No request body",
+  "状态行": "Status Line",
+  "无响应头": "No response headers",
+  "响应体": "Response Body",
+  "无响应体": "No response body",
+  "进程名称": "Process Name",
+  "请求时间": "Request Time",
+  "本地地址": "Local Address",
+  "目标地址": "Remote Address",
+  "协议": "Protocol",
+  "状态码": "Status Code",
+  "连接中": "Connecting",
+  "等待中": "Waiting",
+  "总耗时": "Total Time",
+  "传输大小": "Transfer Size",
+  "内容类型": "Content Type",
+  "DNS查询": "DNS Lookup",
+  "TCP连接": "TCP Connection",
+  "TLS握手": "TLS Handshake",
+  "服务器处理 (TTFB)": "Server Processing (TTFB)",
+  "内容传输": "Content Transfer",
+  "总计": "Total",
+  "网络路由管理": "Network Route Management",
+  "查询、编辑和管理 Windows 系统路由表": "Query, edit, and manage the Windows system routing table",
+  "路由表": "Route Table",
+  "网卡信息": "Network Interfaces",
+  "路径追踪": "Route Trace",
+  "路由编辑": "Route Editor",
+  "代理监测": "Proxy Monitor",
+  "操作日志": "Operation Logs",
+  "正在加载路由表...": "Loading route table...",
+  "暂无路由数据": "No route data",
+  "刷新路由表": "Refresh Route Table",
+  "搜索目标地址...": "Search destination...",
+  "搜索网关...": "Search gateway...",
+  "全部类型": "All Types",
+  "默认路由": "Default Route",
+  "主机路由": "Host Route",
+  "子网路由": "Subnet Route",
+  "本地回环": "Local Loopback",
+  "目标网络 ↕": "Destination ↕",
+  "子网掩码 ↕": "Subnet Mask ↕",
+  "网关 ↕": "Gateway ↕",
+  "接口": "Interface",
+  "跃点数 ↕": "Metric ↕",
+  "类型": "Type",
+  "详情": "Details",
+  "查看详情": "View Details",
+  "正在加载网卡信息...": "Loading network interfaces...",
+  "暂无网卡信息": "No network interface info",
+  "刷新网卡信息": "Refresh Network Interfaces",
+  "MAC地址:": "MAC Address:",
+  "IPv4地址:": "IPv4 Address:",
+  "子网掩码:": "Subnet Mask:",
+  "默认网关:": "Default Gateway:",
+  "DNS服务器:": "DNS Server:",
+  "已启用": "Enabled",
+  "已禁用": "Disabled",
+  "目标IP或域名:": "Target IP or Domain:",
+  "开始追踪": "Start Trace",
+  "追踪中...": "Tracing...",
+  "清空结果": "Clear Results",
+  "请求超时": "Request Timeout",
+  "权限状态:": "Permission Status:",
+  "未检测": "Not checked",
+  "已获取管理员权限": "Administrator permission granted",
+  "无管理员权限": "No administrator permission",
+  "检查权限": "Check Permission",
+  "路由编辑操作需要管理员权限。请以管理员身份运行应用程序。": "Route editing requires administrator permission. Run the app as administrator.",
+  "编辑现有路由": "Edit Existing Route",
+  "添加新路由": "Add New Route",
+  "目标网络 *:": "Destination *:",
+  "网关地址 *:": "Gateway *:",
+  "跃点数:": "Metric:",
+  "添加路由": "Add Route",
+  "请先加载路由表": "Load the route table first",
+  "选择要编辑的路由": "Select a route to edit",
+  "新目标网络:": "New Destination:",
+  "新子网掩码:": "New Subnet Mask:",
+  "新网关:": "New Gateway:",
+  "新跃点数:": "New Metric:",
+  "保存修改": "Save Changes",
+  "删除此路由": "Delete This Route",
+  "本地代理监测": "Local Proxy Monitor",
+  "全面检测系统代理设置、第三方代理软件运行状态及网络端口监听情况": "Check system proxy settings, third-party proxy software, and listening network ports.",
+  "扫描中...": "Scanning...",
+  "全面扫描": "Full Scan",
+  "系统代理": "System Proxy",
+  "进程检测": "Process Scan",
+  "上次扫描": "Last Scan",
+  "系统级代理配置": "System Proxy Configuration",
+  "点击\"系统代理\"按钮检测系统代理配置": "Click \"System Proxy\" to check system proxy configuration",
+  "第三方代理软件": "Third-party Proxy Software",
+  "未检测到已知代理软件": "No known proxy software detected",
+  "支持": "Supports",
+  "可疑进程": "Suspicious Processes",
+  "未发现可疑代理进程": "No suspicious proxy processes found",
+  "代理端口监听": "Proxy Port Listeners",
+  "未检测到常见代理端口监听": "No common proxy listening ports detected",
+  "监控端口": "Monitored ports",
+  "正在分析系统代理状态...": "Analyzing system proxy status...",
+  "代理状态:": "Proxy Status:",
+  "已开启": "Enabled",
+  "未开启": "Disabled",
+  "代理类型:": "Proxy Type:",
+  "检测数量:": "Detected Count:",
+  "风险等级:": "Risk Level:",
+  "低": "Low",
+  "中": "Medium",
+  "高": "High",
+  "HTTP代理:": "HTTP Proxy:",
+  "HTTPS代理:": "HTTPS Proxy:",
+  "FTP代理:": "FTP Proxy:",
+  "SOCKS代理:": "SOCKS Proxy:",
+  "PAC地址:": "PAC URL:",
+  "例外列表:": "Bypass List:",
+  "自动检测:": "Auto Detect:",
+  "系统代理当前未启用": "System proxy is currently disabled",
+  "如需使用代理，请在系统设置中手动配置或通过第三方软件自动设置": "To use a proxy, configure it in system settings or through third-party software.",
+  "预期端口:": "Expected Ports:",
+  "无固定端口": "No fixed port",
+  "相关进程:": "Related Processes:",
+  "运行中": "Running",
+  "进程名": "Process Name",
+  "内存占用": "Memory",
+  "常见代理端口": "Common Proxy Ports",
+  "其他可能端口": "Other Possible Ports",
+  "监听地址": "Listen Address",
+  "代理端口": "Proxy Port",
+  "暂无操作日志": "No operation logs",
+  "执行路由编辑操作后，日志将显示在这里": "Logs will appear here after route edits.",
+  "时间": "Time",
+  "操作类型": "Operation Type",
+  "用户": "User",
+  "成功": "Success",
+  "失败": "Failed",
+  "路由详情": "Route Details",
+  "目标网络:": "Destination:",
+  "网关:": "Gateway:",
+  "路由类型:": "Route Type:",
+  "追踪到此网关": "Trace to This Gateway",
+  "编辑此路由": "Edit This Route",
+  "运维排障工具箱": "Operations Troubleshooting Toolkit",
+  "运维套件": "Ops Suite",
+  "搜索 Linux 命令、参数或示例...": "Search Linux commands, options, or examples...",
+  "修改表单后实时生成 Helm Chart...": "Edit the form to generate Helm Chart in real time...",
+  "搜索运维工具...": "Search operations tools...",
+  "把排障、解密和 Linux 命令速查放在同一个运维入口。": "Troubleshooting, decryption, and Linux command lookup in one operations entry.",
+  "内置模块": "Built-in Modules",
+  "支持包管理": "Package Managers",
+  "常用工具": "Common Tools",
+  "没有匹配的运维工具。": "No matching operations tools.",
+  "返回首页": "Back Home",
+  "模型:": "Model:",
+  "日志分析技能:": "Log Analysis Skill:",
+  "已安装": "Installed",
+  "未安装": "Not Installed",
+  "已配置": "Configured",
+  "未配置": "Not Configured",
+  "使用指引": "Guide",
+  "历史记录": "History",
+  "上传日志": "Upload Log",
+  "移除文件": "Remove File",
+  "点击或拖拽日志文件到此处": "Click or drag a log file here",
+  "支持 .log .txt .zip .json 格式": "Supports .log .txt .zip .json",
+  "问题现象": "Problem",
+  "请描述遇到的问题，例如：客户端无法连接，提示隧道建立失败": "Describe the issue, e.g. the client cannot connect and reports tunnel setup failure.",
+  "分析中...": "Analyzing...",
+  "开始分析": "Start Analysis",
+  "停止分析": "Stop Analysis",
+  "正在准备...": "Preparing...",
+  "分析结果": "Analysis Result",
+  "分析结果将在这里显示...": "Analysis results will appear here...",
+  "问题概述": "Summary",
+  "错误类型": "Error Types",
+  "关键错误详情": "Critical Error Details",
+  "未知错误": "Unknown Error",
+  "信息:": "Info:",
+  "解决方案:": "Solution:",
+  "根本原因": "Root Cause",
+  "建议": "Recommendations",
+  "受影响组件": "Affected Components",
+  "后续步骤": "Next Steps",
+  "Helm Chart 生成器": "Helm Chart Generator",
+  "支持导入 YAML、生成多环境 values，并调用本机 helm 做 lint/template/package。": "Import YAML, generate multi-environment values, and run local helm lint/template/package.",
+  "基础信息": "Basic Info",
+  "Chart 名称": "Chart Name",
+  "命名空间": "Namespace",
+  "Chart 版本": "Chart Version",
+  "App 版本": "App Version",
+  "描述": "Description",
+  "镜像与工作负载": "Image and Workload",
+  "镜像地址": "Image Repository",
+  "镜像 Tag": "Image Tag",
+  "拉取策略": "Pull Policy",
+  "镜像凭据": "Image Pull Secrets",
+  "多个用英文逗号分隔": "Separate multiple values with commas",
+  "副本数": "Replicas",
+  "容器端口": "Container Port",
+  "生成 Service": "Generate Service",
+  "生成 Ingress": "Generate Ingress",
+  "Service 类型": "Service Type",
+  "Service 端口": "Service Port",
+  "Ingress 域名": "Ingress Host",
+  "Ingress 路径": "Ingress Path",
+  "配置、安全与弹性": "Config, Security, and Resilience",
+  "生成 ConfigMap": "Generate ConfigMap",
+  "生成 Secret": "Generate Secret",
+  "资源限制": "Resource Limits",
+  "健康检查": "Health Checks",
+  "环境变量 / ConfigMap": "Environment / ConfigMap",
+  "KEY=value，每行一个": "KEY=value, one per line",
+  "Secret 数据": "Secret Data",
+  "探针路径": "Probe Path",
+  "HPA 最小副本": "HPA Min Replicas",
+  "HPA 最大副本": "HPA Max Replicas",
+  "HPA CPU 目标%": "HPA CPU Target %",
+  "Chart 文件": "Chart Files",
+  "个文件，纯前端实时生成": "files, generated in the frontend",
+  "复制当前文件": "Copy Current File",
+  "下载当前文件": "Download Current File",
+  "环境配置": "Environment Config",
+  "环境命名空间": "Environment Namespace",
+  "环境镜像 Tag": "Environment Image Tag",
+  "环境副本数": "Environment Replicas",
+  "环境域名": "Environment Domain",
+  "多环境 values 已关闭，helm lint/template 将只使用默认 values.yaml。": "Multi-environment values are disabled. helm lint/template will use the default values.yaml only.",
+  "第二期能力": "Phase 2 Features",
+  "导入已有 YAML": "Import Existing YAML",
+  "模板变量化程度": "Template Variable Level",
+  "低：直接 YAML，少量变量": "Low: direct YAML with few variables",
+  "中：标准 Helm values": "Medium: standard Helm values",
+  "高：标准模板 + PDB": "High: standard templates + PDB",
+  "生成 values-dev/test/prod.yaml": "Generate values-dev/test/prod.yaml",
+  "运行中": "Running",
+  "通过": "Passed",
+  "Helm 校验": "Helm Validation",
+  "错误定位": "Error Hints",
+  "产物": "Artifacts",
+  "YAML 导入": "YAML Import",
+  "已按常见字段提取镜像、副本、端口、Ingress 和环境变量，可继续微调后生成 Chart。": "Extracted image, replicas, ports, Ingress, and environment variables from common fields. You can fine-tune and generate the Chart.",
+  "正在调用本机 helm...": "Calling local helm...",
+  "支持类型筛选、搜索、右侧首字母跳转、分页和命令详情。": "Supports type filters, search, right-side initial navigation, pagination, and command details.",
+  "文件操作": "File Operations",
+  "系统管理": "System Management",
+  "开发工具": "Developer Tools",
+  "包管理": "Package Management",
+  "数据库": "Database",
+  "日志文本": "Logs / Text",
+  "权限安全": "Permissions / Security",
+  "已停止": "Stopped",
+  "不支持的文件格式！请上传 .log/.txt/.zip/.json/.xml/.csv 文件": "Unsupported file format. Upload a .log/.txt/.zip/.json/.xml/.csv file.",
+  "无法获取文件路径，请使用\"点击选择文件\"方式上传": "Unable to get the file path. Use \"click to select file\" to upload.",
+  "无法自动定位文件，请使用\"点击选择文件\"方式手动选择": "Unable to locate the file automatically. Use \"click to select file\" manually.",
+  "文件选择功能不可用": "File selection is unavailable.",
+  "选择文件失败": "Failed to select file",
+  "请先选择日志文件": "Select a log file first.",
+  "分析失败": "Analysis failed",
+  "分析完成": "Analysis complete",
+  "正在初始化...": "Initializing...",
+  "暂无历史记录": "No history records.",
+  "代理功能需要桌面版应用": "Proxy features require the desktop app.",
+  "启动代理失败": "Failed to start proxy",
+  "注入系统代理失败": "Failed to inject system proxy",
+  "HTTPS解密需要先安装CA证书。\n请点击「安装证书」按钮将CA根证书安装到系统信任列表。": "Install the CA certificate before enabling HTTPS decryption.\nClick \"Install Certificate\" to add the CA root certificate to the system trust store.",
+  "设置MITM失败": "Failed to set MITM",
+  "CA证书安装需要桌面版应用": "CA certificate installation requires the desktop app.",
+  "是否将 AutoWin Studio 代理CA根证书安装到系统信任列表？\n\n这是解密HTTPS流量所必需的。\n可能需要管理员权限。": "Install the AutoWin Studio proxy CA root certificate into the system trust store?\n\nThis is required to decrypt HTTPS traffic.\nAdministrator permission may be required.",
+  "CA证书安装成功！": "CA certificate installed successfully.",
+  "安装失败": "Installation failed",
+  "安装错误": "Installation error",
+  "API请求功能不可用": "API request feature is unavailable.",
+  "请求失败": "Request failed",
+  "JSON → CSV 需要对象或对象数组。": "JSON -> CSV requires an object or an array of objects.",
+  "Hex 长度必须为偶数。": "Hex length must be even.",
+  "XOR 需要输入 Key。": "XOR requires a key.",
+  "JSON 解析失败": "JSON parse failed",
+  "左侧 JSON 解析失败": "Left JSON parse failed",
+  "右侧 JSON 解析失败": "Right JSON parse failed",
+  "邮箱地址": "Email Address",
+  "手机号（中国）": "Mobile Number (China)",
+  "IP 地址（IPv4）": "IP Address (IPv4)",
+  "身份证号": "Chinese ID Number",
+  "日期（YYYY-MM-DD）": "Date (YYYY-MM-DD)",
+  "中文字符": "Chinese Characters",
+  "等待开始 Ping...": "Waiting to start Ping...",
+  "点击计算生成子网分配表。": "Click Calculate to generate the subnet allocation table.",
+  "输入域名并选择记录类型后开始查询。": "Enter a domain and choose a record type to query.",
+  "默认扫描内置36个常用端口，也支持自定义端口范围。": "By default, scans the built-in 36 common ports. Custom ranges are also supported.",
+  "输入目标主机后开始追踪路由路径。": "Enter a target host to trace the route path.",
+  "测速中...": "Speed testing...",
+  "待测速": "Ready to test",
+  "开始测速": "Start Speed Test",
+  "完成": "Complete",
+  "完成于": "Completed at",
+  "选择节点开始测速": "Choose a node to start the speed test",
+  "连接节点中...": "Connecting to node...",
+  "下载测试中...": "Testing download...",
+  "上传测试中...": "Testing upload...",
+  "请输入合法IPv4地址。": "Enter a valid IPv4 address.",
+  "CIDR前缀必须在0-32之间。": "CIDR prefix must be between 0 and 32.",
+  "子网位数过大，CIDR不能超过/32。": "Subnet bits are too large. CIDR cannot exceed /32.",
+  "一次最多生成512个子网。": "At most 512 subnets can be generated at once.",
+  "请输入12位十六进制MAC地址。": "Enter a 12-digit hexadecimal MAC address.",
+  "Ping启动失败": "Failed to start Ping",
+  "Ping执行失败": "Ping failed",
+  "DNS查询失败": "DNS query failed",
+  "正在连接测速节点...": "Connecting to speed test node...",
+  "测速失败": "Speed test failed",
+  "请输入IP地址": "Enter an IP address.",
+  "判断失败": "Check failed",
+  "查询失败": "Query failed",
+  "智能测速引擎不可用，请使用基础测速工具": "Smart speed test engine is unavailable. Use the basic speed test tool.",
+  "请输入域名": "Enter a domain.",
+  "API不可用": "API unavailable",
+  "全面扫描失败": "Full scan failed",
+  "检测系统代理失败": "System proxy check failed",
+  "检测代理进程失败": "Proxy process scan failed",
+  "检测端口监听失败": "Port listener scan failed",
+  "加载路由表失败": "Failed to load route table",
+  "加载网卡信息失败": "Failed to load network interfaces",
+  "请输入目标IP地址或域名": "Enter a target IP address or domain.",
+  "路径追踪失败": "Route trace failed",
+  "检查管理员权限失败": "Failed to check administrator permission",
+  "请填写所有必填字段（目标网络、子网掩码、网关）": "Fill in all required fields: destination, subnet mask, and gateway.",
+  "请填写所有必填字段": "Fill in all required fields.",
+  "添加路由失败": "Failed to add route",
+  "路由添加成功": "Route added successfully",
+  "修改路由失败": "Failed to modify route",
+  "路由修改成功": "Route modified successfully",
+  "请先选择要删除的路由": "Select a route to delete first.",
+  "删除路由失败": "Failed to delete route",
+  "路由删除成功": "Route deleted successfully",
+  "加载操作日志失败": "Failed to load operation logs",
+  "无法解析域名": "Unable to resolve domain",
+  "选择文件失败": "Failed to select file",
+  "历史分析记录": "Analysis History",
+  "条": "items",
+  "代码已复制到剪贴板": "code copied to clipboard"
+};
+
+const looseSegmentTranslations = [
+  ["自动化测试工具箱", "Automation Testing Toolkit"],
+  ["网络工程师工具箱", "Network Engineer Toolkit"],
+  ["运维排障工具箱", "Operations Troubleshooting Toolkit"],
+  ["桌面自动化", "Desktop Automation"],
+  ["数据处理", "Data Processing"],
+  ["文本处理", "Text Processing"],
+  ["安全工具", "Security Tools"],
+  ["网络工具", "Network Tools"],
+  ["网络路由", "Network Routing"],
+  ["接口调试", "API Debugging"],
+  ["网络抓包", "Traffic Capture"],
+  ["元素识别", "Element Recognition"],
+  ["兼容验证", "Compatibility"],
+  ["时间处理", "Time Processing"],
+  ["编码加密", "Encoding / Crypto"],
+  ["运行环境", "Runtime"],
+  ["配置文件", "Config File"],
+  ["沙箱日志", "Sandbox Logs"],
+  ["日志分析", "Log Analysis"],
+  ["路径追踪", "Route Trace"],
+  ["系统代理", "System Proxy"],
+  ["代理软件", "Proxy Software"],
+  ["可疑进程", "Suspicious Processes"],
+  ["端口监听", "Port Listeners"],
+  ["路由详情", "Route Details"],
+  ["路由", "Route"],
+  ["操作日志", "Operation Logs"],
+  ["管理员权限", "Administrator Permission"],
+  ["子网掩码", "Subnet Mask"],
+  ["目标网络", "Destination"],
+  ["默认网关", "Default Gateway"],
+  ["网络接口", "Network Interface"],
+  ["命令列表", "Command List"],
+  ["命令类型", "Command Type"],
+  ["常用参数", "Common Options"],
+  ["常用工具", "Common Tools"],
+  ["快捷入口", "Quick Links"],
+  ["全部工具", "All Tools"],
+  ["全部类型", "All Types"],
+  ["全部进程", "All Processes"],
+  ["返回首页", "Back Home"],
+  ["检查权限", "Check Permission"],
+  ["开始分析", "Start Analysis"],
+  ["停止分析", "Stop Analysis"],
+  ["开始追踪", "Start Trace"],
+  ["清空结果", "Clear Results"],
+  ["刷新日志", "Refresh Logs"],
+  ["刷新路由表", "Refresh Route Table"],
+  ["刷新网卡信息", "Refresh Interfaces"],
+  ["全面扫描", "Full Scan"],
+  ["进程检测", "Process Scan"],
+  ["端口扫描", "Port Scan"],
+  ["完成于", "Completed at"],
+  ["待测速", "Ready to test"],
+  ["开始测速", "Start Speed Test"],
+  ["测速中", "Speed testing"],
+  ["选择节点开始测速", "Choose a node to start the speed test"],
+  ["系统状态", "System Status"],
+  ["服务正常运行", "Services Running"],
+  ["搜索工具", "Search Tools"],
+  ["搜索测试工具", "Search Testing Tools"],
+  ["搜索运维工具", "Search Ops Tools"],
+  ["没有匹配", "No matching"],
+  ["正在加载", "Loading"],
+  ["正在分析", "Analyzing"],
+  ["正在追踪", "Tracing"],
+  ["正在准备", "Preparing"],
+  ["扫描中", "Scanning"],
+  ["查询中", "Querying"],
+  ["分析中", "Analyzing"],
+  ["运行中", "Running"],
+  ["已停止", "Stopped"],
+  ["已开启", "Enabled"],
+  ["未开启", "Disabled"],
+  ["已启用", "Enabled"],
+  ["未启用", "Disabled"],
+  ["已安装", "Installed"],
+  ["未安装", "Not Installed"],
+  ["已配置", "Configured"],
+  ["未配置", "Not Configured"],
+  ["未设置", "Not Set"],
+  ["未检测", "Not Checked"],
+  ["未发现", "Not Found"],
+  ["未选择", "Not Selected"],
+  ["未命中", "Not Hit"],
+  ["未知错误", "Unknown Error"],
+  ["未知", "Unknown"],
+  ["失败", "Failed"],
+  ["成功", "Success"],
+  ["通过", "Passed"],
+  ["错误", "Error"],
+  ["警告", "Warning"],
+  ["信息", "Info"],
+  ["详情", "Details"],
+  ["操作", "Actions"],
+  ["状态", "Status"],
+  ["类型", "Type"],
+  ["名称", "Name"],
+  ["地址", "Address"],
+  ["端口", "Port"],
+  ["网关", "Gateway"],
+  ["接口", "Interface"],
+  ["跃点", "Metric"],
+  ["用户", "User"],
+  ["时间", "Time"],
+  ["方法", "Method"],
+  ["协议", "Protocol"],
+  ["大小", "Size"],
+  ["耗时", "Time"],
+  ["总计", "Total"],
+  ["总主机数", "Total Hosts"],
+  ["可用主机数", "Usable Hosts"],
+  ["网络地址", "Network Address"],
+  ["广播地址", "Broadcast Address"],
+  ["可用范围", "Usable Range"],
+  ["主机数", "Hosts"],
+  ["公网IP", "Public IP"],
+  ["运营商", "ISP"],
+  ["延迟", "Latency"],
+  ["下载", "Download"],
+  ["上传", "Upload"],
+  ["复制", "Copy"],
+  ["保存", "Save"],
+  ["删除", "Delete"],
+  ["取消", "Cancel"],
+  ["清空", "Clear"],
+  ["刷新", "Refresh"],
+  ["打开", "Open"],
+  ["启动", "Start"],
+  ["开始", "Start"],
+  ["选择", "Select"],
+  ["切换到", "Switch to"],
+  ["填入", "Enter"],
+  ["运行", "Run"],
+  ["重启服务", "restart the service"],
+  ["刷新DNS缓存", "flush the DNS cache"],
+  ["按钮", "button"],
+  ["标签页", "tab"],
+  ["备用", "alternate"],
+  ["首选", "preferred"],
+  ["保存", "Save"],
+  ["退出", "Exit"],
+  ["验证", "Verify"],
+  ["停止", "Stop"],
+  ["查询", "Query"],
+  ["计算", "Calculate"],
+  ["生成", "Generate"],
+  ["转换", "Convert"],
+  ["输入", "Input"],
+  ["输出", "Output"],
+  ["结果", "Result"],
+  ["说明", "Description"],
+  ["设置", "Settings"],
+  ["首页", "Home"],
+  ["全部", "All"],
+  ["其他", "Other"],
+  ["个", ""],
+  ["条", "items"]
+].sort((left, right) => right[0].length - left[0].length);
+
+let looseReverseTranslations = null;
+let looseLocalizationObserver = null;
+let looseLocalizationActive = false;
+
+function buildLooseTranslationMap() {
+  const map = new Map([...Object.entries(looseStaticTranslations), ...Object.entries(looseAdditionalTranslations)]);
+  Object.keys(i18n.zh).forEach((key) => {
+    const zh = i18n.zh[key];
+    const en = i18n.en[key];
+    if (typeof zh === "string" && typeof en === "string" && zh !== en) map.set(zh, en);
+  });
+  return map;
+}
+
+function looseTranslationMap() {
+  const map = buildLooseTranslationMap();
+  if (state.language === "en") return map;
+  if (!looseReverseTranslations || looseReverseTranslations.size !== map.size) {
+    looseReverseTranslations = new Map(Array.from(map.entries()).map(([zh, en]) => [en, zh]));
+  }
+  return looseReverseTranslations;
+}
+
+function translateLooseText(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return text;
+  const leading = String(text).match(/^\s*/)?.[0] || "";
+  const trailing = String(text).match(/\s*$/)?.[0] || "";
+  const map = looseTranslationMap();
+  let translated = map.get(trimmed);
+  if (!translated && state.language === "en") {
+    translated = trimmed
+      .replace(/^共 (\d+) 个工具$/, "$1 tools")
+      .replace(/^(\d+) 个工具$/, "$1 tools")
+      .replace(/^共 (\d+) 条 \/ 总计 (\d+) 条$/, "$1 of $2 rows")
+      .replace(/^共 (\d+) 个网络接口$/, "$1 network interfaces")
+      .replace(/^共 (\d+) 条操作记录$/, "$1 operation records")
+      .replace(/^命令列表 (\d+) 条$/, "Command List $1 items")
+      .replace(/^(\d+) 个子网$/, "$1 subnets")
+      .replace(/^(\d+) 条记录$/, "$1 records")
+      .replace(/^(\d+) 条显示$/, "$1 shown")
+      .replace(/^(\d+) 条总计$/, "$1 total")
+      .replace(/^匹配数量：(\d+)$/, "Matches: $1")
+      .replace(/^路由路径 \((\d+) 跳\)$/, "Route path ($1 hops)")
+      .replace(/^常见代理端口 \((\d+)\)$/, "Common proxy ports ($1)")
+      .replace(/^其他可能端口 \((\d+)\)$/, "Other possible ports ($1)")
+      .replace(/^检测到 (\d+) 个可能与代理相关的可疑进程$/, "$1 suspicious proxy-related processes detected")
+      .replace(/^历史记录 \((\d+)\)$/, "History ($1)")
+      .replace(/^回收站 \((\d+)\)$/, "Recycle Bin ($1)")
+      .replace(/^已导入：(.+)$/, "Imported: $1")
+      .replace(/^确定要删除路由 (.+) → (.+) 吗？$/, "Delete route $1 -> $2?")
+      .replace(/^产物：(.+)$/, "Artifacts: $1");
+  }
+  if (!translated && state.language === "en") {
+    translated = translateTextBySegments(trimmed);
+  }
+  return translated && translated !== trimmed ? `${leading}${translated}${trailing}` : text;
+}
+
+function translateTextBySegments(text) {
+  if (!/[\u4e00-\u9fff]/.test(text)) return "";
+  let translated = text;
+  for (const [zh, en] of looseSegmentTranslations) {
+    translated = translated.split(zh).join(en);
+  }
+  translated = translated
+    .replace(/（/g, " (")
+    .replace(/）/g, ")")
+    .replace(/：/g, ": ")
+    .replace(/，/g, ", ")
+    .replace(/。/g, ".")
+    .replace(/；/g, "; ")
+    .replace(/、/g, ", ")
+    .replace(/→/g, "->")
+    .replace(/\s+/g, " ")
+    .trim();
+  return translated !== text ? translated : "";
+}
+
+function uiText(text) {
+  return translateLooseText(text);
+}
+
+function uiError(prefix, detail = "") {
+  const message = detail ? uiText(detail) : "";
+  return message ? `${uiText(prefix)}: ${message}` : uiText(prefix);
+}
+
+function uiLocale() {
+  return state.language === "en" ? "en-US" : "zh-CN";
+}
+
+function shouldSkipLooseLocalization(node) {
+  const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  if (!element) return true;
+  return Boolean(element.closest("script,style,textarea,pre,code,#logOutput,#codeOutput,#sandboxRawLog,#configDecryptOutput,.nt-terminal,.helm-preview"));
+}
+
+function localizeRenderedContent(root = document.body) {
+  if (!root || looseLocalizationActive) return;
+  looseLocalizationActive = true;
+  try {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) textNodes.push(walker.currentNode);
+    textNodes.forEach((node) => {
+      if (shouldSkipLooseLocalization(node)) return;
+      const translated = translateLooseText(node.nodeValue);
+      if (translated !== node.nodeValue) node.nodeValue = translated;
+    });
+    const attrNodes = root.querySelectorAll?.("[placeholder], [title], [aria-label]") || [];
+    attrNodes.forEach((node) => {
+      ["placeholder", "title", "aria-label"].forEach((attrName) => {
+        if (!node.hasAttribute(attrName)) return;
+        const value = node.getAttribute(attrName);
+        const translated = translateLooseText(value);
+        if (translated !== value) node.setAttribute(attrName, translated);
+      });
+    });
+  } finally {
+    looseLocalizationActive = false;
+  }
+}
+
+function installLooseLocalizationObserver() {
+  if (looseLocalizationObserver || !document.body) return;
+  looseLocalizationObserver = new MutationObserver((mutations) => {
+    if (state.language !== "en" || looseLocalizationActive) return;
+    const roots = new Set();
+    mutations.forEach((mutation) => {
+      if (mutation.type === "childList") {
+        mutation.addedNodes.forEach((node) => {
+          if (node.nodeType === Node.ELEMENT_NODE) roots.add(node);
+          else if (node.parentElement) roots.add(node.parentElement);
+        });
+      } else if (mutation.type === "characterData" && mutation.target.parentElement) {
+        roots.add(mutation.target.parentElement);
+      } else if (mutation.type === "attributes" && mutation.target.nodeType === Node.ELEMENT_NODE) {
+        roots.add(mutation.target);
+      }
+    });
+    if (!roots.size) return;
+    requestAnimationFrame(() => roots.forEach((root) => localizeRenderedContent(root)));
+  });
+  looseLocalizationObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["placeholder", "title", "aria-label"]
+  });
+}
+
 function platformState() {
   return state.appInfo?.platform || {};
 }
@@ -1003,12 +2297,27 @@ function applyLanguage(language) {
   document.title = t("appName");
 
   document.querySelectorAll("[data-i18n]").forEach((node) => {
-    node.textContent = t(node.dataset.i18n);
+    const text = t(node.dataset.i18n);
+    const label = node.querySelector?.(".nav-label");
+    if (label) {
+      label.textContent = text;
+      node.title = text;
+      node.setAttribute("aria-label", text);
+      return;
+    }
+    node.textContent = text;
   });
   document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
     node.placeholder = t(node.dataset.i18nPlaceholder);
   });
+  document.querySelectorAll("[data-i18n-title]").forEach((node) => {
+    node.title = t(node.dataset.i18nTitle);
+  });
+  document.querySelectorAll("[data-i18n-aria-label]").forEach((node) => {
+    node.setAttribute("aria-label", t(node.dataset.i18nAriaLabel));
+  });
 
+  window.dispatchEvent(new CustomEvent("autowin:language-change", { detail: { language: state.language } }));
   els.recordToggle.textContent = state.recording ? t("stop") : t("record");
   renderStatus();
   activeTargetFromSelect();
@@ -1022,8 +2331,13 @@ function applyLanguage(language) {
   renderLicense();
   if (document.querySelector("#testtoolsView")?.classList.contains("active")) renderTestTools();
   if (document.querySelector("#opstoolsView")?.classList.contains("active")) renderOpsTools();
+  if (document.querySelector("#nettoolsView")?.classList.contains("active")) localizeRenderedContent(els.nettoolsApp);
+  if (document.querySelector("#doctorView")?.classList.contains("active")) refreshMonitor();
+  if (document.querySelector("#monitorServerView")?.classList.contains("active")) refreshServerMonitor();
   if (document.querySelector("#packagerView")?.classList.contains("active")) renderPackagerUi();
+  renderHomeWeather();
   applyLicenseGate();
+  localizeRenderedContent(document.body);
 }
 
 function applyTheme(theme) {
@@ -1034,6 +2348,20 @@ function applyTheme(theme) {
 function closeAppMenus() {
   document.querySelectorAll(".app-menu-popover.open").forEach((panel) => panel.classList.remove("open"));
   document.querySelectorAll(".app-menu-title.active").forEach((button) => button.classList.remove("active"));
+}
+
+function applySidebarCollapsed() {
+  const sb = els.globalSidebar;
+  const btn = els.sidebarToggle;
+  if (!sb || !btn) return;
+  const c = state.sidebarCollapsed;
+  sb.classList.toggle("collapsed", c);
+  btn.title = c ? t("expandSidebar") : t("collapseSidebar");
+  btn.setAttribute("aria-label", btn.title);
+  btn.setAttribute("aria-expanded", String(!c));
+  btn.innerHTML = c
+    ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"></path></svg>`
+    : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"></path></svg>`;
 }
 
 function openNetToolsFromMenu(toolId = "dashboard") {
@@ -1075,8 +2403,290 @@ function openOpsToolsFromMenu(value = "dashboard") {
     }
     return;
   }
-  state.opsTools.active = ["linux", "helm"].includes(value) ? value : "dashboard";
+  state.opsTools.active = ["linux", "helm", "aiLogAnalyzer"].includes(value) ? value : "dashboard";
   switchView("opstools");
+  
+  if (value === "aiLogAnalyzer") {
+    checkAiLogAnalyzerEnvironment();
+  }
+}
+
+async function checkAiLogAnalyzerEnvironment() {
+  try {
+    const result = await api.logAnalyzerCheckEnvironment();
+    if (result.success) {
+      state.opsTools.aiLogAnalyzer.environment = result.data;
+      renderOpsTools();
+    }
+  } catch (error) {
+    console.error('检查环境失败:', error);
+  }
+}
+
+async function handleAiLogAnalyzerAction(action, event) {
+  const ai = state.opsTools.aiLogAnalyzer;
+
+  switch (action) {
+    case 'backHome':
+      openOpsToolsFromMenu('dashboard');
+      break;
+
+    case 'selectFile':
+      selectLogFile();
+      break;
+
+    case 'removeFile':
+      ai.selectedFile = null;
+      ai.fileName = '';
+      renderOpsTools();
+      break;
+
+    case 'startAnalysis':
+      await startLogAnalysis();
+      break;
+
+    case 'stopAnalysis':
+      await stopLogAnalysis();
+      break;
+
+    case 'showGuide':
+      showAiLogAnalyzerGuide();
+      break;
+
+    case 'showHistory':
+      showAiLogAnalyzerHistory();
+      break;
+  }
+}
+
+function selectLogFile() {
+  if (!api.logAnalyzerSelectFile) {
+    alert(uiText('文件选择功能不可用'));
+    return;
+  }
+  
+  api.logAnalyzerSelectFile().then(result => {
+    if (result.success && result.data && !result.canceled) {
+      state.opsTools.aiLogAnalyzer.selectedFile = result.data.path;
+      state.opsTools.aiLogAnalyzer.fileName = result.data.name;
+      renderOpsTools();
+    }
+  }).catch(error => {
+    console.error('选择文件失败:', error);
+    alert(uiError('选择文件失败', error.message));
+  });
+}
+
+function setupDragAndDrop() {
+  const dropZone = document.querySelector('.ala-drop-zone');
+  if (!dropZone) return;
+
+  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, preventDefaults, false);
+  });
+
+  function preventDefaults(e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  ['dragenter', 'dragover'].forEach(eventName => {
+    dropZone.addEventListener(eventName, () => {
+      dropZone.classList.add('drag-over');
+    }, false);
+  });
+
+  ['dragleave', 'drop'].forEach(eventName => {
+    dropZone.addEventListener(eventName, () => {
+      dropZone.classList.remove('drag-over');
+    }, false);
+  });
+
+  dropZone.addEventListener('drop', (e) => {
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      handleDroppedFile(files[0]);
+    }
+  }, false);
+}
+
+function handleDroppedFile(file) {
+  const validExtensions = ['.log', '.txt', '.zip', '.json', '.xml', '.csv'];
+  const fileName = file.name.toLowerCase();
+  const isValidFile = validExtensions.some(ext => fileName.endsWith(ext));
+  
+  if (!isValidFile) {
+    alert(uiText('不支持的文件格式！请上传 .log/.txt/.zip/.json/.xml/.csv 文件'));
+    return;
+  }
+
+  if (file.path) {
+    // Electron环境可以直接获取路径
+    state.opsTools.aiLogAnalyzer.selectedFile = file.path;
+    state.opsTools.aiLogAnalyzer.fileName = file.name;
+    renderOpsTools();
+  } else if (api.logAnalyzerGetFilePath) {
+    // 无法直接获取路径，尝试通过主进程查找
+    api.logAnalyzerGetFilePath(file.name).then(result => {
+      if (result.success && result.data) {
+        state.opsTools.aiLogAnalyzer.selectedFile = result.data.path;
+        state.opsTools.aiLogAnalyzer.fileName = result.data.name;
+        renderOpsTools();
+      } else {
+        alert(uiText(result.message || '无法获取文件路径，请使用"点击选择文件"方式上传'));
+      }
+    }).catch(error => {
+      console.error('获取文件路径失败:', error);
+      alert(uiText('无法自动定位文件，请使用"点击选择文件"方式手动选择'));
+    });
+  } else {
+    alert(uiText('无法获取文件路径，请使用"点击选择文件"方式上传'));
+  }
+}
+
+async function startLogAnalysis() {
+  const ai = state.opsTools.aiLogAnalyzer;
+  
+  if (!ai.selectedFile) {
+    alert(uiText('请先选择日志文件'));
+    return;
+  }
+
+  ai.isAnalyzing = true;
+  ai.progress = 0;
+  ai.progressText = uiText('正在初始化...');
+  ai.result = null;
+  renderOpsTools();
+
+  try {
+    let progressInterval = setInterval(() => {
+      if (ai.isAnalyzing && ai.progress < 90) {
+        ai.progress += Math.random() * 5;
+        renderOpsTools();
+      }
+    }, 500);
+
+    const result = await api.logAnalyzerStartAnalysis(ai.selectedFile, ai.userProblem);
+    
+    clearInterval(progressInterval);
+    
+    if (result.success) {
+      ai.result = result.data;
+      ai.progress = 100;
+      ai.progressText = uiText('分析完成');
+      
+      if (!ai.history.find(h => h.id === result.data.id)) {
+        ai.history.unshift(result.data);
+        if (ai.history.length > 20) ai.history.pop();
+      }
+    } else {
+      throw new Error(uiText(result.error || '分析失败'));
+    }
+  } catch (error) {
+    console.error('日志分析错误:', error);
+    alert(uiError('分析失败', error.message));
+    ai.result = {
+      error: error.message,
+      timestamp: new Date().toISOString()
+    };
+  } finally {
+    ai.isAnalyzing = false;
+    renderOpsTools();
+  }
+}
+
+async function stopLogAnalysis() {
+  try {
+    await api.logAnalyzerStopAnalysis();
+    state.opsTools.aiLogAnalyzer.isAnalyzing = false;
+    state.opsTools.aiLogAnalyzer.progress = 0;
+    state.opsTools.aiLogAnalyzer.progressText = uiText('已停止');
+    renderOpsTools();
+  } catch (error) {
+    console.error('停止分析失败:', error);
+  }
+}
+
+function showAiLogAnalyzerGuide() {
+  const guide = state.language === "en" ? `
+# AI Log Analysis - Guide
+
+## What It Does
+AI Log Analysis calls the locally installed Claude Code CLI to inspect log files, identify error patterns, and suggest likely fixes.
+
+## Requirements
+1. Claude Code CLI installed, for example: npm install -g @anthropic-ai/claude-code
+2. Anthropic API key configured through ANTHROPIC_API_KEY or Claude Code config.
+3. Node.js 18 or later.
+
+## Workflow
+1. Upload or drag in a .log/.txt/.zip/.json file.
+2. Optionally describe the problem.
+3. Click Start Analysis and wait for the report.
+4. Review summary, root cause, critical errors, and recommendations.
+  ` : `
+# AI日志分析 - 使用指引
+
+## 📋 功能说明
+AI日志分析功能通过调用本地安装的Claude Code，对日志文件进行智能化分析，自动识别错误模式、异常信息和潜在问题。
+
+## 🔧 环境要求
+1. **Claude Code**: 需要安装Anthropic的Claude Code CLI工具
+   - 安装命令: \`npm install -g @anthropic-ai/claude-code\`
+   - 或访问: https://claude.ai/download
+
+2. **API密钥**: 需要配置Anthropic API密钥
+   - 环境变量: ANTHROPIC_API_KEY
+   - 或在Claude Code配置中设置
+
+3. **Node.js**: 版本 >= 18.0
+
+## 📝 使用步骤
+1. **上传日志**: 点击或拖拽日志文件到上传区域（支持.log/.txt/.zip等格式）
+2. **描述问题**（可选）: 在"问题现象"文本框中描述遇到的具体问题
+3. **开始分析**: 点击"🚀 开始分析"按钮，等待AI分析完成
+4. **查看结果**: 在右侧面板查看详细的分析报告
+
+## 🎯 支持的功能
+- 自动识别错误类型和严重程度
+- 提取关键时间线和事件序列
+- 分析根本原因
+- 给出具体的解决方案和建议
+- 标识受影响的系统组件
+
+## ⚠️ 注意事项
+- 日志文件大小建议不超过50MB
+- 分析过程可能需要10-30秒，取决于日志大小
+- 确保网络连接正常（需要调用Claude API）
+- 敏感信息会被发送到Claude API进行处理
+
+## ❓ 常见问题
+**Q: Claude Code未安装怎么办？**
+A: 按照环境要求中的步骤安装Claude Code。
+
+**Q: 分析超时怎么办？**
+A: 检查网络连接，或尝试减小日志文件大小。
+
+**Q: 结果不准确怎么办？**
+A: 尽量提供详细的问题描述，并确保日志内容完整。
+  `;
+
+  alert(guide);
+}
+
+function showAiLogAnalyzerHistory() {
+  const ai = state.opsTools.aiLogAnalyzer;
+  
+  if (ai.history.length === 0) {
+    alert(uiText('暂无历史记录'));
+    return;
+  }
+
+  const historyList = ai.history.map((item, idx) => 
+    `${idx + 1}. [${new Date(item.timestamp).toLocaleString()}] ${item.fileName}`
+  ).join('\n');
+
+  alert(`${uiText('历史分析记录')} (${ai.history.length} ${uiText('条')}):\n\n${historyList}`);
 }
 
 function suiteIcon(name) {
@@ -1125,20 +2735,20 @@ function renderHomeWeather() {
   els.homeWeatherCard?.classList.toggle("loading", state.homeWeather.loading);
   els.homeWeatherCard?.classList.toggle("error", Boolean(weather && weather.ok === false));
   if (state.homeWeather.loading && !weather) {
-    els.homeWeatherTitle.textContent = "定位中";
-    els.homeWeatherMeta.textContent = "正在获取当前位置天气";
+    els.homeWeatherTitle.textContent = t("homeWeatherLocating");
+    els.homeWeatherMeta.textContent = t("homeWeatherFetching");
     return;
   }
   if (!weather) {
-    els.homeWeatherTitle.textContent = "未获取";
-    els.homeWeatherMeta.textContent = "点击刷新获取实时天气";
+    els.homeWeatherTitle.textContent = t("homeWeatherUnavailable");
+    els.homeWeatherMeta.textContent = t("homeWeatherRefreshHint");
     return;
   }
   const temp = Number(weather.temperature);
-  const title = weather.ok && Number.isFinite(temp) ? `${weather.city} ${Math.round(temp)}°C` : weather.city || "天气不可用";
+  const title = weather.ok && Number.isFinite(temp) ? `${weather.city} ${Math.round(temp)}°C` : weather.city || t("weatherUnavailable");
   const detail = weather.ok
-    ? `${weather.summary || "实时天气"} · 湿度 ${weather.humidity ?? "-"}% · 风速 ${weather.windSpeed ?? "-"} km/h`
-    : weather.message || weather.summary || "天气服务暂不可用";
+    ? `${weather.summary || t("homeWeather")} · ${t("humidity")} ${weather.humidity ?? "-"}% · ${t("windSpeed")} ${weather.windSpeed ?? "-"} km/h`
+    : weather.message || weather.summary || t("weatherServiceUnavailable");
   els.homeWeatherTitle.textContent = title;
   els.homeWeatherMeta.textContent = detail;
 }
@@ -1150,7 +2760,7 @@ async function loadHomeWeather() {
   try {
     state.homeWeather.data = await api.getNetToolsWeather();
   } catch (error) {
-    state.homeWeather.data = { ok: false, city: "天气不可用", summary: "获取失败", message: error.message };
+    state.homeWeather.data = { ok: false, city: t("weatherUnavailable"), summary: t("weatherFailed"), message: error.message };
   } finally {
     state.homeWeather.loading = false;
     renderHomeWeather();
@@ -1184,7 +2794,19 @@ function renderTestTools() {
       </div>
       <nav class="suite-nav">
         <button class="suite-nav-btn ${dashboardActive ? "active" : ""}" data-test-tool="dashboard">${suiteIcon("dashboard")} 首页</button>
-        ${tools.map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""} ${tool.disabled ? "disabled" : ""}" ${testToolButtonAttr(tool)}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+        ${(() => {
+          const ttGroups = {};
+          for (const tool of tools) {
+            const g = tool.group || "其他";
+            (ttGroups[g] = ttGroups[g] || []).push(tool);
+          }
+          const ttGroupOrder = ["数据处理", "文本处理", "安全工具", "网络工具", "桌面自动化", "其他"];
+          const sortedGroups = Object.keys(ttGroups).sort((a, b) => ttGroupOrder.indexOf(a) - ttGroupOrder.indexOf(b));
+          return sortedGroups.map((groupName) => `
+            <div class="suite-nav-title">${escapeHtml(groupName)}</div>
+            ${ttGroups[groupName].map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""} ${tool.disabled ? "disabled" : ""}" ${testToolButtonAttr(tool)}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+          `).join("");
+        })()}
       </nav>
       <div class="suite-status"><strong>测试套件</strong><span>${isLinuxPlatform() ? "浏览器 / Agent / JSON / SQL" : "自动化 / JSON / SQL / 安全"}</span></div>
     </aside>
@@ -1209,7 +2831,28 @@ function testToolButtonAttr(tool) {
   return `data-test-tool="${tool.id}"`;
 }
 
+let _rmFocusPos = null;
+function renderTestToolsWithRmFocus(cursorPos, textLen) {
+  _rmFocusPos = { cursor: cursorPos || 0, len: textLen || 0 };
+  renderTestTools();
+  requestAnimationFrame(() => {
+    const input = document.getElementById("rmSearchInput");
+    if (input && _rmFocusPos) {
+      input.focus();
+      input.setSelectionRange(_rmFocusPos.cursor, _rmFocusPos.len);
+      _rmFocusPos = null;
+    }
+  });
+}
+
 function renderTestToolsDashboard(tools, visibleTools) {
+  const groups = {};
+  for (const tool of tools) {
+    const g = tool.group || "其他";
+    (groups[g] = groups[g] || []).push(tool);
+  }
+  const groupOrder = ["数据处理", "文本处理", "安全工具", "网络工具", "桌面自动化", "其他"];
+  const sortedGroups = Object.keys(groups).sort((a, b) => groupOrder.indexOf(a) - groupOrder.indexOf(b));
   return `
     <section class="suite-hero">
       <div class="suite-hero-title">
@@ -1224,20 +2867,31 @@ function renderTestToolsDashboard(tools, visibleTools) {
     </section>
     <div class="suite-dashboard-grid">
       <section>
-        <div class="suite-section-title">
-          <h3>常用工具</h3>
-          <span>共 ${visibleTools.length} 个工具</span>
-        </div>
-        <div class="suite-grid">
-          ${visibleTools.map((tool) => renderSuiteToolCard(tool, testToolButtonAttr(tool))).join("") || `<div class="suite-empty">没有匹配的测试工具。</div>`}
-        </div>
+        ${sortedGroups.map((groupName) => {
+          const groupTools = groups[groupName].filter((t) => visibleTools.includes(t));
+          if (!groupTools.length) return "";
+          return `
+            <div class="suite-section-title">
+              <h3>${escapeHtml(groupName)}</h3>
+              <span>${groupTools.length} 个工具</span>
+            </div>
+            <div class="suite-grid">
+              ${groupTools.map((tool) => renderSuiteToolCard(tool, testToolButtonAttr(tool))).join("")}
+            </div>`;
+        }).join("") || `<div class="suite-empty">没有匹配的测试工具。</div>`}
       </section>
       <aside class="suite-side-stack">
         <section class="suite-panel">
           <h3>快捷入口</h3>
-          <ul class="suite-quick-list">
-            ${tools.map((tool) => `<li><button ${testToolButtonAttr(tool)}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
-          </ul>
+          ${sortedGroups.map((groupName) => {
+            const groupTools = groups[groupName];
+            if (!groupTools.length) return "";
+            return `
+              <span class="suite-nav-group-label">${escapeHtml(groupName)}</span>
+              <ul class="suite-quick-list">
+                ${groupTools.map((tool) => `<li><button ${testToolButtonAttr(tool)}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button></li>`).join("")}
+              </ul>`;
+          }).join("")}
         </section>
       </aside>
     </div>
@@ -1249,6 +2903,11 @@ function renderTestToolPanel(active) {
   if (active === "sql") return renderSqlFormatter();
   if (active === "password") return renderPasswordGenerator();
   if (active === "crypto") return renderCryptoTool();
+  if (active === "regexToolkit") return renderRegexToolkit();
+  if (active === "timestampConverter") return renderTimestampConverter();
+  if (active === "apiClient") return renderApiClient();
+  if (active === "requestMonitor") return renderRequestMonitor();
+  if (active === "routeManager") return renderRouteManager();
   return renderTestToolsDashboard(testTools, testTools);
 }
 
@@ -1290,7 +2949,7 @@ function renderJsonFormatPanel() {
           <strong>处理结果</strong>
           <button class="secondary compact" data-json-action="copy-output">复制</button>
         </div>
-        <pre class="tool-output">${escapeHtml(json.output || "点击左侧操作按钮生成结果。")}</pre>
+        <pre class="tool-output">${escapeHtml(json.output || uiText("点击左侧操作按钮生成结果。"))}</pre>
       </div>
     </div>
     <div class="tool-action-row">
@@ -1307,7 +2966,7 @@ function renderJsonTreePanel() {
   const result = parseJsonValue(state.testTools.json.input);
   const body = result.ok
     ? renderJsonTreeNode("root", result.value, "json-root")
-    : `<div class="suite-empty">JSON 解析失败：${escapeHtml(result.error)}</div>`;
+    : `<div class="suite-empty">${uiText("JSON 解析失败")}：${escapeHtml(result.error)}</div>`;
   return `
     <div class="tool-workbench two-col">
       <label class="tool-field">
@@ -1341,8 +3000,8 @@ function renderJsonDiffPanel() {
       <button class="primary" data-json-action="compare">开始比对</button>
     </div>
     <div class="tool-diff-list">
-      ${!left.ok ? `<div class="suite-empty">左侧 JSON 解析失败：${escapeHtml(left.error)}</div>` : ""}
-      ${!right.ok ? `<div class="suite-empty">右侧 JSON 解析失败：${escapeHtml(right.error)}</div>` : ""}
+      ${!left.ok ? `<div class="suite-empty">${uiText("左侧 JSON 解析失败")}：${escapeHtml(left.error)}</div>` : ""}
+      ${!right.ok ? `<div class="suite-empty">${uiText("右侧 JSON 解析失败")}：${escapeHtml(right.error)}</div>` : ""}
       ${left.ok && right.ok && !diffs.length ? `<div class="suite-empty">两段 JSON 内容一致。</div>` : ""}
       ${diffs.map((item) => `
         <article class="tool-diff-row ${item.type}">
@@ -1383,7 +3042,7 @@ function renderJsonConvertPanel() {
       </label>
       <div class="tool-output-card">
         <div class="tool-output-header"><strong>转换结果</strong></div>
-        <pre class="tool-output">${escapeHtml(state.testTools.json.output || "选择转换类型后点击转换。")}</pre>
+        <pre class="tool-output">${escapeHtml(state.testTools.json.output || uiText("选择转换类型后点击转换。"))}</pre>
       </div>
     </div>
   `;
@@ -1410,7 +3069,7 @@ function renderSqlFormatter() {
         </label>
         <div class="tool-output-card">
           <div class="tool-output-header"><strong>输出</strong></div>
-          <pre class="tool-output">${escapeHtml(sql.output || "点击美化或压缩生成 SQL。")}</pre>
+          <pre class="tool-output">${escapeHtml(sql.output || uiText("点击美化或压缩生成 SQL。"))}</pre>
         </div>
       </div>
     </section>
@@ -1493,11 +3152,1618 @@ function renderCryptoTool() {
         </label>
         <div class="tool-output-card ${cryptoState.error ? "error" : ""}">
           <div class="tool-output-header"><strong>${cryptoState.error ? "错误" : "输出"}</strong></div>
-          <pre class="tool-output">${escapeHtml(cryptoState.error || cryptoState.output || "点击执行生成结果。")}</pre>
+          <pre class="tool-output">${escapeHtml(cryptoState.error || cryptoState.output || uiText("点击执行生成结果。"))}</pre>
         </div>
       </div>
     </section>
   `;
+}
+
+const regexTemplates = [
+  ["邮箱地址", String.raw`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$`, "test@example.com"],
+  ["手机号（中国）", String.raw`^1[3-9]\d{9}$`, "13800138000"],
+  ["IP 地址（IPv4）", String.raw`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b`, "192.168.1.1 and 10.0.0.8"],
+  ["URL", String.raw`https?:\/\/[\w.-]+(?:\/[\w\-._~:/?#[\]@!$&'()*+,;=]*)?`, "https://www.example.com/docs"],
+  ["身份证号", String.raw`^\d{17}[\dXx]$`, "11010519491231002X"],
+  ["日期（YYYY-MM-DD）", String.raw`\b\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])\b`, "2026-05-11"],
+  ["中文字符", String.raw`[\u4e00-\u9fa5]+`, "网络工具箱 NetTools"],
+  ["数字", String.raw`-?\d+(?:\.\d+)?`, "latency 10.5ms loss 0"]
+].map(([name, pattern, sample]) => ({ name, pattern, sample }));
+
+function regexToolkitOutput() {
+  const rt = state.testTools.regexToolkit;
+  if (!rt.text) return `<span class="tool-output-muted">${escapeHtml(uiText("等待输入测试文本..."))}</span>`;
+  if (rt.error || !rt.pattern) return escapeHtml(rt.text);
+  try {
+    const flags = rt.flags.includes("g") ? rt.flags : `${rt.flags}g`;
+    const re = new RegExp(rt.pattern, unique(flags.split("")).join(""));
+    const pieces = [];
+    let lastIndex = 0;
+    let match;
+    let guard = 0;
+    while ((match = re.exec(rt.text)) && guard < 1000) {
+      guard += 1;
+      pieces.push(escapeHtml(rt.text.slice(lastIndex, match.index)));
+      pieces.push(`<mark class="regex-match">${escapeHtml(match[0])}</mark>`);
+      lastIndex = match.index + match[0].length;
+      if (match[0].length === 0) re.lastIndex += 1;
+    }
+    pieces.push(escapeHtml(rt.text.slice(lastIndex)));
+    return pieces.join("");
+  } catch {
+    return escapeHtml(rt.text);
+  }
+}
+
+function evaluateRegexToolkit() {
+  const rt = state.testTools.regexToolkit;
+  rt.error = "";
+  rt.matches = [];
+  if (!rt.pattern) return;
+  try {
+    const collectFlags = rt.flags.includes("g") ? rt.flags : `${rt.flags}g`;
+    const re = new RegExp(rt.pattern, unique(collectFlags.split("")).join(""));
+    rt.matches = [...rt.text.matchAll(re)];
+  } catch (e) { rt.error = e.message; }
+}
+
+function renderRegexToolkit() {
+  const rt = state.testTools.regexToolkit;
+  const output = regexToolkitOutput();
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("regex")}</div>
+      <div><h2>正则表达式测试</h2><p>实时匹配测试，支持全局/忽略大小写等标志，内置常用模板。</p></div>
+    </div>
+    <section class="suite-panel suite-stack">
+      <div class="tool-form-grid">
+        <div class="tool-field" style="grid-column:1/-1">
+          <span>正则表达式</span>
+          <div class="regex-expression-row">
+            <span class="regex-slash">/</span>
+            <input id="ttRegexPattern" class="tool-input" value="${escapeAttr(rt.pattern)}" placeholder="输入正则表达式..." data-regex-field="pattern" />
+            <input id="ttRegexFlags" class="tool-input regex-flag-input" value="${escapeAttr(rt.flags)}" maxlength="5" data-regex-field="flags" />
+          </div>
+        </div>
+      </div>
+      <div class="suite-chip-row">
+        ${["g", "i", "m", "s", "u"].map((flag) => `<button type="button" class="suite-chip ${rt.flags.includes(flag) ? "active" : ""}" data-regex-flag="${flag}">${flag}</button>`).join("")}
+      </div>
+      <div class="tool-field"><label>测试文本</label><textarea id="ttRegexText" class="tool-textarea tall" placeholder="输入或粘贴要匹配的文本..." spellcheck="false" data-regex-field="text">${escapeHtml(rt.text)}</textarea></div>
+      <div id="ttRegexMsg" class="${rt.error ? "tool-error-msg" : "tool-info-msg"}">${rt.error ? escapeHtml(rt.error) : escapeHtml(uiText(`匹配数量：${rt.matches.length}`))}</div>
+      <div class="tool-output-card"><pre class="tool-output regex-output" id="ttRegexOutput">${output}</pre></div>
+      <aside class="tool-side-stack">
+        <section class="tool-card">
+          <h3>常用正则模板</h3>
+          ${regexTemplates.map((tpl, i) => `<article class="template-card"><h4>${escapeHtml(uiText(tpl.name))}</h4><code class="template-code">${escapeHtml(tpl.pattern)}</code><button type="button" class="secondary compact" data-regex-template="${i}">${uiText("使用模板")}</button></article>`).join("")}
+        </section>
+      </aside>
+    </section>
+  `;
+}
+
+function renderTimestampConverter() {
+  const ts = state.testTools.timestampConverter;
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("clock")}</div>
+      <div><h2>时间戳转换</h2><p>Unix 时间戳与日期时间双向转换，支持秒级和毫秒级格式自动识别。</p></div>
+    </div>
+    <section class="suite-panel suite-stack">
+      <div class="ts-section">
+        <h3 class="ts-label">时间戳 → 日期</h3>
+        <div class="ts-row">
+          <input id="tsTsInput" class="tool-input" value="${escapeAttr(ts.tsInput)}" placeholder="输入 Unix 时间戳..." data-ts-field="tsInput" />
+          <select id="tsUnitSelect" class="tool-select" data-ts-field="tsUnit">
+            <option value="s" ${ts.tsUnit === "s" ? "selected" : ""}>秒级 (s)</option>
+            <option value="ms" ${ts.tsUnit === "ms" ? "selected" : ""}>毫秒 (ms)</option>
+          </select>
+          <button class="primary" data-ts-action="tsToDate">转换</button>
+          <button class="secondary compact" data-ts-action="copyTsOut">复制</button>
+        </div>
+        <div class="tool-output-card"><pre class="tool-output" id="tsTsOutput">${escapeHtml(ts.tsOutput || uiText("输入时间戳后点击转换"))}</pre></div>
+      </div>
+      <div class="ts-divider"></div>
+      <div class="ts-section">
+        <h3 class="ts-label">日期 → 时间戳</h3>
+        <div class="ts-row">
+          <input id="tsDtInput" class="tool-input" value="${escapeAttr(ts.dtInput)}" placeholder="选择或输入日期时间..." data-ts-field="dtInput" />
+          <select id="tsDtUnitSelect" class="tool-select" data-ts-field="dtUnit">
+            <option value="s" selected>秒级 (s)</option>
+            <option value="ms">毫秒 (ms)</option>
+          </select>
+          <button class="primary" data-ts-action="dateToTs">转换</button>
+          <button class="secondary compact" data-ts-action="copyDtOut">复制</button>
+        </div>
+        <div class="tool-output-card"><pre class="tool-output" id="tsDtOutput">${escapeHtml(ts.dtOutput || uiText("选择日期后点击转换"))}</pre></div>
+      </div>
+      <div class="ts-now-row">
+        <button class="secondary" data-ts-action="nowS">当前时间戳(秒): <strong id="tsNowS">--</strong></button>
+        <button class="secondary" data-ts-action="nowMs">当前时间戳(毫秒): <strong id="tsNowMs">--</strong></button>
+      </div>
+    </section>
+  `;
+}
+
+function convertTimestampToDateTime(input, unit) {
+  input = (input || "").trim();
+  if (!input) return "";
+  let num = parseInt(input.replace(/[^\d]/g, ""), 10);
+  if (isNaN(num)) return uiText("无效的时间戳");
+  const isMs = unit === "ms" || num > 1e12;
+  const ms = isMs ? num : num * 1000;
+  const d = new Date(ms);
+  if (isNaN(d.getTime())) return uiText("超出有效范围");
+  return d.toLocaleString(uiLocale(), { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }) + `\nUTC: ${d.toISOString().replace("T", " ").slice(0, 19)}\n${uiText("原始")}: ${ms}`;
+}
+
+function convertDateTimeToTimestamp(input, unit) {
+  input = (input || "").trim();
+  if (!input) return "";
+  const d = new Date(input);
+  if (isNaN(d.getTime())) return uiText("无法解析的日期格式，请使用 YYYY-MM-DD HH:mm:ss 格式");
+  return unit === "ms" ? String(d.getTime()) : String(Math.floor(d.getTime() / 1000));
+}
+
+function renderApiClient() {
+  const ac = state.testTools.apiClient;
+  const methods = ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"];
+  const tabs = [
+    ["params", "Params"],
+    ["body", "Body"],
+    ["headers", "Headers"],
+    ["cookies", "Cookies"],
+    ["auth", "Auth"],
+    ["preScript", "前置操作"],
+    ["postScript", "后置操作"],
+    ["settings", "设置"]
+  ];
+  const bodyTypes = [
+    ["none", "None"],
+    ["json", "JSON"],
+    ["form", "Form Data"],
+    ["urlencoded", "x-www-form-urlencoded"],
+    ["raw", "Raw (Text)"]
+  ];
+  const authTypes = [
+    ["none", "No Auth"],
+    ["bearer", "Bearer Token"],
+    ["basic", "Basic Auth"]
+  ];
+  return `
+    <div class="suite-heading">
+      <div class="suite-tool-icon">${suiteIcon("apiClient")}</div>
+      <div><h2>API 请求</h2><p>构造并发送 HTTP 请求，查看完整响应数据。</p></div>
+    </div>
+    <section class="suite-panel api-client">
+      <div class="ac-url-bar">
+        <select class="ac-method" data-ac="method" aria-label="HTTP \u65B9\u6CD5">
+          ${methods.map((m) => `<option value="${m}" ${ac.method === m ? "selected" : ""}>${m}</option>`).join("")}
+        </select>
+        <div class="ac-url-wrap">
+          <input class="ac-url-input" data-ac="url" type="text" placeholder="\u8F93\u5165\u8BF7\u6C42 URL\uFF0C\u4F8B\u5982 https://api.example.com/getUsers" value="${escapeHtml(ac.url)}" spellcheck="false" />
+        </div>
+        <button class="ac-send-btn ${ac.sending ? "sending" : ""}" data-ac-action="send" ${ac.sending ? "disabled" : ""}>
+          ${ac.sending ? "\u53D1\u9001\u4E2D..." : "\u53D1\u9001"}
+        </button>
+        <button class="suite-chip ac-save-btn" data-ac-action="save">\u4FDD\u5B58</button>
+      </div>
+      <div class="ac-tabs">
+        ${tabs.map(([id, label]) => `<button class="suite-chip ${ac.activeTab === id ? "active" : ""}" data-ac-tab="${id}">${label}</button>`).join("")}
+      </div>
+      <div class="ac-tab-content">
+        ${ac.activeTab === "params" ? `
+          <div class="ac-kv-table">
+            <div class="ac-kv-header"><span>参数名</span><span>参数值</span><span>说明</span><span></span></div>
+            ${ac.params.map((p, i) => `
+              <div class="ac-kv-row">
+                <input type="text" placeholder="参数名" value="${escapeHtml(p.key)}" data-ac-param-key="${i}" />
+                <input type="text" placeholder="参数值" value="${escapeHtml(p.value)}" data-ac-param-value="${i}" />
+                <input type="text" placeholder="说明" value="${escapeHtml(p.desc || "")}" data-ac-param-desc="${i}" style="flex:0.8" />
+                <button class="ac-kv-del" data-ac-param-del="${i}" title="删除">✕</button>
+              </div>
+            `).join("")}
+            <button class="ac-kv-add" data-ac-action="addParam">+ 添加参数</button>
+          </div>
+        ` : ""}
+        ${ac.activeTab === "body" ? `
+          <div class="ac-body-type-bar">
+            ${bodyTypes.map(([id, label]) => `<label class="ac-body-type-label"><input type="radio" name="acBodyType" value="${id}" ${ac.bodyType === id ? "checked" : ""} data-ac-body-type />${label}</label>`).join("")}
+          </div>
+          ${(ac.bodyType === "json" || ac.bodyType === "raw") ? `
+            <textarea class="ac-body-editor" data-ac="bodyRaw" placeholder='${ac.bodyType === "json" ? "{\n  \"key\": \"value\"\n}" : "请求体内容..."}' spellcheck="false">${escapeHtml(ac.bodyRaw)}</textarea>
+          ` : ""}
+          ${ac.bodyType === "form" || ac.bodyType === "urlencoded" ? `
+            <div class="ac-kv-table">
+              <div class="ac-kv-header"><span>Key</span><span>Value</span><span>Type</span><span></span></div>
+              ${ac.formData.map((f, i) => `
+                <div class="ac-kv-row">
+                  <input type="text" placeholder="Key" value="${escapeHtml(f.key)}" data-ac-form-key="${i}" />
+                  <input type="text" placeholder="Value" value="${escapeHtml(f.value)}" data-ac-form-value="${i}" />
+                  <select data-ac-form-type="${i}"><option value="text"${f.type !== "file" ? " selected" : ""}>Text</option><option value="file"${f.type === "file" ? " selected" : ""}>File</option></select>
+                  <button class="ac-kv-del" data-ac-form-del="${i}" title="删除">✕</button>
+                </div>
+              `).join("")}
+              <button class="ac-kv-add" data-ac-action="addForm">+ 添加字段</button>
+            </div>
+          ` : ""}
+        ` : ""}
+        ${ac.activeTab === "headers" ? `
+          <div class="ac-kv-table">
+            <div class="ac-kv-header"><span>Header Name</span><span>Value</span><span></span></div>
+            ${ac.headers.map((h, i) => `
+              <div class="ac-kv-row ${h.enabled === false ? "disabled-row" : ""}">
+                <input type="text" placeholder="Header 名称" value="${escapeHtml(h.key)}" data-ac-hdr-key="${i}" />
+                <input type="text" placeholder="Header 值" value="${escapeHtml(h.value)}" data-ac-hdr-value="${i}" />
+                <label class="ac-toggle"><input type="checkbox" ${h.enabled !== false ? "checked" : ""} data-ac-hdr-enable="${i}" /><span></span></label>
+                <button class="ac-kv-del" data-ac-hdr-del="${i}" title="删除">✕</button>
+              </div>
+            `).join("")}
+            <button class="ac-kv-add" data-ac-action="addHdr">+ 添加 Header</button>
+          </div>
+        ` : ""}
+        ${ac.activeTab === "cookies" ? `
+          <div class="ac-kv-table">
+            <div class="ac-kv-header"><span>Name</span><span>Value</span><span>Domain</span><span>Path</span><span></span></div>
+            ${ac.cookies.map((c, i) => `
+              <div class="ac-kv-row">
+                <input type="text" placeholder="Cookie 名称" value="${escapeHtml(c.name)}" data-ac-cookie-name="${i}" />
+                <input type="text" placeholder="Cookie 值" value="${escapeHtml(c.value)}" data-ac-cookie-value="${i}" />
+                <input type="text" placeholder="Domain" value="${escapeHtml(c.domain || "")}" data-ac-cookie-domain="${i}" style="flex:0.7" />
+                <input type="text" placeholder="/" value="${escapeHtml(c.path || "/")}" data-ac-cookie-path="${i}" style="flex:0.5" />
+                <button class="ac-kv-del" data-ac-cookie-del="${i}" title="删除">✕</button>
+              </div>
+            `).join("")}
+            <button class="ac-kv-add" data-ac-action="addCookie">+ 添加 Cookie</button>
+          </div>
+        ` : ""}
+        ${ac.activeTab === "auth" ? `
+          <div class="ac-auth-section">
+            <div class="ac-auth-types">
+              ${authTypes.map(([id, label]) => `<label class="ac-auth-type-label"><input type="radio" name="acAuthType" value="${id}" ${ac.authType === id ? "checked" : ""} data-ac-auth-type />${label}</label>`).join("")}
+            </div>
+            ${ac.authType === "bearer" ? `
+              <label class="ac-field"><span>Token</span><input type="text" data-ac="authToken" value="${escapeHtml(ac.authToken)}" placeholder="输入 Bearer Token" /></label>
+            ` : ""}
+            ${ac.authType === "basic" ? `
+              <div class="ac-basic-auth">
+                <label class="ac-field"><span>用户名</span><input type="text" data-ac="authUser" value="${escapeHtml(ac.authUser)}" placeholder="Username" /></label>
+                <label class="ac-field"><span>密码</span><input type="password" data-ac="authPass" value="${escapeHtml(ac.authPass)}" placeholder="Password" /></label>
+              </div>
+            ` : ""}
+          </div>
+        ` : ""}
+        ${ac.activeTab === "preScript" ? `
+          <div class="ac-script-section">
+            <p class="ac-script-desc">在发送请求前执行的 JavaScript 脚本。可用于动态修改请求参数、Headers 等。</p>
+            <textarea class="ac-script-editor" data-ac="preScript" placeholder="// 示例：设置动态时间戳\nconst now = Date.now();\nconsole.log('Pre-request script executed at', now);" spellcheck="false">${escapeHtml(ac.preScript)}</textarea>
+          </div>
+        ` : ""}
+        ${ac.activeTab === "postScript" ? `
+          <div class="ac-script-section">
+            <p class="ac-script-desc">在收到响应后执行的 JavaScript 测试脚本。可使用 pm.response 访问响应数据。</p>
+            <textarea class="ac-script-editor" data-ac="postScript" placeholder="// 示例：断言状态码\nif (pm.response.status !== 200) {\n  throw new Error('Expected status 200, got ' + pm.response.status);\n}\nconsole.log('Response body:', pm.response.body);" spellcheck="false">${escapeHtml(ac.postScript)}</textarea>
+          </div>
+        ` : ""}
+        ${ac.activeTab === "settings" ? `
+          <div class="ac-settings-section">
+            <div class="ac-setting-row">
+              <label class="ac-setting-label"><span>请求超时 (ms)</span><input type="number" data-ac-setting="timeout" value="${ac.settings.timeout}" min="1000" max="300000" step="1000" /></label>
+            </div>
+            <div class="ac-setting-row">
+              <label class="ac-setting-label toggle-label"><span>跟随重定向</span><input type="checkbox" data-ac-setting="followRedirects" ${ac.settings.followRedirects ? "checked" : ""} /></label>
+            </div>
+            <div class="ac-setting-row">
+              <label class="ac-setting-label toggle-label"><span>验证 SSL 证书</span><input type="checkbox" data-ac-setting="sslVerify" ${ac.settings.sslVerify ? "checked" : ""} /></label>
+            </div>
+          </div>
+        ` : ""}
+      </div>
+      <div class="ac-response-section">
+        <div class="ac-resp-header">
+          <h3>返回响应</h3>
+          <div class="ac-resp-controls">
+            <label class="ac-validate-toggle"><input type="checkbox" data-ac="validateResponse" ${ac.validateResponse ? "checked" : ""} /><span>校验响应</span></label>
+          </div>
+          <div class="ac-resp-meta">
+            ${ac.response ? `
+              <span class="ac-status-badge status-${Math.floor(ac.response.status / 100)}xx">${ac.response.status} ${escapeHtml(ac.response.statusText || "")}</span>
+              <span>${ac.response.time != null ? ac.response.time + " ms" : ""}</span>
+              <span>${ac.response.size != null ? formatBytes(ac.response.size) : ""}</span>
+            ` : '<span class="ac-placeholder">点击"发送"获取响应</span>'}
+          </div>
+        </div>
+        <div class="ac-resp-body">
+          ${ac.response ? renderAcResponseBody(ac.response) : '<div class="ac-empty-resp"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill="currentColor" opacity=".25"/></svg><p>点击"发送"按钮获取返回结果</p></div>'}
+        </div>
+        ${ac.response && ac.response.headers ? `
+          <details class="ac-resp-headers-details">
+            <summary>响应头 (${Object.keys(ac.response.headers).length})</summary>
+            <div class="ac-kv-table ac-readonly">
+              ${Object.entries(ac.response.headers).map(([k, v]) => `<div class="ac-kv-row"><strong>${escapeHtml(k)}</strong><code>${escapeHtml(String(v))}</code></div>`).join("")}
+            </div>
+          </details>
+        ` : ""}
+      </div>
+      <div class="ac-bottom-toolbar">
+        <div class="ac-toolbar-left">
+          <span class="ac-online-indicator ${navigator.onLine ? "online" : "offline"}"></span>
+          <span>${navigator.onLine ? "在线" : "离线"}</span>
+        </div>
+        <div class="ac-toolbar-center">
+          <span class="ac-toolbar-item">🌐 请求代理: ${state.testTools.requestMonitor.running ? `127.0.0.1:${state.testTools.requestMonitor.port}` : "未启用"}</span>
+        </div>
+        <div class="ac-toolbar-right">
+          <button class="suite-chip sm" data-ac-action="clearHistory" title="清空历史">🗑 回收站 (${ac.history.length})</button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderAcResponseBody(resp) {
+  const ct = (resp.contentType || "").toLowerCase();
+  const body = resp.body || "";
+  
+  console.log('渲染响应体:', {
+    contentType: ct,
+    bodyLength: body.length,
+    bodyPreview: body.substring(0, 100)
+  });
+  
+  if (!body || body.length === 0) {
+    return '<div class="ac-empty-resp"><p>响应体为空</p></div>';
+  }
+  
+  if (ct.includes("json")) {
+    try {
+      const parsed = JSON.parse(body);
+      return `<pre class="ac-json-body">${syntaxHighlightJson(parsed)}</pre>`;
+    } catch { return `<pre class="ac-text-body">${escapeHtml(body)}</pre>`; }
+  }
+  if (ct.includes("html")) {
+    // 对于HTML响应，优先显示原始内容，避免iframe安全问题
+    if (body.length < 50000) {
+      return `<pre class="ac-text-body">${escapeHtml(body)}</pre>`;
+    }
+    return `<iframe class="ac-html-preview" sandbox="allow-same-origin" srcdoc="${escapeHtml(body)}"></iframe>`;
+  }
+  if (ct.startsWith("image/")) return `<img class="ac-img-preview" src="data:${ct};base64,${resp.bodyBase64 || ""}" alt="response image" />`;
+  return `<pre class="ac-text-body">${escapeHtml(body)}</pre>`;
+}
+
+function syntaxHighlightJson(obj, indent = 0) {
+  if (obj === null) return '<span class="j-null">null</span>';
+  if (typeof obj === "boolean") return `<span class="j-bool">${obj}</span>`;
+  if (typeof obj === "number") return `<span class="j-num">${obj}</span>`;
+  if (typeof obj === "string") return `<span class="j-str">"${escapeHtml(obj.replace(/"/g, '\\"'))}"</span>`;
+  if (Array.isArray(obj)) {
+    if (!obj.length) return "[]";
+    const pad = "  ".repeat(indent);
+    return `[<br/>${pad}  ${obj.map((item) => syntaxHighlightJson(item, indent + 1)).join(`,<br/>${pad}  `)}<br/>${pad}]`;
+  }
+  if (typeof obj === "object") {
+    const keys = Object.keys(obj);
+    if (!keys.length) return "{}";
+    const pad = "  ".repeat(indent);
+    return `{<br/>${pad}  ${keys.map((k) => `<span class="j-key">"${escapeHtml(k)}"</span>: ${syntaxHighlightJson(obj[k], indent + 1)}`).join(`,<br/>${pad}  `)}<br/>${pad}}`;
+  }
+  return String(obj);
+}
+
+function rmFormatBytes(bytes) {
+  if (!bytes || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+  return (bytes / Math.pow(1024, i)).toFixed(i > 0 ? 1 : 0) + " " + units[i];
+}
+
+function rmFormatTime(ms) {
+  if (ms == null) return "-";
+  if (ms < 1000) return ms + "ms";
+  if (ms < 60000) return (ms / 1000).toFixed(1) + "s";
+  return Math.floor(ms / 60000) + "m" + Math.floor((ms % 60000) / 1000) + "s";
+}
+
+function rmTruncateUrl(url, maxLen) {
+  maxLen = maxLen || 70;
+  if (!url) return "";
+  if (url.length <= maxLen) return url;
+  return url.substring(0, maxLen - 3) + "...";
+}
+
+function rmTryHighlight(text) {
+  try {
+    const obj = JSON.parse(text);
+    return syntaxHighlightJson(obj);
+  } catch { return escapeHtml(text); }
+}
+
+function renderRequestMonitor() {
+  const rm = state.testTools.requestMonitor;
+  const processList = rmGetProcessList();
+  return `
+    <div class="rm-page">
+      <div class="rm-topbar">
+        <div class="rm-topbar-left">
+          <span class="rm-indicator ${rm.running ? "on" : "off"}">
+            <span class="rm-indicator-dot"></span>
+            ${rm.running ? "监控中" : "已停止"}
+          </span>
+          ${rm.running ? `<span class="rm-port-badge">:${rm.port}</span>` : ""}
+        </div>
+        <div class="rm-topbar-center">
+          ${!rm.running ? `
+            <label class="rm-port-group">
+              <span>端口</span>
+              <input type="number" class="rm-port-input" data-rm="port" value="${rm.port}" min="1024" max="65535" />
+            </label>
+            <button class="rm-btn rm-btn-primary" data-rm-action="start">启动</button>
+          ` : `
+            <button class="rm-btn rm-btn-danger" data-rm-action="stop">停止</button>
+            <button class="rm-btn" data-rm-action="clear">清空</button>
+          `}
+        </div>
+        <div class="rm-topbar-right">
+          ${rm.running ? `
+            <label class="rm-switch ${rm.autoCapture ? "active" : ""}">
+              <input type="checkbox" data-rm-autoCapture ${rm.autoCapture ? "checked" : ""} />
+              <span class="rm-switch-slider"></span>
+              <span class="rm-switch-text">抓包</span>
+            </label>
+            <label class="rm-switch ${rm.mitm ? "active" : ""}">
+              <input type="checkbox" data-rm-mitm ${rm.mitm ? "checked" : ""} />
+              <span class="rm-switch-slider"></span>
+              <span class="rm-switch-text">HTTPS</span>
+            </label>
+            ${rm.mitm && !rm.caInstalled ? `<button class="rm-btn rm-btn-warn" data-rm-action="installCA">安装证书</button>` : ""}
+            ${rm.mitm && rm.caInstalled ? `<span class="rm-ca-badge">证书已安装</span>` : ""}
+          ` : ""}
+        </div>
+      </div>
+
+      ${rm.running ? `
+      <div class="rm-notice ${rm.autoCapture ? "success" : "info"}">
+        ${rm.autoCapture ? `
+          系统代理已设置为 <strong>127.0.0.1:${rm.port}</strong>，所有HTTP/HTTPS流量正在被捕获。
+          ${rm.mitm ? "HTTPS解密已启用。" : "开启HTTPS开关以解密TLS流量。"}
+        ` : `
+          点击<strong>抓包</strong>开关自动设置系统代理，或手动配置代理为 <code>127.0.0.1:${rm.port}</code>。
+        `}
+      </div>
+      ` : ""}
+
+      <div class="rm-body">
+        <div class="rm-list-panel">
+          <div class="rm-filter-bar">
+            <div class="rm-filter-chips">
+              <button class="rm-chip ${rm.filterProtocol === "all" ? "active" : ""}" data-rm-proto="all">全部</button>
+              <button class="rm-chip ${rm.filterProtocol === "http" ? "active" : ""}" data-rm-proto="http">HTTP</button>
+              <button class="rm-chip ${rm.filterProtocol === "https" ? "active" : ""}" data-rm-proto="https">HTTPS</button>
+              <button class="rm-chip ${rm.filterProtocol === "ws" ? "active" : ""}" data-rm-proto="ws">WS</button>
+            </div>
+            <div class="rm-filter-chips">
+              <button class="rm-chip ${rm.filterStatus === "all" ? "active" : ""}" data-rm-status="all">全部</button>
+              <button class="rm-chip ${rm.filterStatus === "2xx" ? "active" : ""}" data-rm-status="2xx">2xx</button>
+              <button class="rm-chip ${rm.filterStatus === "4xx" ? "active" : ""}" data-rm-status="4xx">4xx</button>
+              <button class="rm-chip ${rm.filterStatus === "5xx" ? "active" : ""}" data-rm-status="5xx">5xx</button>
+              <button class="rm-chip ${rm.filterStatus === "err" ? "active" : ""}" data-rm-status="err">错误</button>
+            </div>
+            <select class="rm-process-sel" data-rm="filterProcess">
+              <option value="all" ${rm.filterProcess === "all" ? "selected" : ""}>全部进程</option>
+              ${processList.map((p) => `<option value="${escapeHtml(p)}" ${rm.filterProcess === p ? "selected" : ""}>${escapeHtml(p)}</option>`).join("")}
+            </select>
+            <div class="rm-search-group">
+              <input class="rm-search" id="rmSearchInput" data-rm="searchQuery" type="text" placeholder="按URL或方法过滤..." value="${escapeHtml(rm.searchQuery)}" />
+              ${rm.searchQuery ? `<button class="rm-search-clear" data-rm-action="clearSearch">&times;</button>` : ""}
+            </div>
+          </div>
+          <div class="rm-list-scroll" id="rmListScroll">
+            ${rmRenderFlowList()}
+          </div>
+          <div class="rm-list-footer">
+            <span>${rmGetFilteredFlows().length} 条显示</span>
+            <span>${rm.flows.length} 条总计</span>
+            <select class="rm-export-sel" data-rm="exportFormat">
+              <option value="har" ${rm.exportFormat === "har" ? "selected" : ""}>HAR</option>
+              <option value="json" ${rm.exportFormat === "json" ? "selected" : ""}>JSON</option>
+              <option value="csv" ${rm.exportFormat === "csv" ? "selected" : ""}>CSV</option>
+            </select>
+            <button class="rm-btn rm-btn-sm" data-rm-action="export">导出</button>
+            ${rm.selectedFlowId != null ? `
+              <span class="rm-footer-sep"></span>
+              <button class="rm-btn rm-btn-sm rm-btn-code" data-rm-gen="curl" data-rm-id="${rm.selectedFlowId}">cURL</button>
+              <button class="rm-btn rm-btn-sm rm-btn-code" data-rm-gen="python" data-rm-id="${rm.selectedFlowId}">Python</button>
+              <button class="rm-btn rm-btn-sm rm-btn-code" data-rm-gen="js" data-rm-id="${rm.selectedFlowId}">JS</button>
+            ` : ""}
+          </div>
+        </div>
+        <div class="rm-detail-panel">
+          ${rm.selectedFlowId != null ? rmRenderDetail(rm.selectedFlowId) : `
+            <div class="rm-detail-empty">
+              <div class="rm-detail-empty-icon">📋</div>
+              <p>选择请求查看详情</p>
+            </div>
+          `}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function rmGetProcessList() {
+  const rm = state.testTools.requestMonitor;
+  const processes = new Set();
+  rm.flows.forEach((f) => {
+    if (f.processName) processes.add(f.processName);
+  });
+  return Array.from(processes).sort();
+}
+
+function rmGetFilteredFlows() {
+  const rm = state.testTools.requestMonitor;
+  let flows = rm.flows;
+  if (rm.filterProtocol !== "all") flows = flows.filter((f) => f.protocol === rm.filterProtocol);
+  if (rm.filterStatus !== "all") {
+    if (rm.filterStatus === "2xx") flows = flows.filter((f) => f.status >= 200 && f.status < 300);
+    else if (rm.filterStatus === "4xx") flows = flows.filter((f) => f.status >= 400 && f.status < 500);
+    else if (rm.filterStatus === "5xx") flows = flows.filter((f) => f.status >= 500 && f.status < 600);
+    else if (rm.filterStatus === "err") flows = flows.filter((f) => !f.status || f.status === 0);
+  }
+  if (rm.filterProcess !== "all") flows = flows.filter((f) => f.processName === rm.filterProcess);
+  if (rm.searchQuery) {
+    const q = rm.searchQuery.toLowerCase();
+    flows = flows.filter((f) => (f.url || "").toLowerCase().includes(q) || (f.method || "").toLowerCase().includes(q));
+  }
+  return flows;
+}
+
+function rmRenderFlowList() {
+  const rm = state.testTools.requestMonitor;
+  const flows = rmGetFilteredFlows();
+  if (!flows.length) {
+    return `<div class="rm-list-empty">${rm.running ? "等待请求中..." : "启动监控以捕获流量"}</div>`;
+  }
+  return `
+    <div class="rm-flow-list">
+      <div class="rm-flow-head">
+        <span class="rm-fh-method">方法</span>
+        <span class="rm-fh-status">状态</span>
+        <span class="rm-fh-url">URL</span>
+        <span class="rm-fh-size">大小</span>
+        <span class="rm-fh-time">耗时</span>
+      </div>
+      ${flows.map((f) => `
+        <div class="rm-flow-row ${rm.selectedFlowId === f.id ? "selected" : ""}" data-rm-select="${f.id}">
+          <div class="rm-fr-method">
+            <span class="rm-tag rm-tag-${(f.method || "GET").toLowerCase()}">${f.method || "GET"}</span>
+            ${f.mitm ? '<span class="rm-tag rm-tag-mitm-sm">TLS</span>' : ""}
+          </div>
+          <div class="rm-fr-status">
+            ${f.status ? `<span class="rm-status rm-status-${String(f.status)[0]}xx">${f.status}</span>` : '<span class="rm-status rm-status-pending">...</span>'}
+          </div>
+          <div class="rm-fr-url" title="${escapeHtml(f.url || "")}">
+            ${f.protocol === "https" ? '<span class="rm-proto-icon-sm">🔒</span>' : '<span class="rm-proto-icon-sm">🌐</span>'}
+            <span class="rm-fr-url-text">${escapeHtml(rmTruncateUrl(f.url, 60))}</span>
+          </div>
+          <div class="rm-fr-size">${f.size ? rmFormatBytes(f.size) : "-"}</div>
+          <div class="rm-fr-time">
+            <span class="rm-time rm-time-${f.time > 3000 ? "slow" : f.time > 1000 ? "med" : "fast"}">${rmFormatTime(f.time)}</span>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+}
+
+function rmRenderDetail(flowId) {
+  const rm = state.testTools.requestMonitor;
+  const f = rm.flows.find((x) => x.id === flowId);
+  if (!f) return "";
+  const tab = rm.detailTab || "request";
+  return `
+    <div class="rm-detail">
+      <div class="rm-detail-header">
+        <span class="rm-detail-method rm-tag rm-tag-${(f.method || "GET").toLowerCase()}">${f.method || "GET"}</span>
+        <span class="rm-detail-status rm-status rm-status-${f.status ? String(f.status)[0] + "xx" : "pending"}">${f.status || "..."}</span>
+        <span class="rm-detail-url" title="${escapeHtml(f.url || "")}">${escapeHtml(rmTruncateUrl(f.url, 50))}</span>
+        <button class="rm-detail-close" data-rm-action="closeDetail">&times;</button>
+      </div>
+      <div class="rm-detail-tabs">
+        <button class="rm-dtab ${tab === "request" ? "active" : ""}" data-rm-dtab="request">请求</button>
+        <button class="rm-dtab ${tab === "response" ? "active" : ""}" data-rm-dtab="response">响应</button>
+        <button class="rm-dtab ${tab === "timeline" ? "active" : ""}" data-rm-dtab="timeline">耗时</button>
+        <button class="rm-dtab ${tab === "detail" ? "active" : ""}" data-rm-dtab="detail">详细</button>
+      </div>
+      <div class="rm-detail-body">
+        ${tab === "request" ? rmRenderRequestTab(f) : ""}
+        ${tab === "response" ? rmRenderResponseTab(f) : ""}
+        ${tab === "timeline" ? rmRenderTimelineTab(f) : ""}
+        ${tab === "detail" ? rmRenderInfoTab(f) : ""}
+      </div>
+    </div>
+  `;
+}
+
+function rmRenderRequestTab(f) {
+  let html = "";
+  html += `<div class="rm-sec-block"><h6 class="rm-sec-title">请求行</h6>`;
+  html += `<pre class="rm-code rm-req-line">${escapeHtml(f.method || "GET")} ${escapeHtml(f.url || "/")} ${f.protocol === "https" ? "HTTP/1.1 (TLS)" : "HTTP/1.1"}</pre></div>`;
+
+  html += `<div class="rm-sec-block"><h6 class="rm-sec-title">请求头</h6>`;
+  if (f.requestHeaders && Object.keys(f.requestHeaders).length) {
+    html += `<div class="rm-kv-list">`;
+    html += Object.entries(f.requestHeaders).map(([k, v]) => `
+      <div class="rm-kv-row"><span class="rm-kv-key">${escapeHtml(k)}</span><span class="rm-kv-val">${escapeHtml(String(v))}</span></div>`).join("");
+    html += `</div>`;
+  } else { html += '<div class="rm-kv-empty">无请求头</div>'; }
+  html += `</div>`;
+
+  html += `<div class="rm-sec-block"><h6 class="rm-sec-title">请求体${f.requestBody ? ` (${rmFormatBytes(new TextEncoder().encode(f.requestBody).length)})` : ""}</h6>`;
+  if (f.requestBody) { html += `<pre class="rm-code">${rmTryHighlight(f.requestBody)}</pre>`; }
+  else { html += '<div class="rm-kv-empty">无请求体</div>'; }
+  html += `</div>`;
+
+  return html;
+}
+
+function rmRenderResponseTab(f) {
+  let html = "";
+  html += `<div class="rm-sec-block"><h6 class="rm-sec-title">状态行</h6>`;
+  html += `<pre class="rm-code rm-resp-line">${f.protocol === "https" ? "HTTP/1.1" : "HTTP/1.1"} ${f.status || 0} ${escapeHtml(f.statusText || "")}</pre></div>`;
+
+  html += `<div class="rm-sec-block"><h6 class="rm-sec-title">响应头</h6>`;
+  if (f.responseHeaders && Object.keys(f.responseHeaders).length) {
+    html += `<div class="rm-kv-list">`;
+    html += Object.entries(f.responseHeaders).map(([k, v]) => `
+      <div class="rm-kv-row"><span class="rm-kv-key">${escapeHtml(k)}</span><span class="rm-kv-val">${escapeHtml(String(v))}</span></div>`).join("");
+    html += `</div>`;
+  } else { html += '<div class="rm-kv-empty">无响应头</div>'; }
+  html += `</div>`;
+
+  html += `<div class="rm-sec-block"><h6 class="rm-sec-title">响应体${f.responseBody ? ` (${rmFormatBytes(new TextEncoder().encode(f.responseBody).length)})` : ""}</h6>`;
+  if (f.responseBody) { html += `<pre class="rm-code">${rmTryHighlight(f.responseBody)}</pre>`; }
+  else { html += '<div class="rm-kv-empty">无响应体</div>'; }
+  html += `</div>`;
+
+  return html;
+}
+
+function rmRenderInfoTab(f) {
+  const ts = f.timestamp ? new Date(f.timestamp) : null;
+  return `
+    <div class="rm-info-grid">
+      <div class="rm-info-item"><span class="rm-info-label">进程名称</span><span class="rm-info-val">${f.processName ? escapeHtml(f.processName) : '<em class="rm-info-na">未知</em>'}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">请求时间</span><span class="rm-info-val">${ts ? ts.toLocaleString(uiLocale(), { hour12: false }) : '<em class="rm-info-na">-</em>'}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">本地地址</span><span class="rm-info-val mono">${f.localAddress || "127.0.0.1"}:${f.localPort || "-"}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">目标地址</span><span class="rm-info-val mono">${f.remoteHost || "-"}:${f.remotePort || "-"}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">协议</span><span class="rm-info-val">${(f.protocol || "http").toUpperCase()}${f.mitm ? ' <span class="rm-tag rm-tag-mitm-sm">MITM</span>' : ''}${f.isTunnel ? ' <span class="rm-tag rm-tag-tun-sm">隧道</span>' : ''}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">方法</span><span class="rm-info-val">${f.method || "-"}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">状态码</span><span class="rm-info-val">${f.status || (f.isTunnel && !f.tunnelClosed ? "连接中" : f.status === 0 ? "等待中" : "-")}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">总耗时</span><span class="rm-info-val">${rmFormatTime(f.time || 0)}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">传输大小</span><span class="rm-info-val">${f.size ? rmFormatBytes(f.size) : "-"}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">内容类型</span><span class="rm-info-val">${f.responseContentType || f.responseHeaders?.["content-type"] || '<em class="rm-info-na">-</em>'}</span></div>
+      <div class="rm-info-item"><span class="rm-info-label">Flow ID</span><span class="rm-info-val mono">#${f.id}</span></div>
+    </div>
+  `;
+}
+
+function rmRenderTimelineTab(f) {
+  const t = f.time || 0;
+  return `
+    <div class="rm-timeline">
+      <div class="rm-tl-row"><span>DNS查询</span><span>-</span></div>
+      <div class="rm-tl-row"><span>TCP连接</span><span>-</span></div>
+      ${f.protocol === "https" ? `<div class="rm-tl-row"><span>TLS握手</span><span>${t ? Math.round(t * 0.3) + "ms" : "-"}</span></div>` : ""}
+      <div class="rm-tl-row"><span>服务器处理 (TTFB)</span><span>${t ? Math.round(t * 0.6) + "ms" : "-"}</span></div>
+      <div class="rm-tl-row"><span>内容传输</span><span>${t ? Math.round(t * 0.1) + "ms" : "-"}</span></div>
+      <div class="rm-tl-row rm-tl-total"><span>总计</span><span>${rmFormatTime(t)}</span></div>
+    </div>
+  `;
+}
+
+function renderRouteManager() {
+  const rm = state.testTools.routeManager;
+  const tabs = [
+    { id: "table", title: "路由表", icon: "📋" },
+    { id: "interfaces", title: "网卡信息", icon: "🌐" },
+    { id: "trace", title: "路径追踪", icon: "🔍" },
+    { id: "edit", title: "路由编辑", icon: "✏️" },
+    { id: "proxyMonitor", title: "代理监测", icon: "🛡️" },
+    { id: "logs", title: "操作日志", icon: "📝" }
+  ];
+
+  return `
+    <div class="rm-container">
+      <div class="rm-header">
+        <h1 class="suite-title">
+          ${suiteIcon("routeManager")}
+          网络路由管理
+        </h1>
+        <p class="suite-desc">查询、编辑和管理 Windows 系统路由表</p>
+      </div>
+
+      <div class="rm-tabs">
+        ${tabs.map(tab => `
+          <button 
+            class="rm-tab ${rm.activeTab === tab.id ? 'active' : ''}" 
+            data-rm-tab="${tab.id}"
+          >
+            <span>${tab.icon}</span>
+            <span>${tab.title}</span>
+          </button>
+        `).join('')}
+      </div>
+
+      <div class="rm-content">
+        ${rm.activeTab === 'table' ? renderRouteTable() : ''}
+        ${rm.activeTab === 'interfaces' ? renderInterfacesList() : ''}
+        ${rm.activeTab === 'trace' ? renderTraceRoute() : ''}
+        ${rm.activeTab === 'edit' ? renderRouteEditor() : ''}
+        ${rm.activeTab === 'proxyMonitor' ? renderRouteProxyMonitor() : ''}
+        ${rm.activeTab === 'logs' ? renderOperationLogs() : ''}
+      </div>
+
+      ${rm.selectedRoute ? renderRouteDetail(rm.selectedRoute) : ''}
+    </div>
+  `;
+}
+
+function renderRouteTable() {
+  const rm = state.testTools.routeManager;
+  
+  if (rm.isLoading) {
+    return '<div class="rm-loading">正在加载路由表...</div>';
+  }
+
+  if (!rm.routes || rm.routes.length === 0) {
+    return `
+      <div class="rm-empty">
+        <p>暂无路由数据</p>
+        <button class="suite-chip primary" data-route-action="refreshRoutes">刷新路由表</button>
+      </div>
+    `;
+  }
+
+  const filteredRoutes = filterAndSortRoutes();
+  
+  return `
+    <div class="rm-toolbar">
+      <button class="suite-chip primary" data-route-action="refreshRoutes">🔄 刷新</button>
+      <span class="rm-count">共 ${filteredRoutes.length} 条 / 总计 ${rm.routes.length} 条</span>
+      
+      <div class="rm-filters">
+        <input 
+          type="text" 
+          class="rm-filter-input" 
+          placeholder="搜索目标地址..." 
+          value="${escapeHtml(rm.filters.destination)}"
+          data-rm-filter="destination"
+        />
+        <input 
+          type="text" 
+          class="rm-filter-input" 
+          placeholder="搜索网关..." 
+          value="${escapeHtml(rm.filters.gateway)}"
+          data-rm-filter="gateway"
+        />
+        <select class="rm-select" data-rm-filter="type">
+          <option value="all" ${rm.filters.type === 'all' ? 'selected' : ''}>全部类型</option>
+          <option value="default" ${rm.filters.type === 'default' ? 'selected' : ''}>默认路由</option>
+          <option value="host" ${rm.filters.type === 'host' ? 'selected' : ''}>主机路由</option>
+          <option value="subnet24" ${rm.filters.type === 'subnet24' ? 'selected' : ''}>/24子网</option>
+          <option value="subnet16" ${rm.filters.type === 'subnet16' ? 'selected' : ''}>/16子网</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="rm-table-wrapper">
+      <table class="rm-table">
+        <thead>
+          <tr>
+            <th data-rm-sort="destination">目标网络 ↕</th>
+            <th data-rm-sort="netmask">子网掩码 ↕</th>
+            <th data-rm-sort="gateway">网关 ↕</th>
+            <th>接口</th>
+            <th data-rm-sort="metric">跃点数 ↕</th>
+            <th>类型</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filteredRoutes.map((route, idx) => `
+            <tr 
+              class="rm-route-row ${rm.selectedRoute?.destination === route.destination && rm.selectedRoute?.gateway === route.gateway ? 'selected' : ''}"
+              data-rm-select="${idx}"
+            >
+              <td><code>${route.destination}</code></td>
+              <td><code>${route.netmask}</code></td>
+              <td><strong>${route.gateway}</strong></td>
+              <td>${route.interface || '-'}</td>
+              <td>${route.metric}</td>
+              <td>
+                <span class="rm-badge ${getRouteTypeBadgeClass(route.type)}">${getRouteTypeLabel(route.type)}</span>
+              </td>
+              <td>
+                <button 
+                  class="suite-chip sm" 
+                  data-route-action="viewDetail"
+                  data-rm-idx="${idx}"
+                  title="查看详情"
+                >详情</button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="rm-summary">
+      <div class="rm-stat">
+        <span class="label">默认路由</span>
+        <span class="value">${rm.routes.filter(r => r.type === 'default').length}</span>
+      </div>
+      <div class="rm-stat">
+        <span class="label">主机路由</span>
+        <span class="value">${rm.routes.filter(r => r.type === 'host').length}</span>
+      </div>
+      <div class="rm-stat">
+        <span class="label">子网路由</span>
+        <span class="value">${rm.routes.filter(r => r.type.includes('subnet')).length}</span>
+      </div>
+      <div class="rm-stat">
+        <span class="label">本地回环</span>
+        <span class="value">${rm.routes.filter(r => r.destination.startsWith('127.')).length}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderInterfacesList() {
+  const rm = state.testTools.routeManager;
+  
+  if (rm.isLoading) {
+    return '<div class="rm-loading">正在加载网卡信息...</div>';
+  }
+
+  if (!rm.interfaces || rm.interfaces.length === 0) {
+    return `
+      <div class="rm-empty">
+        <p>暂无网卡信息</p>
+        <button class="suite-chip primary" data-route-action="refreshInterfaces">刷新网卡信息</button>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="rm-toolbar">
+      <button class="suite-chip primary" data-route-action="refreshInterfaces">🔄 刷新</button>
+      <span class="rm-count">共 ${rm.interfaces.length} 个网络接口</span>
+    </div>
+
+    <div class="rm-interfaces-grid">
+      ${rm.interfaces.map(iface => `
+        <div class="rm-interface-card">
+          <h3 class="iface-name">${escapeHtml(iface.name)}</h3>
+          <p class="iface-desc">${escapeHtml(iface.description || '')}</p>
+          
+          <div class="iface-info">
+            <div class="info-row">
+              <span class="info-label">MAC地址:</span>
+              <span class="info-value"><code>${iface.mac || 'N/A'}</code></span>
+            </div>
+            
+            ${iface.ipv4 && iface.ipv4.length > 0 ? `
+              <div class="info-row">
+                <span class="info-label">IPv4地址:</span>
+                <div class="info-value">
+                  ${iface.ipv4.map(ip => `<code>${ip}</code>`).join(', ')}
+                </div>
+              </div>
+            ` : ''}
+            
+            ${iface.subnetMasks && iface.subnetMasks.length > 0 ? `
+              <div class="info-row">
+                <span class="info-label">子网掩码:</span>
+                <div class="info-value">
+                  ${iface.subnetMasks.map(mask => `<code>${mask}</code>`).join(', ')}
+                </div>
+              </div>
+            ` : ''}
+            
+            ${iface.gateways && iface.gateways.length > 0 ? `
+              <div class="info-row">
+                <span class="info-label">默认网关:</span>
+                <div class="info-value">
+                  ${iface.gateways.map(gw => `<strong>${gw}</strong>`).join(', ')}
+                </div>
+              </div>
+            ` : ''}
+            
+            ${iface.dnsServers && iface.dnsServers.length > 0 ? `
+              <div class="info-row">
+                <span class="info-label">DNS服务器:</span>
+                <div class="info-value">
+                  ${iface.dnsServers.map(dns => `<code>${dns}</code>`).join(', ')}
+                </div>
+              </div>
+            ` : ''}
+            
+            <div class="info-row">
+              <span class="info-label">DHCP:</span>
+              <span class="info-value">
+                <span class="rm-badge ${iface.dhcpEnabled ? 'success' : 'warning'}">
+                  ${iface.dhcpEnabled ? '已启用' : '已禁用'}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderTraceRoute() {
+  const rm = state.testTools.routeManager;
+  
+  return `
+    <div class="rm-trace-container">
+      <div class="rm-trace-form">
+        <div class="form-group">
+          <label>目标IP或域名:</label>
+          <input 
+            type="text" 
+            class="rm-input" 
+            placeholder="例如: 8.8.8.8 或 www.google.com"
+            value="${escapeHtml(rm.traceTarget)}"
+            data-rm-field="traceTarget"
+          />
+        </div>
+        
+        <div class="form-actions">
+          <button 
+            class="suite-chip primary ${rm.isTracing ? 'disabled' : ''}"
+            data-route-action="startTrace"
+            ${rm.isTracing ? 'disabled' : ''}
+          >
+            ${rm.isTracing ? '⏳ 追踪中...' : '🔍 开始追踪'}
+          </button>
+          <button class="suite-chip" data-route-action="clearTrace">清空结果</button>
+        </div>
+      </div>
+
+      ${rm.isTracing ? `
+        <div class="rm-trace-progress">
+          <div class="progress-bar"></div>
+          <p>正在追踪到 ${rm.traceTarget} 的路由路径...</p>
+        </div>
+      ` : ''}
+
+      ${rm.traceResult && rm.traceResult.length > 0 ? `
+        <div class="rm-trace-result">
+          <h3>路由路径 (${rm.traceResult.length} 跳)</h3>
+          <div class="trace-path">
+            ${rm.traceResult.map((hop, idx) => `
+              <div class="hop-item ${hop.status}">
+                <div class="hop-number">${hop.hop}</div>
+                <div class="hop-info">
+                  <div class="hop-ip"><code>${hop.ip}</code></div>
+                  <div class="hop-hostname">${escapeHtml(hop.hostname)}</div>
+                  ${hop.latency ? `<div class="hop-latency">${hop.latency}ms</div>` : ''}
+                  ${hop.status === 'timeout' ? '<div class="hop-timeout">请求超时</div>' : ''}
+                </div>
+                ${idx < rm.traceResult.length - 1 ? '<div class="hop-arrow">↓</div>' : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderRouteEditor() {
+  const rm = state.testTools.routeManager;
+  
+  const adminStatus = rm.isAdmin === null ? 
+    '<span class="admin-unknown">未检测</span>' :
+    rm.isAdmin ?
+    '<span class="admin-success">✓ 已获取管理员权限</span>' :
+    '<span class="admin-error">✗ 无管理员权限</span>';
+
+  return `
+    <div class="rm-editor-container">
+      <div class="rm-admin-status">
+        <span class="status-label">权限状态:</span>
+        ${adminStatus}
+        <button class="suite-chip sm" data-route-action="checkAdmin">检查权限</button>
+      </div>
+
+      ${!rm.isAdmin ? `
+        <div class="rm-admin-warning">
+          ⚠️ 路由编辑操作需要管理员权限。请以管理员身份运行应用程序。
+        </div>
+      ` : ''}
+
+      <div class="rm-editor-tabs">
+        <button 
+          class="rm-editor-tab ${!rm.showAddForm ? 'active' : ''}"
+          data-route-action="showEditPanel"
+        >
+          编辑现有路由
+        </button>
+        <button 
+          class="rm-editor-tab ${rm.showAddForm ? 'active' : ''}"
+          data-route-action="showAddForm"
+        >
+          ➕ 添加新路由
+        </button>
+      </div>
+
+      ${rm.showAddForm ? renderAddRouteForm() : renderEditRoutePanel()}
+    </div>
+  `;
+}
+
+function renderAddRouteForm() {
+  return `
+    <div class="rm-form-panel">
+      <h3>添加新路由</h3>
+      <form data-rm-form="addRoute">
+        <div class="form-group">
+          <label for="addDestination">目标网络 *:</label>
+          <input 
+            type="text" 
+            id="addDestination"
+            class="rm-input" 
+            placeholder="例如: 192.168.1.0"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="addMask">子网掩码 *:</label>
+          <input 
+            type="text" 
+            id="addMask"
+            class="rm-input" 
+            placeholder="例如: 255.255.255.0"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="addGateway">网关地址 *:</label>
+          <input 
+            type="text" 
+            id="addGateway"
+            class="rm-input" 
+            placeholder="例如: 192.168.1.1"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="addMetric">跃点数:</label>
+          <input 
+            type="number" 
+            id="addMetric"
+            class="rm-input" 
+            placeholder="1-9999"
+            min="1"
+            max="9999"
+            value="10"
+          />
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="suite-chip primary">添加路由</button>
+          <button type="button" class="suite-chip" data-route-action="cancelAdd">取消</button>
+        </div>
+      </form>
+    </div>
+  `;
+}
+
+function renderEditRoutePanel() {
+  const rm = state.testTools.routeManager;
+  
+  if (!rm.routes || rm.routes.length === 0) {
+    return '<div class="rm-empty">请先加载路由表</div>';
+  }
+
+  return `
+    <div class="rm-edit-panel">
+      <h3>选择要编辑的路由</h3>
+      <div class="rm-select-list">
+        ${rm.routes.slice(0, 20).map((route, idx) => `
+          <div 
+            class="rm-select-item ${rm.editingRoute?.destination === route.destination ? 'selected' : ''}"
+            data-rm-edit-select="${idx}"
+          >
+            <div class="item-main">
+              <code>${route.destination}/${cidrFromMask(route.netmask)}</code>
+              → <strong>${route.gateway}</strong>
+            </div>
+            <div class="item-meta">
+              接口: ${route.interface || '-'} | 跃点: ${route.metric}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      ${rm.editingRoute ? renderEditRouteForm(rm.editingRoute) : ''}
+    </div>
+  `;
+}
+
+function renderEditRouteForm(route) {
+  return `
+    <div class="rm-form-panel editing">
+      <h4>编辑路由: ${route.destination}</h4>
+      <form data-rm-form="editRoute">
+        <input type="hidden" name="oldDestination" value="${route.destination}" />
+        <input type="hidden" name="oldMask" value="${route.netmask}" />
+
+        <div class="form-group">
+          <label>新目标网络:</label>
+          <input 
+            type="text" 
+            name="newDestination"
+            class="rm-input" 
+            value="${route.destination}"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>新子网掩码:</label>
+          <input 
+            type="text" 
+            name="newMask"
+            class="rm-input" 
+            value="${route.netmask}"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>新网关:</label>
+          <input 
+            type="text" 
+            name="newGateway"
+            class="rm-input" 
+            value="${route.gateway}"
+          />
+        </div>
+
+        <div class="form-group">
+          <label>新跃点数:</label>
+          <input 
+            type="number" 
+            name="metric"
+            class="rm-input" 
+            value="${route.metric}"
+            min="1"
+            max="9999"
+          />
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="suite-chip primary">保存修改</button>
+          <button type="button" class="suite-chip warn" data-route-action="deleteSelected">删除此路由</button>
+          <button type="button" class="suite-chip" data-route-action="cancelEdit">取消</button>
+        </div>
+      </form>
+    </div>
+  `;
+}
+
+function renderRouteProxyMonitor() {
+  const rm = state.testTools.routeManager;
+  const pm = rm.proxyMonitor;
+  
+  return `
+    <div class="pm-container">
+      <div class="pm-header">
+        <h2 class="pm-title">🛡️ 本地代理监测</h2>
+        <p class="pm-desc">全面检测系统代理设置、第三方代理软件运行状态及网络端口监听情况</p>
+        
+        <div class="rm-toolbar">
+          <button class="suite-chip primary" data-rm-pm-action="fullScan" ${pm.isLoading ? 'disabled' : ''}>
+            ${pm.isLoading ? '⏳ 扫描中...' : '🔍 全面扫描'}
+          </button>
+          <button class="suite-chip" data-rm-pm-action="scanSystemProxy">
+            📡 系统代理
+          </button>
+          <button class="suite-chip" data-rm-pm-action="scanProcesses">
+            🔄 进程检测
+          </button>
+          <button class="suite-chip" data-rm-pm-action="scanPorts">
+            🔌 端口扫描
+          </button>
+          ${pm.lastScanTime ? `<span class="pm-last-scan">上次扫描: ${formatTimestamp(pm.lastScanTime)}</span>` : ''}
+        </div>
+      </div>
+
+      ${pm.fullReport ? renderProxySummary(pm.fullReport) : ''}
+
+      <div class="rm-sections">
+        <div class="rm-section">
+          <h3 class="rm-section-title">📊 系统级代理配置</h3>
+          ${pm.systemProxy ? renderSystemProxyStatus(pm.systemProxy) : `
+            <div class="rm-empty">
+              <p>点击"系统代理"按钮检测系统代理配置</p>
+            </div>
+          `}
+        </div>
+
+        <div class="rm-section">
+          <h3 class="rm-section-title">🚀 第三方代理软件</h3>
+          ${pm.proxySoftware.length > 0 ? renderProxySoftwareList(pm.proxySoftware) : `
+            <div class="rm-empty">
+              <p>未检测到已知代理软件</p>
+              <p class="hint">支持: Charles、Fiddler、Burp Suite、Shadowsocks、V2RayN、Clash等</p>
+            </div>
+          `}
+        </div>
+
+        <div class="rm-section">
+          <h3 class="rm-section-title">⚠️ 可疑进程</h3>
+          ${pm.suspiciousProcesses.length > 0 ? renderSuspiciousProcesses(pm.suspiciousProcesses) : `
+            <div class="rm-empty">
+              <p>未发现可疑代理进程</p>
+            </div>
+          `}
+        </div>
+
+        <div class="rm-section">
+          <h3 class="rm-section-title">🌐 代理端口监听</h3>
+          ${pm.listeningPorts.length > 0 ? renderListeningPorts(pm.listeningPorts) : `
+            <div class="rm-empty">
+              <p>未检测到常见代理端口监听</p>
+              <p class="hint">监控端口: 8080, 8888, 1080, 7890, 10808等</p>
+            </div>
+          `}
+        </div>
+      </div>
+
+      ${pm.isLoading ? '<div class="pm-loading-overlay"><div class="pm-spinner"></div><p>正在分析系统代理状态...</p></div>' : ''}
+    </div>
+  `;
+}
+
+function renderProxySummary(report) {
+  if (!report || !report.summary) return '';
+  
+  const { summary } = report;
+  const riskColors = {
+    low: 'success',
+    medium: 'warning',
+    high: 'danger'
+  };
+  
+  return `
+    <div class="pm-summary ${riskColors[summary.riskLevel]}">
+      <div class="pm-summary-item">
+        <span class="label">代理状态:</span>
+        <span class="value">${summary.hasProxy ? '✅ 已开启' : '❌ 未开启'}</span>
+      </div>
+      <div class="pm-summary-item">
+        <span class="label">代理类型:</span>
+        <span class="value">${summary.proxyType.length > 0 ? summary.proxyType.join(', ') : '-'}</span>
+      </div>
+      <div class="pm-summary-item">
+        <span class="label">检测数量:</span>
+        <span class="value">${summary.proxyCount} 个</span>
+      </div>
+      <div class="pm-summary-item">
+        <span class="label">风险等级:</span>
+        <span class="value pm-risk-${summary.riskLevel}">
+          ${summary.riskLevel === 'low' ? '🟢 低' : summary.riskLevel === 'medium' ? '🟡 中' : '🔴 高'}
+        </span>
+      </div>
+    </div>
+  `;
+}
+
+function renderSystemProxyStatus(proxy) {
+  if (!proxy) return '';
+  
+  return `
+    <div class="pm-proxy-status ${proxy.enabled ? 'enabled' : 'disabled'}">
+      <div class="status-header">
+        <span class="status-indicator ${proxy.enabled ? 'on' : 'off'}"></span>
+        <strong>系统代理: ${proxy.enabled ? '已启用' : '未启用'}</strong>
+      </div>
+      
+      ${proxy.enabled ? `
+        <div class="proxy-details">
+          <div class="proxy-detail-row">
+            <label>HTTP代理:</label>
+            <value>${proxy.http || '<span class="not-set">未设置</span>'}</value>
+          </div>
+          <div class="proxy-detail-row">
+            <label>HTTPS代理:</label>
+            <value>${proxy.https || '<span class="not-set">未设置</span>'}</value>
+          </div>
+          <div class="proxy-detail-row">
+            <label>FTP代理:</label>
+            <value>${proxy.ftp || '<span class="not-set">未设置</span>'}</value>
+          </div>
+          <div class="proxy-detail-row">
+            <label>SOCKS代理:</label>
+            <value>${proxy.socks || '<span class="not-set">未设置</span>'}</value>
+          </div>
+          ${proxy.pacUrl ? `
+            <div class="proxy-detail-row">
+              <label>PAC地址:</label>
+              <value><code>${escapeHtml(proxy.pacUrl)}</code></value>
+            </div>
+          ` : ''}
+          ${proxy.bypassList && proxy.bypassList.length > 0 ? `
+            <div class="proxy-detail-row">
+              <label>例外列表:</label>
+              <value>${proxy.bypassList.slice(0, 5).join(', ')}${proxy.bypassList.length > 5 ? `... (+${proxy.bypassList.length - 5})` : ''}</value>
+            </div>
+          ` : ''}
+          <div class="proxy-detail-row">
+            <label>自动检测:</label>
+            <value>${proxy.autoDetect ? '✅ 已启用' : '❌ 未启用'}</value>
+          </div>
+        </div>
+      ` : `
+        <div class="proxy-disabled-hint">
+          <p>系统代理当前未启用</p>
+          <p class="hint">如需使用代理，请在系统设置中手动配置或通过第三方软件自动设置</p>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderProxySoftwareList(softwareList) {
+  return `
+    <div class="pm-software-list">
+      ${softwareList.map(software => `
+        <div class="pm-software-card detected">
+          <div class="software-header">
+            <span class="software-icon">🚀</span>
+            <div class="software-info">
+              <h4>${escapeHtml(software.displayName)}</h4>
+              <span class="software-type">${escapeHtml(software.type)}</span>
+            </div>
+            <span class="software-status running">● 运行中</span>
+          </div>
+          
+          <div class="software-details">
+            <div class="detail-row">
+              <label>预期端口:</label>
+              <value>${software.expectedPorts && software.expectedPorts.length > 0 
+                ? software.expectedPorts.map(p => `<code>${p}</code>`).join(', ') 
+                : '<span class="not-set">无固定端口</span>'
+              }</value>
+            </div>
+            
+            <div class="processes-list">
+              <label>相关进程:</label>
+              ${software.processes.map(proc => `
+                <div class="process-item" data-pm-process="${proc.pid}">
+                  <span class="process-name">${escapeHtml(proc.imageName)}</span>
+                  <span class="process-pid">PID: ${proc.pid}</span>
+                  <span class="process-memory">${proc.memoryUsage}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderSuspiciousProcesses(processes) {
+  return `
+    <div class="pm-suspicious-list">
+      <div class="suspicious-warning">
+        ⚠️ 检测到 ${processes.length} 个可能与代理相关的可疑进程
+      </div>
+      
+      <table class="pm-table">
+        <thead>
+          <tr>
+            <th>进程名</th>
+            <th>PID</th>
+            <th>内存占用</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${processes.map(proc => `
+            <tr>
+              <td><code>${escapeHtml(proc.imageName)}</code></td>
+              <td>${proc.pid}</td>
+              <td>${proc.memoryUsage}</td>
+              <td>
+                <button class="suite-chip small" data-rm-pm-info="${proc.pid}">
+                  ℹ️ 详情
+                </button>
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderListeningPorts(ports) {
+  const commonPorts = ports.filter(p => p.isCommonProxyPort);
+  const otherPorts = ports.filter(p => !p.isCommonProxyPort);
+  
+  return `
+    <div class="pm-ports-list">
+      ${commonPorts.length > 0 ? `
+        <div class="ports-group common">
+          <h4>常见代理端口 (${commonPorts.length})</h4>
+          <table class="pm-table">
+            <thead>
+              <tr>
+                <th>端口</th>
+                <th>协议</th>
+                <th>监听地址</th>
+                <th>PID</th>
+                <th>类型</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${commonPorts.map(port => `
+                <tr class="port-common">
+                  <td><code class="port-number">${port.port}</code></td>
+                  <td>${port.protocol}</td>
+                  <td><code>${port.address || '*'}</code></td>
+                  <td>${port.pid}</td>
+                  <td><span class="pm-badge info">代理端口</span></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : ''}
+      
+      ${otherPorts.length > 0 ? `
+        <div class="ports-group other">
+          <h4>其他可能端口 (${otherPorts.length})</h4>
+          <table class="pm-table">
+            <thead>
+              <tr>
+                <th>端口</th>
+                <th>协议</th>
+                <th>监听地址</th>
+                <th>PID</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${otherPorts.slice(0, 10).map(port => `
+                <tr>
+                  <td><code>${port.port}</code></td>
+                  <td>${port.protocol}</td>
+                  <td><code>${port.address || '*'}</code></td>
+                  <td>${port.pid}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+function renderOperationLogs() {
+  const rm = state.testTools.routeManager;
+  
+  return `
+    <div class="rm-logs-container">
+      <div class="rm-toolbar">
+        <button class="suite-chip primary" data-route-action="refreshLogs">🔄 刷新日志</button>
+        <span class="rm-count">共 ${rm.logs.length} 条操作记录</span>
+      </div>
+
+      ${rm.logs.length === 0 ? `
+        <div class="rm-empty">
+          <p>暂无操作日志</p>
+          <p class="hint">执行路由编辑操作后，日志将显示在这里</p>
+        </div>
+      ` : `
+        <div class="rm-logs-table-wrapper">
+          <table class="rm-table">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>操作类型</th>
+                <th>用户</th>
+                <th>详情</th>
+                <th>状态</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rm.logs.slice(0, 50).map(log => `
+                <tr>
+                  <td><small>${formatTimestamp(log.timestamp)}</small></td>
+                  <td>
+                    <span class="rm-badge ${log.operation.includes('ADD') ? 'success' : log.operation.includes('DELETE') ? 'danger' : 'info'}">
+                      ${log.operation}
+                    </span>
+                  </td>
+                  <td>${escapeHtml(log.user)}</td>
+                  <td class="log-detail">
+                    <pre>${formatLogDetails(log)}</pre>
+                  </td>
+                  <td>
+                    <span class="rm-badge ${log.success ? 'success' : 'error'}">
+                      ${log.success ? '成功' : '失败'}
+                    </span>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderRouteDetail(route) {
+  return `
+    <div class="rm-detail-overlay" data-rm-action="closeDetail">
+      <div class="rm-detail-modal" onclick="event.stopPropagation()">
+        <div class="detail-header">
+          <h3>路由详情</h3>
+          <button class="close-btn" data-rm-action="closeDetail">×</button>
+        </div>
+        
+        <div class="detail-content">
+          <div class="detail-row">
+            <label>目标网络:</label>
+            <value><code>${route.destination}</code></value>
+          </div>
+          <div class="detail-row">
+            <label>子网掩码:</label>
+            <value><code>${route.netmask}</code> (${cidrFromMask(route.netmask)})</value>
+          </div>
+          <div class="detail-row">
+            <label>网关:</label>
+            <value><strong>${route.gateway}</strong></value>
+          </div>
+          <div class="detail-row">
+            <label>接口:</label>
+            <value>${route.interface || '自动'}</value>
+          </div>
+          <div class="detail-row">
+            <label>跃点数:</label>
+            <value>${route.metric}</value>
+          </div>
+          <div class="detail-row">
+            <label>路由类型:</label>
+            <value>${getRouteTypeLabel(route.type)}</value>
+          </div>
+        </div>
+
+        <div class="detail-actions">
+          <button class="suite-chip sm" data-route-action="traceToGateway" data-gateway="${route.gateway}">
+            追踪到此网关
+          </button>
+          <button class="suite-chip sm" data-route-action="editThisRoute">编辑此路由</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function truncateUrl(url, maxLen = 50) {
+  if (url.length <= maxLen) return url;
+  return url.slice(0, maxLen) + "...";
 }
 
 function parseJsonValue(text) {
@@ -1666,7 +4932,7 @@ function xmlToJson(text) {
 function jsonToCsv(value) {
   const rows = Array.isArray(value) ? value : [value];
   if (!rows.every((row) => row && typeof row === "object" && !Array.isArray(row))) {
-    throw new Error("JSON → CSV 需要对象或对象数组。");
+    throw new Error(uiText("JSON → CSV 需要对象或对象数组。"));
   }
   const headers = Array.from(new Set(rows.flatMap((row) => Object.keys(row))));
   const quote = (cell) => {
@@ -1807,7 +5073,7 @@ function generatePasswords() {
   ].map((pool) => pwd.excludeSimilar ? [...pool].filter((char) => !similar.has(char)).join("") : pool).filter(Boolean);
   const all = pools.join("");
   if (!all) {
-    pwd.output = ["请至少选择一种字符类型。"];
+    pwd.output = [t("passwordSelectType")];
     renderTestTools();
     return;
   }
@@ -1889,13 +5155,13 @@ function bytesToHex(bytes) {
 
 function hexToBytes(text) {
   const cleaned = String(text || "").replace(/\s+/g, "");
-  if (cleaned.length % 2 !== 0) throw new Error("Hex 长度必须为偶数。");
+  if (cleaned.length % 2 !== 0) throw new Error(uiText("Hex 长度必须为偶数。"));
   return Uint8Array.from(cleaned.match(/.{2}/g) || [], (part) => parseInt(part, 16));
 }
 
 function xorTransform(input, key, operation) {
   const keyBytes = textToBytes(key || "");
-  if (!keyBytes.length) throw new Error("XOR 需要输入 Key。");
+  if (!keyBytes.length) throw new Error(uiText("XOR 需要输入 Key。"));
   const source = operation === "decrypt" ? base64ToBytes(input) : textToBytes(input);
   const result = source.map((byte, index) => byte ^ keyBytes[index % keyBytes.length]);
   return operation === "decrypt" ? bytesToText(result) : bytesToBase64(result);
@@ -1917,6 +5183,276 @@ function normalizeIv(value, length) {
   const iv = new Uint8Array(length);
   iv.set(input.slice(0, length));
   return iv;
+}
+
+async function handleAcAction(action) {
+  const ac = state.testTools.apiClient;
+  if (action === "send") { await sendApiRequest(); return; }
+  if (action === "save") { saveApiRequest(); return; }
+  if (action === "addParam") { ac.params.push({ key: "", value: "", desc: "" }); renderTestTools(); return; }
+  if (action === "addHdr") { ac.headers.push({ key: "", value: "", enabled: true }); renderTestTools(); return; }
+  if (action === "addForm") { ac.formData.push({ key: "", value: "", type: "text" }); renderTestTools(); return; }
+  if (action === "addCookie") { ac.cookies.push({ name: "", value: "", domain: "", path: "/" }); renderTestTools(); return; }
+  if (action === "clearHistory") { ac.history = []; renderTestTools(); return; }
+  const delParam = event?.target?.closest("[data-ac-param-del]");
+  if (delParam) { ac.params.splice(Number(delParam.dataset.acParamDel), 1); renderTestTools(); return; }
+  const delHdr = event?.target?.closest("[data-ac-hdr-del]");
+  if (delHdr) { ac.headers.splice(Number(delHdr.dataset.acHdrDel), 1); renderTestTools(); return; }
+  const delForm = event?.target?.closest("[data-ac-form-del]");
+  if (delForm) { ac.formData.splice(Number(delForm.dataset.acFormDel), 1); renderTestTools(); return; }
+  const delCookie = event?.target?.closest("[data-ac-cookie-del]");
+  if (delCookie) { ac.cookies.splice(Number(delCookie.dataset.acCookieDel), 1); renderTestTools(); return; }
+}
+
+async function sendApiRequest() {
+  const ac = state.testTools.apiClient;
+  let url = (ac.url || "").trim();
+  if (!url) return;
+  const params = ac.params.filter((p) => p.key && p.enabled !== false);
+  if (params.length && !url.includes("?")) url += "?" + params.map((p) => `${encodeURIComponent(p.key)}=${encodeURIComponent(p.value || "")}`).join("&");
+  let headers = {};
+  ac.headers.filter((h) => h.key && h.enabled !== false).forEach((h) => { headers[h.key] = h.value; });
+  if (ac.authType === "bearer" && ac.authToken) headers["Authorization"] = `Bearer ${ac.authToken}`;
+  if (ac.authType === "basic") headers["Authorization"] = `Basic ${btoa(ac.authUser + ":" + ac.authPass)}`;
+  let body = null;
+  if (ac.bodyType === "json") { body = ac.bodyRaw || ""; headers["Content-Type"] = "application/json"; }
+  else if (ac.bodyType === "form") body = buildFormData(ac.formData);
+  else if (ac.bodyType === "urlencoded") { body = ac.formData.filter((f) => f.key).map((f) => `${encodeURIComponent(f.key)}=${encodeURIComponent(f.value || "")}`).join("&"); headers["Content-Type"] = "application/x-www-form-urlencoded"; }
+  else if (ac.bodyType === "raw") body = ac.bodyRaw;
+  ac.sending = true;
+  ac.response = null;
+  renderTestTools();
+  const startTime = performance.now();
+  
+  try {
+    // 使用主进程发送请求（绕过CORS限制）
+    if (!api.apiClientSendRequest) {
+      throw new Error(uiText('API请求功能不可用'));
+    }
+
+    const result = await api.apiClientSendRequest({
+      url: url,
+      method: ac.method,
+      headers: headers,
+      body: body,
+      timeout: 30000
+    });
+
+    const elapsed = Math.round(performance.now() - startTime);
+
+    if (result.success && result.data) {
+      ac.response = { 
+        status: result.data.status, 
+        statusText: result.data.statusText, 
+        headers: result.data.headers, 
+        body: result.data.body, 
+        contentType: result.data.contentType || "", 
+        time: elapsed, 
+        size: result.data.size 
+      };
+    } else {
+      throw new Error(uiText(result.error || '请求失败'));
+    }
+    
+  } catch (err) {
+    const elapsed = Math.round(performance.now() - startTime);
+    ac.response = { status: 0, statusText: err.message || uiText("请求失败"), headers: {}, body: err.stack || String(err), contentType: "text/plain", time: elapsed, size: 0 };
+  } finally {
+    ac.sending = false;
+    renderTestTools();
+  }
+}
+
+function buildFormData(formData) {
+  const fd = new URLSearchParams();
+  formData.filter((f) => f.key).forEach((f) => fd.append(f.key, f.value || ""));
+  return fd.toString();
+}
+
+function saveApiRequest() {
+  const ac = state.testTools.apiClient;
+  const entry = { method: ac.method, url: ac.url, params: [...ac.params], headers: [...ac.headers], bodyType: ac.bodyType, bodyRaw: ac.bodyRaw, savedAt: new Date().toISOString() };
+  ac.history.push(entry);
+  if (ac.history.length > 50) ac.history.shift();
+}
+
+async function handleRmAction(action) {
+  const rm = state.testTools.requestMonitor;
+  if (action === "start") { await startRequestMonitor(); return; }
+  if (action === "stop") { await stopRequestMonitor(); return; }
+  if (action === "clear") { rm.flows = []; rm.selectedFlowId = null; renderTestTools(); return; }
+  if (action === "export") { rmExportFlows(); return; }
+  if (action === "clearSearch") { rm.searchQuery = ""; renderTestTools(); return; }
+  if (action === "closeDetail") { rm.selectedFlowId = null; renderTestTools(); return; }
+  if (action === "installCA") { await rmInstallCA(); return; }
+  if (action === "autoInject") { await rmToggleAutoCapture(); return; }
+  if (action === "toggleMitm") { await rmToggleMitm(); return; }
+}
+
+async function startRequestMonitor() {
+  const rm = state.testTools.requestMonitor;
+  try {
+    if (!api.proxyStart) { alert(uiText("代理功能需要桌面版应用")); return; }
+    let useMitm = rm.mitm;
+    if (useMitm) {
+      const caInfo = await rmCheckCA();
+      rm.caInstalled = caInfo.installed;
+      if (!rm.caInstalled) {
+        useMitm = false;
+      }
+    }
+    const result = await api.proxyStart({ port: rm.port, mitm: useMitm });
+    if (handleLicenseRequired(result)) return;
+    rm.running = true;
+    if (result.mitm !== undefined) rm.mitm = result.mitm;
+    if (rm.mitm) {
+      const caInfo = await rmCheckCA();
+      rm.caInstalled = caInfo.installed;
+    }
+    if (api.proxyInject) {
+      const injectResult = await api.proxyInject(rm.port);
+      if (!injectResult.error) {
+        rm.autoCapture = true;
+      }
+    }
+    renderTestTools();
+  } catch (err) {
+    alert(uiError("启动代理失败", err.message || err));
+  }
+}
+
+async function stopRequestMonitor() {
+  try {
+    const rm = state.testTools.requestMonitor;
+    if (api.proxyStop) await api.proxyStop();
+    rm.autoCapture = false;
+    rm.running = false;
+    rm.mitm = false;
+    renderTestTools();
+  } catch (err) {
+    console.error("停止监控失败:", err);
+  }
+}
+
+async function rmToggleAutoCapture() {
+  const rm = state.testTools.requestMonitor;
+  if (!rm.running) return;
+  if (rm.autoCapture) {
+    if (api.proxyRestore) {
+      await api.proxyRestore();
+      rm.autoCapture = false;
+    }
+  } else {
+    if (api.proxyInject) {
+      const result = await api.proxyInject(rm.port);
+      if (result.error) {
+        alert(uiError("注入系统代理失败", result.error));
+        return;
+      }
+      rm.autoCapture = true;
+    }
+  }
+  renderTestTools();
+}
+
+async function rmToggleMitm() {
+  const rm = state.testTools.requestMonitor;
+  if (!rm.running) return;
+  const newMitm = !rm.mitm;
+  if (newMitm) {
+    const caInfo = await rmCheckCA();
+    rm.caInstalled = caInfo.installed;
+    if (!rm.caInstalled) {
+      alert(uiText("HTTPS解密需要先安装CA证书。\n请点击「安装证书」按钮将CA根证书安装到系统信任列表。"));
+      return;
+    }
+  }
+  if (api.proxySetMitm) {
+    const result = await api.proxySetMitm(newMitm);
+    if (result.success) {
+      rm.mitm = result.mitm;
+      if (rm.mitm) {
+        const caInfo = await rmCheckCA();
+        rm.caInstalled = caInfo.installed;
+      }
+    } else {
+      alert(uiError("设置MITM失败", result.error || "未知错误"));
+    }
+  }
+  renderTestTools();
+}
+
+async function rmInstallCA() {
+  if (!api.caInstall) { alert(uiText("CA证书安装需要桌面版应用")); return; }
+  const confirmed = confirm(
+    uiText("是否将 AutoWin Studio 代理CA根证书安装到系统信任列表？\n\n这是解密HTTPS流量所必需的。\n可能需要管理员权限。")
+  );
+  if (!confirmed) return;
+  try {
+    const result = await api.caInstall();
+    if (result.success) {
+      state.testTools.requestMonitor.caInstalled = true;
+      alert(uiText("CA证书安装成功！"));
+    } else {
+      alert(uiError("安装失败", result.message || "未知错误"));
+    }
+  } catch (err) {
+    alert(uiError("安装错误", err.message || err));
+  }
+  renderTestTools();
+}
+
+async function rmCheckCA() {
+  try {
+    if (api.caCheckInstalled) return await api.caCheckInstalled();
+  } catch {}
+  return { installed: false };
+}
+
+function rmExportFlows() {
+  const rm = state.testTools.requestMonitor;
+  const fmt = rm.exportFormat || "har";
+  let content = "", filename = "", mimeType = "application/json";
+  if (fmt === "har") {
+    const entries = rm.flows.map((f) => ({
+      startedDateTime: f.timestamp || new Date().toISOString(),
+      request: { method: f.method || "GET", url: f.url, httpVersion: "HTTP/1.1", headers: Object.entries(f.requestHeaders || {}).map(([k, v]) => ({ name: k, value: v })), postData: f.requestBody ? { mimeType: "application/json", text: f.requestBody } : undefined },
+      response: { status: f.status || 0, statusText: f.statusText || "", httpVersion: "HTTP/1.1", headers: Object.entries(f.responseHeaders || {}).map(([k, v]) => ({ name: k, value: v })), content: { mimeType: f.responseContentType || "application/octet-stream", size: f.size || 0, text: f.responseBody || "" } }, time: f.time || 0,
+    }));
+    content = JSON.stringify({ log: { version: "1.2", creator: { name: "AutoWin Studio", version: "1.0" }, entries } }, null, 2);
+    filename = `capture-${Date.now()}.har`;
+  } else if (fmt === "json") {
+    content = JSON.stringify(rm.flows, null, 2);
+    filename = `capture-${Date.now()}.json`;
+  } else if (fmt === "csv") {
+    const header = ["ID", "Method", "URL", "Protocol", "Status", "Size", "Time(ms)"].join(",");
+    const rows = rm.flows.map((f) => [f.id, f.method || "GET", `"${(f.url || "").replace(/"/g, '""')}"`, f.protocol || "", f.status || 0, f.size || 0, f.time || 0].join(","));
+    content = [header, ...rows].join("\r\n");
+    filename = `capture-${Date.now()}.csv`;
+    mimeType = "text/csv";
+  }
+  if (!content) return;
+  const blob = new Blob([content], { type: mimeType });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function rmGenerateCode(flowId, lang) {
+  const f = state.testTools.requestMonitor.flows.find((x) => x.id === flowId);
+  if (!f) return;
+  let code = "";
+  if (lang === "curl") {
+    const hdrs = Object.entries(f.requestHeaders || {}).map(([k, v]) => `-H '${k}: ${v}'`).join(" ");
+    code = `curl -X ${(f.method || "GET").toUpperCase()} '${f.url}' ${hdrs}${f.requestBody ? ` -d '${f.requestBody}'` : ""}`;
+  } else if (lang === "python") {
+    code = `import requests\n\nresponse = requests.${(f.method || "get").toLowerCase()}("${f.url}")\nprint(response.status_code)\nprint(response.json())`;
+  } else if (lang === "js") {
+    code = `fetch('${f.url}', { method: '${f.method || "GET"}' }).then(r => r.json()).then(console.log);`;
+  }
+  if (code) navigator.clipboard.writeText(code).then(() => alert(`${lang.toUpperCase()} ${uiText("代码已复制到剪贴板")}`));
 }
 
 function renderOpsTools() {
@@ -1952,10 +5488,15 @@ function renderOpsTools() {
         <span class="suite-pill">${escapeHtml(title)}</span>
       </header>
       <div class="suite-content">
-        ${active === "linux" ? renderLinuxCommands() : active === "helm" ? renderHelmGenerator() : renderOpsDashboard(title, tools)}
+        ${active === "linux" ? renderLinuxCommands() : active === "helm" ? renderHelmGenerator() : active === "aiLogAnalyzer" ? renderAiLogAnalyzer() : renderOpsDashboard(title, tools)}
       </div>
     </main>
   `;
+  
+  // 初始化AI日志分析的拖拽上传功能
+  if (active === "aiLogAnalyzer") {
+    setTimeout(() => setupDragAndDrop(), 50);
+  }
 }
 
 function renderOpsDashboard(_title = "OpstTools", tools = opsTools) {
@@ -1991,6 +5532,197 @@ function renderOpsDashboard(_title = "OpstTools", tools = opsTools) {
           </ul>
         </section>
       </aside>
+    </div>
+  `;
+}
+
+function renderAiLogAnalyzer() {
+  const ai = state.opsTools.aiLogAnalyzer;
+  
+  return `
+    <div class="ai-log-analyzer">
+      <header class="ala-header">
+        <h1 class="ala-title">🤖 AI日志分析</h1>
+        <button class="suite-chip sm" data-ala-action="backHome">⬅ 返回首页</button>
+      </header>
+
+      <section class="ala-status-bar">
+        <div class="ala-env-info">
+          <span class="ala-env-item">
+            <strong>💻 Claude Code:</strong>
+            ${ai.environment?.claudeCode?.installed 
+              ? `<span class="status-success">${ai.environment.claudeCode.version || '已安装'}</span>` 
+              : `<span class="status-error">未安装</span>`}
+          </span>
+          <span class="ala-env-item">
+            <strong>模型:</strong>
+            ${ai.environment?.config?.valid 
+              ? `<span class="status-success">${ai.environment.config.model || '已配置'}</span>`
+              : `<span class="status-warning">未配置</span>`}
+          </span>
+          <span class="ala-env-item">
+            <strong>日志分析技能:</strong>
+            <span class="${ai.environment?.claudeCode?.installed ? 'status-success' : 'status-error'}">
+              ${ai.environment?.claudeCode?.installed ? '就绪' : '未安装'}
+            </span>
+          </span>
+        </div>
+        <div class="ala-actions-top">
+          <button class="suite-chip sm" data-ala-action="showGuide" title="使用指引">📖 使用指引</button>
+          <button class="suite-chip sm" data-ala-action="showHistory" title="历史记录" ${ai.history.length === 0 ? 'disabled' : ''}>📋 历史记录 (${ai.history.length})</button>
+        </div>
+      </section>
+
+      <div class="ala-main-content">
+        <div class="ala-left-panel">
+          <section class="ala-upload-section">
+            <h3>📁 上传日志</h3>
+            <div class="ala-drop-zone ${ai.selectedFile ? 'has-file' : ''}" data-ala-action="selectFile">
+              ${ai.selectedFile 
+                ? `<div class="ala-file-info">
+                    <span class="ala-file-icon">📄</span>
+                    <span class="ala-file-name">${escapeHtml(ai.fileName)}</span>
+                    <button class="ala-remove-file" data-ala-action="removeFile" title="移除文件">✕</button>
+                   </div>`
+                : `<div class="ala-drop-hint">
+                    <span class="ala-drop-icon">↑</span>
+                    <p>点击或拖拽日志文件到此处</p>
+                    <small>支持 .log .txt .zip .json 格式</small>
+                   </div>`
+              }
+            </div>
+          </section>
+
+          <section class="ala-problem-section">
+            <h3>❓ 问题现象</h3>
+            <textarea 
+              class="ala-problem-input" 
+              data-ala-field="userProblem"
+              placeholder="请描述遇到的问题，例如：客户端无法连接，提示隧道建立失败"
+              rows="6"
+            >${escapeHtml(ai.userProblem)}</textarea>
+          </section>
+
+          <div class="ala-control-buttons">
+            <button 
+              class="suite-chip primary ala-start-btn ${ai.isAnalyzing ? 'analyzing' : ''}" 
+              data-ala-action="startAnalysis"
+              ${ai.isAnalyzing || !ai.selectedFile ? 'disabled' : ''}
+            >
+              ${ai.isAnalyzing ? '⏳ 分析中...' : '🚀 开始分析'}
+            </button>
+            <button 
+              class="suite-chip warn ala-stop-btn" 
+              data-ala-action="stopAnalysis"
+              ${!ai.isAnalyzing ? 'disabled' : ''}
+            >
+              ⏹ 停止分析
+            </button>
+          </div>
+
+          ${ai.isAnalyzing ? `
+          <div class="ala-progress-section">
+            <div class="ala-progress-bar">
+              <div class="ala-progress-fill" style="width: ${ai.progress}%"></div>
+            </div>
+            <p class="ala-progress-text">${ai.progressText || '正在准备...'}</p>
+          </div>
+          ` : ''}
+        </div>
+
+        <div class="ala-right-panel">
+          <section class="ala-result-section">
+            <h3>📊 分析结果</h3>
+            <div class="ala-result-content">
+              ${ai.result ? renderAnalysisResult(ai.result) : '<p class="ala-placeholder">分析结果将在这里显示...</p>'}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderAnalysisResult(result) {
+  if (!result.analysis) {
+    return `<pre class="ala-raw-result">${escapeHtml(JSON.stringify(result, null, 2))}</pre>`;
+  }
+
+  const analysis = result.analysis;
+  
+  return `
+    <div class="ala-analysis-report">
+      ${analysis.summary ? `
+      <div class="ala-summary-card">
+        <h4>📋 问题概述</h4>
+        <p>${escapeHtml(analysis.summary)}</p>
+      </div>
+      ` : ''}
+
+      ${analysis.errorTypes && analysis.errorTypes.length > 0 ? `
+      <div class="ala-error-types">
+        <h4>🔍 错误类型</h4>
+        <div class="ala-tags">
+          ${analysis.errorTypes.map(type => `<span class="ala-tag error">${escapeHtml(type)}</span>`).join('')}
+        </div>
+      </div>
+      ` : ''}
+
+      ${analysis.criticalErrors && analysis.criticalErrors.length > 0 ? `
+      <div class="ala-critical-errors">
+        <h4>🚨 关键错误详情</h4>
+        ${analysis.criticalErrors.map((error, idx) => `
+          <div class="ala-error-card severity-${error.severity || 'medium'}">
+            <div class="ala-error-header">
+              <strong>#${idx + 1} ${escapeHtml(error.type || '未知错误')}</strong>
+              <span class="ala-severity-badge ${error.severity}">${error.severity || 'medium'}</span>
+            </div>
+            <div class="ala-error-body">
+              ${error.time ? `<p><strong>时间:</strong> ${escapeHtml(error.time)}</p>` : ''}
+              <p><strong>信息:</strong> ${escapeHtml(error.message)}</p>
+              ${error.solution ? `
+              <div class="ala-solution">
+                <strong>💡 解决方案:</strong>
+                <pre>${escapeHtml(error.solution)}</pre>
+              </div>
+              ` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      ` : ''}
+
+      ${analysis.rootCause ? `
+      <div class="ala-root-cause">
+        <h4>🔬 根本原因</h4>
+        <p>${escapeHtml(analysis.rootCause)}</p>
+      </div>
+      ` : ''}
+
+      ${analysis.recommendations && analysis.recommendations.length > 0 ? `
+      <div class="ala-recommendations">
+        <h4>✅ 建议</h4>
+        <ul>
+          ${analysis.recommendations.map(rec => `<li>${escapeHtml(rec)}</li>`).join('')}
+        </ul>
+      </div>
+      ` : ''}
+
+      ${analysis.affectedComponents && analysis.affectedComponents.length > 0 ? `
+      <div class="ala-affected-components">
+        <h4>🎯 受影响组件</h4>
+        <div class="ala-tags">
+          ${analysis.affectedComponents.map(comp => `<span class="ala-tag warning">${escapeHtml(comp)}</span>`).join('')}
+        </div>
+      </div>
+      ` : ''}
+
+      ${analysis.nextSteps ? `
+      <div class="ala-next-steps">
+        <h4>➡️ 后续步骤</h4>
+        <p>${escapeHtml(analysis.nextSteps)}</p>
+      </div>
+      ` : ''}
     </div>
   `;
 }
@@ -2935,6 +6667,10 @@ function renderLinuxCommandCard(command) {
 }
 
 async function handleAppMenuAction(action, value) {
+  if (action === "edit" || action === "view") {
+    await api.runMenuCommand(value);
+    return;
+  }
   if (action === "language") {
     await api.setLanguage(value);
     location.reload();
@@ -3072,10 +6808,12 @@ function applyLicenseGate() {
   navItems.forEach((item) => {
     const isHome = item.dataset.view === "home";
     const locked = !activated && !isHome;
+    const label = item.querySelector(".nav-label")?.textContent || "";
     item.classList.toggle("license-nav-locked", locked);
     item.style.opacity = locked ? "0.5" : "";
     item.style.cursor = locked ? "not-allowed" : "";
-    item.title = locked ? t("activationRequired") : "";
+    item.title = locked ? t("activationRequired") : label;
+    item.setAttribute("aria-label", label);
   });
 
   document.querySelectorAll("[data-home-view], [data-home-nettools]").forEach((item) => {
@@ -3181,6 +6919,21 @@ function formatElapsed(ms) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+function currentAppIconUrl() {
+  return state.appInfo?.iconUrl || DEFAULT_APP_ICON_URL;
+}
+
+function applyAppIcon() {
+  const iconUrl = currentAppIconUrl();
+  [els.appTitleIcon, els.aboutAppIcon].filter(Boolean).forEach((image) => {
+    image.src = iconUrl;
+  });
+  if (els.appFavicon) els.appFavicon.href = iconUrl;
+  if (els.pkgIconPreviewImg && !els.pkgIconFile?.files?.length) {
+    els.pkgIconPreviewImg.src = iconUrl;
+  }
+}
+
 function renderPackagerUi() {
   if (!els.packagerTabElectron) return;
   const isWeb = state.packager.tab === "web";
@@ -3219,7 +6972,7 @@ function renderPackagerArtifacts(files, outputDir) {
     return `
       <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px dashed var(--line);">
         <code>${escapeHtml(fileName)}</code>
-        <button class="secondary compact" data-packager-download="${escapeAttr(fullPath)}">打开</button>
+        <button class="secondary compact" data-packager-download="${escapeAttr(fullPath)}">${escapeHtml(t("openArtifact"))}</button>
       </div>
     `;
   }).join("");
@@ -3262,6 +7015,29 @@ function collectElectronTargets() {
   return targets;
 }
 
+function selectedPackagerIconPath() {
+  const file = els.pkgIconFile?.files?.[0];
+  if (!file) return "app-icon.ico";
+  if (typeof api?.getPathForFile === "function") return api.getPathForFile(file) || "";
+  return file.path || "";
+}
+
+function renderPackagerIconPreview() {
+  const file = els.pkgIconFile?.files?.[0] || null;
+  if (state.packager.iconPreviewUrl) {
+    URL.revokeObjectURL(state.packager.iconPreviewUrl);
+    state.packager.iconPreviewUrl = "";
+  }
+  if (file) {
+    state.packager.iconPreviewUrl = URL.createObjectURL(file);
+    if (els.pkgIconPreviewImg) els.pkgIconPreviewImg.src = state.packager.iconPreviewUrl;
+    if (els.pkgIconPreviewText) els.pkgIconPreviewText.textContent = t("appIconCustom", file.name);
+    return;
+  }
+  if (els.pkgIconPreviewImg) els.pkgIconPreviewImg.src = currentAppIconUrl();
+  if (els.pkgIconPreviewText) els.pkgIconPreviewText.textContent = t("appIconDefault");
+}
+
 function buildElectronPackagerPayload() {
   return {
     productName: (els.pkgProductName?.value || "AutoWin Studio").trim() || "AutoWin Studio",
@@ -3269,6 +7045,7 @@ function buildElectronPackagerPayload() {
     platform: (els.pkgPlatform?.value || "win").trim() || "win",
     version: (els.pkgVersion?.value || "1.1.1").trim() || "1.1.1",
     branch: (els.pkgBranch?.value || "").trim(),
+    icon: selectedPackagerIconPath() || "app-icon.ico",
     output: (els.pkgOutputDir?.value || "release").trim() || "release",
     targets: collectElectronTargets(),
     skipPython: Boolean(els.pkgSkipPython?.checked),
@@ -3300,16 +7077,16 @@ function bindBuildLogStream() {
       return;
     }
     if (event.type === "error") {
-      appendPackagerLog(event.message || "构建失败");
-      if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = event.message || "构建失败";
+      appendPackagerLog(event.message || t("packagerBuildFailed"));
+      if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = event.message || t("packagerBuildFailed");
       setPackagerBuilding(false);
       stopPackagerElapsed();
       cleanupBuildLogSubscription();
       return;
     }
     if (event.type === "complete") {
-      if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = "构建完成";
-      appendPackagerLog("构建完成");
+      if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = t("packagerBuildComplete");
+      appendPackagerLog(t("packagerBuildComplete"));
       renderPackagerArtifacts(event.files || [], event.outputDir || "");
       setPackagerBuilding(false);
       stopPackagerElapsed();
@@ -3351,18 +7128,18 @@ async function startPackagerBuild() {
   const canBuildElectron = typeof api.startElectronBuild === "function";
   const canBuildWeb = typeof api.startWebBuild === "function";
   if ((isWeb && !canBuildWeb) || (!isWeb && !canBuildElectron)) {
-    const message = "当前运行环境不支持可视化打包，请使用 Web 服务器版。";
+    const message = t("packagerUnsupported");
     if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = message;
     appendPackagerLog(message);
     return;
   }
   const payload = isWeb ? buildWebPackagerPayload() : buildElectronPackagerPayload();
   if (!isWeb && (!payload.targets || payload.targets.length === 0)) {
-    if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = "请至少选择一个输出产物";
+    if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = t("packagerSelectTarget");
     return;
   }
 
-  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = "正在启动构建...";
+  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = t("packagerStarting");
   if (els.pkgLogArea) els.pkgLogArea.style.display = "";
   if (els.pkgLogOutput) els.pkgLogOutput.textContent = "";
   if (els.pkgBuildElapsed) els.pkgBuildElapsed.textContent = "00:00";
@@ -3375,22 +7152,22 @@ async function startPackagerBuild() {
 
   const result = isWeb ? await api.startWebBuild(payload) : await api.startElectronBuild(payload);
   if (!result?.ok) {
-    appendPackagerLog(result?.message || "启动构建失败");
-    if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = result?.message || "启动构建失败";
+    appendPackagerLog(result?.message || t("packagerStartFailed"));
+    if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = result?.message || t("packagerStartFailed");
     setPackagerBuilding(false);
     stopPackagerElapsed();
     cleanupBuildLogSubscription();
     return;
   }
   state.packager.buildId = result.buildId || "";
-  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = "构建中...";
+  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = t("packagerBuilding");
 }
 
 async function cancelPackagerBuild() {
   if (!state.packager.building || !state.packager.buildId || !api.cancelBuild) return;
   const result = await api.cancelBuild(state.packager.buildId);
-  appendPackagerLog(result?.ok ? "已请求取消构建" : (result?.message || "取消构建失败"));
-  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = result?.ok ? "已取消" : (result?.message || "取消失败");
+  appendPackagerLog(result?.ok ? t("packagerCancelRequested") : (result?.message || t("packagerCancelFailed")));
+  if (els.pkgBuildStatus) els.pkgBuildStatus.textContent = result?.ok ? t("packagerCanceled") : (result?.message || t("packagerCancelFailed"));
   setPackagerBuilding(false);
   stopPackagerElapsed();
   cleanupBuildLogSubscription();
@@ -3401,7 +7178,7 @@ function downloadPackagerArtifact(fileName) {
     api.openPackagerArtifact(fileName);
     return;
   }
-  appendPackagerLog("当前运行环境不支持打开打包产物。");
+  appendPackagerLog(t("packagerOpenUnsupported"));
 }
 
 function updatePackagerTargetsByPlatform() {
@@ -3409,8 +7186,8 @@ function updatePackagerTargetsByPlatform() {
   const isLinux = els.pkgPlatform.value === "linux";
   const setupLabel = document.getElementById("pkgTargetSetupLabel");
   const portableLabel = document.getElementById("pkgTargetPortableLabel");
-  if (setupLabel) setupLabel.textContent = isLinux ? "AppImage (.AppImage)" : "安装包 (setup.exe)";
-  if (portableLabel) portableLabel.textContent = isLinux ? "Deb 包 (.deb)" : "便携包 (portable.exe)";
+  if (setupLabel) setupLabel.textContent = isLinux ? "AppImage (.AppImage)" : t("setupArtifact");
+  if (portableLabel) portableLabel.textContent = isLinux ? t("debArtifact") : t("portableArtifact");
 }
 
 async function initPackager() {
@@ -3418,6 +7195,7 @@ async function initPackager() {
   renderPackagerUi();
   await loadPackagerDefaults();
   await loadPackagerBranches();
+  renderPackagerIconPreview();
   updatePackagerTargetsByPlatform();
   setPackagerBuilding(false);
 }
@@ -3454,16 +7232,28 @@ async function loadWindows() {
     openLicenseDialog(t("activationRequired"));
     return;
   }
-  setStatus("scanning", "readingWindows");
-  const result = await api.listWindows();
-  if (handleLicenseRequired(result)) return;
-  state.windows = result.windows || [];
-  els.targetSelect.innerHTML = state.windows
-    .map((item, index) => `<option value="${index}">${escapeHtml(item.title)} · ${item.pid}</option>`)
-    .join("");
-  activeTargetFromSelect();
-  renderWarnings(result.warnings || []);
-  setStatus("ready", "windowCount", false, [state.windows.length]);
+  try {
+    setStatus("scanning", "readingWindows");
+    const result = await api.listWindows();
+    if (handleLicenseRequired(result)) return;
+    state.windows = result.windows || [];
+    els.targetSelect.innerHTML = state.windows
+      .map((item, index) => `<option value="${index}">${escapeHtml(item.title)} · ${item.pid}</option>`)
+      .join("");
+    activeTargetFromSelect();
+    const warnings = result.warnings || [];
+    if (!state.windows.length) {
+      warnings.unshift(t("noWindows") || "未扫描到窗口，请确认已安装 Python 依赖（pywinauto）");
+    }
+    renderWarnings(warnings);
+    setStatus("ready", "windowCount", false, [state.windows.length]);
+  } catch (err) {
+    state.windows = [];
+    els.targetSelect.innerHTML = "";
+    activeTargetFromSelect();
+    renderWarnings([String(err.message || err || t("listWindowsFailed") || "窗口扫描失败")]);
+    setStatus("ready", "listWindowsFailed", false);
+  }
 }
 
 async function inspectTarget() {
@@ -3476,14 +7266,23 @@ async function inspectTarget() {
     openLicenseDialog(t("activationRequired"));
     return;
   }
-  if (!state.target) return;
-  setStatus("inspecting", "inspecting");
-  const result = await api.inspectTarget({ ...state.target, depth: 4 });
-  if (handleLicenseRequired(result)) return;
-  state.elements = result.elements || [];
-  renderWarnings(result.warnings || []);
-  renderTree();
-  setStatus("ready", "elementCount", false, [flattenElements(state.elements).length]);
+  if (!state.target) {
+    renderWarnings([t("noTarget") || "请先选择目标窗口"]);
+    setStatus("ready", "ready", false);
+    return;
+  }
+  try {
+    setStatus("inspecting", "inspecting");
+    const result = await api.inspectTarget({ ...state.target, depth: 4 });
+    if (handleLicenseRequired(result)) return;
+    state.elements = result.elements || [];
+    renderWarnings(result.warnings || []);
+    renderTree();
+    setStatus("ready", "elementCount", false, [flattenElements(state.elements).length]);
+  } catch (err) {
+    renderWarnings([String(err.message || err || t("inspectFailed") || "检测失败")]);
+    setStatus("ready", "inspectFailed", false);
+  }
 }
 
 async function pickElement() {
@@ -3504,33 +7303,40 @@ async function pickElement() {
   }
   state.picking = true;
   els.pickElement.disabled = true;
-  setStatus("picking", "clickElementToPick", false);
-  const result = await api.pickElement(state.target || {});
-  if (handleLicenseRequired(result)) {
+  try {
+    setStatus("picking", "clickElementToPick", false);
+    const result = await api.pickElement(state.target || {});
+    if (handleLicenseRequired(result)) {
+      state.picking = false;
+      els.pickElement.disabled = false;
+      applyLicenseGate();
+      return;
+    }
     state.picking = false;
     els.pickElement.disabled = false;
-    applyLicenseGate();
-    return;
-  }
-  state.picking = false;
-  els.pickElement.disabled = false;
 
-  if (result.canceled) {
-    setStatus("ready", "ready", false);
-    return;
-  }
+    if (result.canceled) {
+      setStatus("ready", "ready", false);
+      return;
+    }
 
-  if (result.element) {
-    renderWarnings(result.warnings || []);
-    state.pickedElements.unshift(result.element);
-    renderPickedResults();
-    switchView("picked");
-    setStatus("ready", "pickedElement", false, [result.element.name || result.element.control_type || t("element")]);
-    return;
-  }
+    if (result.element) {
+      renderWarnings(result.warnings || []);
+      state.pickedElements.unshift(result.element);
+      renderPickedResults();
+      switchView("picked");
+      setStatus("ready", "pickedElement", false, [result.element.name || result.element.control_type || t("element")]);
+      return;
+    }
 
-  renderWarnings(result.warnings || [t("pickFailed")]);
-  setStatus("ready", "pickFailed", false);
+    renderWarnings(result.warnings || [t("pickFailed")]);
+    setStatus("ready", "pickFailed", false);
+  } catch (err) {
+    state.picking = false;
+    els.pickElement.disabled = false;
+    renderWarnings([String(err.message || err || t("pickFailed") || "拾取失败")]);
+    setStatus("ready", "pickFailed", false);
+  }
 }
 
 function renderWarnings(warnings) {
@@ -3803,6 +7609,7 @@ function renderPlaywrightSnippet() {
 }
 
 function renderAbout() {
+  applyAppIcon();
   if (!state.appInfo || !els.aboutVersion) return;
   els.aboutVersion.textContent = state.appInfo.version || "-";
   els.aboutAppId.textContent = state.appInfo.appId || "-";
@@ -3883,7 +7690,7 @@ async function refreshMonitor() {
     ]);
     container.innerHTML = renderMonitorDashboard(sysRes, svcRes);
   } catch (err) {
-    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-secondary);">监控数据加载失败: ${escapeHtml(err.message)}</div>`;
+    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-secondary);">${escapeHtml(t("monitorLoadFailed", err.message))}</div>`;
   }
 }
 
@@ -3902,20 +7709,20 @@ function renderMonitorDashboard(sysRes, svcRes) {
   const cpuColor = cpuUsage > 80 ? "#ef4444" : cpuUsage > 60 ? "#f59e0b" : "#22c55e";
   const memColor = memUsage > 80 ? "#ef4444" : memUsage > 60 ? "#f59e0b" : "#22c55e";
   return `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:20px;">
+    <div class="monitor-card-grid">
       ${mCard(t("hostname"), sys.hostname || "-")}
       ${mCard(t("system"), `${sys.platform || ""} ${sys.release || ""} ${sys.arch || ""}`)}
       ${mCard(t("uptime"), `${uptimeH}${t("hours")} ${uptimeM}${t("minutes")}`)}
       ${mCard(t("load"), (cpu.loadAvg || []).map(v => v.toFixed(2)).join(" / ") || "-")}
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:20px;">
+    <div class="monitor-resource-grid">
       ${resBar(t("cpuLabel"), cpuUsage, cpuColor, `${cpuUsage.toFixed(1)}% (${cpu.cores || 0}${t("cores")})`, cpu.model || "")}
       ${resBar(t("memoryLabel"), memUsage, memColor, `${formatBytes(mem.used || 0)} / ${formatBytes(mem.total || 0)}`, memUsage > 0 ? `${memUsage.toFixed(1)}%` : "")}
     </div>
-    ${disk.length ? `<div style="margin-bottom:20px;"><h3 style="font-size:15px;margin:0 0 10px;">${t("diskLabel")}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;">${disk.map(d => resBar(d.mount || d.filesystem, parseFloat(d.usePercent) || 0, parseFloat(d.usePercent) > 80 ? "#ef4444" : parseFloat(d.usePercent) > 60 ? "#f59e0b" : "#22c55e", `${d.used || "-"} / ${d.size || "-"}`, d.usePercent ? `${d.usePercent}%` : "-")).join("")}</div></div>` : ""}
-    <div style="margin-bottom:20px;">
-      <h3 style="font-size:15px;margin:0 0 10px;">${t("serviceStatus")}</h3>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+    ${disk.length ? `<div class="monitor-section"><h3>${t("diskLabel")}</h3><div class="monitor-resource-grid">${disk.map(d => resBar(d.mount || d.filesystem, parseFloat(d.usePercent) || 0, parseFloat(d.usePercent) > 80 ? "#ef4444" : parseFloat(d.usePercent) > 60 ? "#f59e0b" : "#22c55e", `${d.used || "-"} / ${d.size || "-"}`, d.usePercent ? `${d.usePercent}%` : "-")).join("")}</div></div>` : ""}
+    <div class="monitor-section">
+      <h3>${t("serviceStatus")}</h3>
+      <div class="monitor-service-grid">
         ${services.map(s => {
   const statusColors = {
     active: "#22c55e",
@@ -3933,22 +7740,22 @@ function renderMonitorDashboard(sysRes, svcRes) {
   };
   const color = statusColors[s.status] || "#888";
   const label = statusLabels[s.status] || s.status;
-  return `<div style="padding:10px 14px;border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};"></span><span>${escapeHtml(s.name)}</span><span style="margin-left:auto;font-size:12px;color:var(--text-secondary);">${escapeHtml(label)}${s.note ? `: ${escapeHtml(s.note)}` : ""}</span></div>`;
+  return `<div class="monitor-service-card"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};"></span><span>${escapeHtml(s.name)}</span><span>${escapeHtml(label)}${s.note ? `: ${escapeHtml(s.note)}` : ""}</span></div>`;
 }).join("")}
       </div>
     </div>
-    ${procs.length ? `<div><h3 style="font-size:15px;margin:0 0 10px;">${t("topProcesses")}</h3><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:6px 8px;">${t("pid")}</th><th style="text-align:left;padding:6px 8px;">${procs[0].user !== undefined ? t("user") : ""}</th><th style="text-align:right;padding:6px 8px;">${t("cpuPercent")}</th><th style="text-align:right;padding:6px 8px;">${t("memPercent")}</th><th style="text-align:left;padding:6px 8px;">${t("command")}</th></tr></thead><tbody>${procs.slice(0, 15).map(p => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:5px 8px;">${p.pid}</td>${p.user !== undefined ? `<td style="padding:5px 8px;">${escapeHtml(p.user)}</td>` : ""}<td style="padding:5px 8px;text-align:right;">${p.cpu}</td><td style="padding:5px 8px;text-align:right;">${p.memMB ? p.memMB + " MB" : p.mem}</td><td style="padding:5px 8px;max-width:350px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
-    <div style="margin-top:14px;font-size:12px;color:var(--text-secondary);">${t("realtimeData")}</div>
+    ${procs.length ? `<div class="monitor-section"><h3>${t("topProcesses")}</h3><div class="monitor-table-wrap"><table class="monitor-table"><thead><tr><th>${t("pid")}</th><th>${procs[0].user !== undefined ? t("user") : ""}</th><th>${t("cpuPercent")}</th><th>${t("memPercent")}</th><th>${t("command")}</th></tr></thead><tbody>${procs.slice(0, 15).map(p => `<tr><td>${p.pid}</td>${p.user !== undefined ? `<td>${escapeHtml(p.user)}</td>` : ""}<td>${p.cpu}</td><td>${p.memMB ? p.memMB + " MB" : p.mem}</td><td title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
+    <div class="monitor-footnote">${t("realtimeData")}</div>
   `;
 }
 
 function mCard(label, value) {
-  return `<div style="padding:14px;border-radius:8px;background:var(--card);"><div style="font-size:12px;color:var(--text-secondary);margin-bottom:3px;">${escapeHtml(label)}</div><div style="font-size:14px;font-weight:600;">${escapeHtml(String(value))}</div></div>`;
+  return `<div class="monitor-card monitor-info-card"><div>${escapeHtml(label)}</div><strong>${escapeHtml(String(value))}</strong></div>`;
 }
 
 function resBar(label, percent, color, detail, extra) {
   const pct = Math.min(100, Math.max(0, percent));
-  return `<div style="padding:14px;border-radius:8px;background:var(--card);"><div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span style="font-size:13px;font-weight:600;">${escapeHtml(label)}</span><span style="font-size:12px;color:var(--text-secondary);">${escapeHtml(extra || "")}</span></div><div style="height:8px;border-radius:4px;background:var(--border);overflow:hidden;"><div style="height:100%;border-radius:4px;background:${color};width:${pct}%;transition:width 0.3s;"></div></div><div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${escapeHtml(detail)}</div></div>`;
+  return `<div class="monitor-card"><div class="monitor-bar-head"><span>${escapeHtml(label)}</span><span>${escapeHtml(extra || "")}</span></div><div class="monitor-bar-track"><div style="background:${color};width:${pct}%;"></div></div><p>${escapeHtml(detail)}</p></div>`;
 }
 
 let currentLogType = "server";
@@ -3976,7 +7783,7 @@ async function refreshServerLogs() {
   const filterVal = filterInput ? filterInput.value.trim() : "";
   const logs = await api.readLogs({ type: "server", lines: 500, filter: filterVal || undefined });
   els.logOutput.value = logs.content || "";
-  els.logPath.textContent = `${logs.totalLines || 0} 行 (显示 ${logs.returnedLines || 0} 行)`;
+  els.logPath.textContent = t("linesShown", logs.totalLines || 0, logs.returnedLines || 0);
 }
 
 async function refreshAccessLogs() {
@@ -3990,12 +7797,12 @@ async function refreshAccessLogs() {
 
   const result = await api.readAccessLogs(params);
   if (!result.ok || !result.entries) {
-    els.logOutput.value = "无访问记录";
-    els.logPath.textContent = "0 条记录";
+    els.logOutput.value = t("accessRecordsEmpty");
+    els.logPath.textContent = t("accessRecordsZero");
     return;
   }
 
-  const header = "时间                      | IP地址         | 方法 | 路径                          | 状态 | 耗时   | User-Agent";
+  const header = t("accessLogHeader");
   const separator = "--------------------------+----------------+------+-------------------------------+------+--------+-------------------------------------------";
   const rows = result.entries.map(function(e) {
     const ts = (e.ts || "").replace("T", " ").slice(0, 19);
@@ -4009,7 +7816,7 @@ async function refreshAccessLogs() {
   });
 
   els.logOutput.value = [header, separator, ...rows].join("\n");
-  els.logPath.textContent = result.total + " 条访问记录 (显示 " + rows.length + " 条)";
+  els.logPath.textContent = t("accessRecordsShown", result.total, rows.length);
 }
 
 const sandboxLogRules = [
@@ -4316,6 +8123,9 @@ function switchView(viewName) {
     picked: "testtools",
     browser: "testtools",
     agent: "testtools",
+    apiClient: "testtools",
+    requestMonitor: "testtools",
+    routeManager: "testtools",
     sandboxLogs: "opstools",
     configDecrypt: "opstools"
   }[viewName] || viewName;
@@ -4725,6 +8535,7 @@ document.querySelector("#packagerTabs")?.addEventListener("click", (event) => {
   renderPackagerUi();
 });
 els.pkgPlatform?.addEventListener("change", updatePackagerTargetsByPlatform);
+els.pkgIconFile?.addEventListener("change", renderPackagerIconPreview);
 els.pkgStartBuild?.addEventListener("click", startPackagerBuild);
 els.pkgCancelBuild?.addEventListener("click", cancelPackagerBuild);
 els.pkgArtifactList?.addEventListener("click", (event) => {
@@ -4794,6 +8605,233 @@ els.testtoolsApp?.addEventListener("click", async (event) => {
     if (action === "copy") navigator.clipboard.writeText(state.testTools.crypto.output || "");
     return;
   }
+  const regexField = event.target.closest("[data-regex-field]");
+  if (regexField) {
+    const field = regexField.dataset.regexField;
+    state.testTools.regexToolkit[field] = regexField.value;
+    evaluateRegexToolkit();
+    renderTestTools();
+    requestAnimationFrame(() => {
+      const input = document.getElementById("ttRegexPattern");
+      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    });
+    return;
+  }
+  const regexFlagBtn = event.target.closest("[data-regex-flag]");
+  if (regexFlagBtn) {
+    state.testTools.regexToolkit.pattern = document.getElementById("ttRegexPattern")?.value || "";
+    state.testTools.regexToolkit.text = document.getElementById("ttRegexText")?.value || "";
+    const flag = regexFlagBtn.dataset.regexFlag;
+    let flags = state.testTools.regexToolkit.flags;
+    flags = flags.includes(flag) ? flags.replace(flag, "") : `${flags}${flag}`;
+    state.testTools.regexToolkit.flags = unique(flags.split("")).join("");
+    evaluateRegexToolkit();
+    renderTestTools();
+    return;
+  }
+  const regexTemplate = event.target.closest("[data-regex-template]");
+  if (regexTemplate) {
+    const tpl = regexTemplates[Number(regexTemplate.dataset.regexTemplate)];
+    state.testTools.regexToolkit.pattern = tpl.pattern;
+    state.testTools.regexToolkit.text = tpl.sample;
+    if (!state.testTools.regexToolkit.flags.includes("g")) state.testTools.regexToolkit.flags += "g";
+    evaluateRegexToolkit();
+    renderTestTools();
+    return;
+  }
+  const tsAction = event.target.closest("[data-ts-action]");
+  if (tsAction) {
+    const action = tsAction.dataset.tsAction;
+    if (action === "tsToDate") {
+      state.testTools.timestampConverter.tsInput = document.getElementById("tsTsInput")?.value || "";
+      state.testTools.timestampConverter.tsUnit = document.getElementById("tsUnitSelect")?.value || "ms";
+      state.testTools.timestampConverter.tsOutput = convertTimestampToDateTime(state.testTools.timestampConverter.tsInput, state.testTools.timestampConverter.tsUnit);
+      renderTestTools();
+    } else if (action === "dateToTs") {
+      state.testTools.timestampConverter.dtInput = document.getElementById("tsDtInput")?.value || "";
+      const dtUnit = document.getElementById("tsDtUnitSelect")?.value || "s";
+      state.testTools.timestampConverter.dtOutput = convertDateTimeToTimestamp(state.testTools.timestampConverter.dtInput, dtUnit);
+      renderTestTools();
+    } else if (action === "copyTsOut") navigator.clipboard.writeText(state.testTools.timestampConverter.tsOutput);
+    else if (action === "copyDtOut") navigator.clipboard.writeText(state.testTools.timestampConverter.dtOutput);
+    else if (action === "nowS") {
+      document.getElementById("tsNowS").textContent = String(Math.floor(Date.now() / 1000));
+      navigator.clipboard.writeText(String(Math.floor(Date.now() / 1000)));
+    } else if (action === "nowMs") {
+      document.getElementById("tsNowMs").textContent = String(Date.now());
+      navigator.clipboard.writeText(String(Date.now()));
+    }
+    return;
+  }
+  const tsField = event.target.closest("[data-ts-field]");
+  if (tsField) {
+    state.testTools.timestampConverter[tsField.dataset.tsField] = tsField.value;
+    return;
+  }
+  const acAction = event.target.closest("[data-ac-action]");
+  if (acAction) {
+    handleAcAction(acAction.dataset.acAction);
+    return;
+  }
+  const acTab = event.target.closest("[data-ac-tab]");
+  if (acTab) {
+    state.testTools.apiClient.activeTab = acTab.dataset.acTab || "params";
+    renderTestTools();
+    return;
+  }
+  
+  // 处理API客户端的删除按钮（参数、表单、Header、Cookie）
+  const delParam = event.target.closest("[data-ac-param-del]");
+  if (delParam) {
+    const idx = Number(delParam.dataset.acParamDel);
+    if (!isNaN(idx) && idx >= 0) {
+      state.testTools.apiClient.params.splice(idx, 1);
+      renderTestTools();
+    }
+    return;
+  }
+  const delForm = event.target.closest("[data-ac-form-del]");
+  if (delForm) {
+    const idx = Number(delForm.dataset.acFormDel);
+    if (!isNaN(idx) && idx >= 0) {
+      state.testTools.apiClient.formData.splice(idx, 1);
+      renderTestTools();
+    }
+    return;
+  }
+  const delHdr = event.target.closest("[data-ac-hdr-del]");
+  if (delHdr) {
+    const idx = Number(delHdr.dataset.acHdrDel);
+    if (!isNaN(idx) && idx >= 0) {
+      state.testTools.apiClient.headers.splice(idx, 1);
+      renderTestTools();
+    }
+    return;
+  }
+  const delCookie = event.target.closest("[data-ac-cookie-del]");
+  if (delCookie) {
+    const idx = Number(delCookie.dataset.acCookieDel);
+    if (!isNaN(idx) && idx >= 0) {
+      state.testTools.apiClient.cookies.splice(idx, 1);
+      renderTestTools();
+    }
+    return;
+  }
+
+  const rmAction = event.target.closest("[data-rm-action]");
+  if (rmAction) {
+    handleRmAction(rmAction.dataset.rmAction);
+    return;
+  }
+  const rmAutoInject = event.target?.closest("[data-rm-autoCapture]");
+  if (rmAutoInject) {
+    handleRmAction("autoInject");
+    return;
+  }
+  const rmMitm = event.target?.closest("[data-rm-mitm]");
+  if (rmMitm) {
+    handleRmAction("toggleMitm");
+    return;
+  }
+  const rmProto = event.target.closest("[data-rm-proto]");
+  if (rmProto) {
+    state.testTools.requestMonitor.filterProtocol = rmProto.dataset.rmProto || "all";
+    renderTestTools();
+    return;
+  }
+  const rmStatusFilter = event.target.closest("[data-rm-status]");
+  if (rmStatusFilter) {
+    state.testTools.requestMonitor.filterStatus = rmStatusFilter.dataset.rmStatus || "all";
+    renderTestTools();
+    return;
+  }
+  const pmSelect = event.target.closest("[data-rm-select]");
+  if (pmSelect) {
+    state.testTools.requestMonitor.selectedFlowId = Number(pmSelect.dataset.rmSelect);
+    renderTestTools();
+    return;
+  }
+  const rmDtab = event.target.closest("[data-rm-dtab]");
+  if (rmDtab) {
+    state.testTools.requestMonitor.detailTab = rmDtab.dataset.rmDtab;
+    renderTestTools();
+    return;
+  }
+  const rmGen = event.target.closest("[data-rm-gen]");
+  if (rmGen) {
+    rmGenerateCode(Number(rmGen.dataset.rmId), rmGen.dataset.rmGen);
+    return;
+  }
+
+  const rmTab = event.target.closest("[data-rm-tab]");
+  if (rmTab) {
+    state.testTools.routeManager.activeTab = rmTab.dataset.rmTab || "table";
+    renderTestTools();
+    return;
+  }
+  const rmRouteAction = event.target.closest("[data-route-action]");
+  if (rmRouteAction) {
+    handleRouteManagerAction(rmRouteAction.dataset.routeAction, event);
+    return;
+  }
+
+  const rmPmAction = event.target.closest("[data-rm-pm-action]");
+  if (rmPmAction) {
+    handleProxyMonitorAction(rmPmAction.dataset.rmPmAction, event);
+    return;
+  }
+  const rmPmInfo = event.target.closest("[data-rm-pm-info]");
+  if (rmPmInfo) {
+    handleProxyMonitorAction("viewProcessInfo", event, rmPmInfo.dataset.rmPmInfo);
+    return;
+  }
+  const rmSort = event.target.closest("[data-rm-sort]");
+  if (rmSort) {
+    const field = rmSort.dataset.rmSort;
+    const rm = state.testTools.routeManager;
+    
+    if (rm.sortField === field) {
+      rm.sortOrder = rm.sortOrder === 'asc' ? 'desc' : 'asc';
+    } else {
+      rm.sortField = field;
+      rm.sortOrder = 'asc';
+    }
+    
+    renderTestTools();
+    return;
+  }
+  const rmFilter = event.target?.closest("[data-rm-filter]");
+  if (rmFilter) {
+    const filterType = rmFilter.dataset.rmFilter;
+    state.testTools.routeManager.filters[filterType] = event.target.value;
+    renderTestTools();
+    return;
+  }
+  const rmField = event.target?.closest("[data-rm-field]");
+  if (rmField) {
+    const fieldType = rmField.dataset.rmField;
+    state.testTools.routeManager[fieldType] = event.target.value;
+    return;
+  }
+  const rmSelect = event.target.closest("[data-rm-select]");
+  if (rmSelect && state.testTools.routeManager.routes) {
+    const idx = Number(rmSelect.dataset.rmEditSelect);
+    if (idx != null && state.testTools.routeManager.routes[idx]) {
+      state.testTools.routeManager.editingRoute = state.testTools.routeManager.routes[idx];
+      renderTestTools();
+    }
+    return;
+  }
+  const rmRowSelect = event.target.closest("[data-rm-select]");
+  if (rmRowSelect && !event.target.closest("[data-rm-edit-select]")) {
+    const idx = Number(rmRowSelect.dataset.rmSelect);
+    if (idx != null && state.testTools.routeManager.routes[idx]) {
+      state.testTools.routeManager.selectedRoute = state.testTools.routeManager.routes[idx];
+      renderTestTools();
+    }
+    return;
+  }
+
   const button = event.target.closest("[data-test-view]");
   if (!button) return;
   switchView(button.dataset.testView || "testtools");
@@ -4819,6 +8857,69 @@ els.testtoolsApp?.addEventListener("input", (event) => {
   const cryptoField = event.target?.closest("[data-crypto-field]");
   if (cryptoField) {
     state.testTools.crypto[cryptoField.dataset.cryptoField] = cryptoField.value;
+    return;
+  }
+  const acField = event.target?.closest("[data-ac]");
+  if (acField) {
+    state.testTools.apiClient[acField.dataset.ac] = acField.value;
+    return;
+  }
+  const acParamKey = event.target?.closest("[data-ac-param-key]");
+  if (acParamKey) {
+    const i = Number(acParamKey.dataset.acParamKey);
+    if (state.testTools.apiClient.params[i]) state.testTools.apiClient.params[i].key = acParamKey.value;
+    return;
+  }
+  const acParamValue = event.target?.closest("[data-ac-param-value]");
+  if (acParamValue) {
+    const i = Number(acParamValue.dataset.acParamValue);
+    if (state.testTools.apiClient.params[i]) state.testTools.apiClient.params[i].value = acParamValue.value;
+    return;
+  }
+  const acCookieName = event.target?.closest("[data-ac-cookie-name]");
+  if (acCookieName) {
+    const i = Number(acCookieName.dataset.acCookieName);
+    if (state.testTools.apiClient.cookies[i]) state.testTools.apiClient.cookies[i].name = acCookieName.value;
+    return;
+  }
+  const acCookieValue = event.target?.closest("[data-ac-cookie-value]");
+  if (acCookieValue) {
+    const i = Number(acCookieValue.dataset.acCookieValue);
+    if (state.testTools.apiClient.cookies[i]) state.testTools.apiClient.cookies[i].value = acCookieValue.value;
+    return;
+  }
+  const acCookieDomain = event.target?.closest("[data-ac-cookie-domain]");
+  if (acCookieDomain) {
+    const i = Number(acCookieDomain.dataset.acCookieDomain);
+    if (state.testTools.apiClient.cookies[i]) state.testTools.apiClient.cookies[i].domain = acCookieDomain.value;
+    return;
+  }
+  const acCookiePath = event.target?.closest("[data-ac-cookie-path]");
+  if (acCookiePath) {
+    const i = Number(acCookiePath.dataset.acCookiePath);
+    if (state.testTools.apiClient.cookies[i]) state.testTools.apiClient.cookies[i].path = acCookiePath.value;
+    return;
+  }
+  const acSettingField = event.target?.closest("[data-ac-setting]");
+  if (acSettingField) {
+    const field = acSettingField.dataset.acSetting;
+    if (acSettingField.type === "checkbox") {
+      state.testTools.apiClient.settings[field] = acSettingField.checked;
+    } else {
+      state.testTools.apiClient.settings[field] = acSettingField.type === "number" ? Number(acSettingField.value) : acSettingField.value;
+    }
+    return;
+  }
+  const rmField = event.target?.closest("[data-rm]");
+  if (rmField) {
+    const field = rmField.dataset.rm;
+    if (field === "port" || field === "exportFormat" || field === "filterProcess") {
+      state.testTools.requestMonitor[field] = rmField.type === "number" ? Number(rmField.value) : rmField.value;
+      if (field === "filterProcess") renderTestTools();
+    } else if (field === "searchQuery") {
+      state.testTools.requestMonitor.searchQuery = rmField.value;
+      renderTestToolsWithRmFocus(rmField.selectionStart, rmField.value.length);
+    }
     return;
   }
   if (event.target?.id !== "testToolsSearch") return;
@@ -4852,12 +8953,27 @@ els.testtoolsApp?.addEventListener("change", (event) => {
       state.testTools.crypto.operation = state.testTools.crypto.algorithm === "sha-256" ? "encrypt" : state.testTools.crypto.operation;
       renderTestTools();
     }
+    return;
   }
+  const acMethod = event.target?.closest("[data-ac='method']");
+  if (acMethod) { state.testTools.apiClient.method = acMethod.value; return; }
+  const acBodyType = event.target?.closest("[data-ac-body-type]");
+  if (acBodyType) { state.testTools.apiClient.bodyType = acBodyType.value; renderTestTools(); return; }
+  const acAuthType = event.target?.closest("[data-ac-auth-type]");
+  if (acAuthType) { state.testTools.apiClient.authType = acAuthType.value; renderTestTools(); return; }
 });
 els.testtoolsApp?.addEventListener("compositionend", (event) => {
   if (event.target?.id !== "testToolsSearch") return;
   state.testTools.search = event.target.value;
   renderTestToolsWithSearchFocus(event.target.selectionStart, event.target.selectionEnd);
+});
+els.testtoolsApp?.addEventListener("submit", async (event) => {
+  const rmForm = event.target?.closest("[data-rm-form]");
+  if (rmForm) {
+    event.preventDefault();
+    await handleRouteFormSubmit(rmForm.dataset.rmForm, new FormData(rmForm));
+    return;
+  }
 });
 els.opstoolsApp?.addEventListener("click", async (event) => {
   const opsTool = event.target.closest("[data-ops-tool]");
@@ -4867,8 +8983,27 @@ els.opstoolsApp?.addEventListener("click", async (event) => {
       switchView(value);
       return;
     }
-    state.opsTools.active = ["linux", "helm"].includes(value) ? value : "dashboard";
+    state.opsTools.active = ["linux", "helm", "aiLogAnalyzer"].includes(value) ? value : "dashboard";
     switchView("opstools");
+    
+    if (value === "aiLogAnalyzer") {
+      checkAiLogAnalyzerEnvironment();
+    }
+    return;
+  }
+
+  const alaAction = event.target.closest("[data-ala-action]");
+  if (alaAction) {
+    handleAiLogAnalyzerAction(alaAction.dataset.alaAction, event);
+    return;
+  }
+
+  const alaField = event.target.closest("[data-ala-field]");
+  if (alaField) {
+    const fieldName = alaField.dataset.alaField;
+    if (fieldName === 'userProblem') {
+      state.opsTools.aiLogAnalyzer.userProblem = alaField.value;
+    }
     return;
   }
 
@@ -5005,6 +9140,12 @@ els.opstoolsApp?.addEventListener("input", (event) => {
   renderOpsToolsWithSearchFocus(event.target.selectionStart, event.target.selectionEnd);
 });
 document.querySelector("#appMenuBar")?.addEventListener("click", async (event) => {
+  const windowControl = event.target.closest("[data-window-control]");
+  if (windowControl) {
+    closeAppMenus();
+    await api.runMenuCommand(windowControl.dataset.windowControl);
+    return;
+  }
   const toggle = event.target.closest("[data-menu-toggle]");
   if (toggle) {
     const panel = document.querySelector(`[data-menu-panel="${toggle.dataset.menuToggle}"]`);
@@ -5024,6 +9165,12 @@ document.querySelector("#appMenuBar")?.addEventListener("click", async (event) =
 });
 document.addEventListener("click", (event) => {
   if (!event.target.closest("#appMenuBar")) closeAppMenus();
+  const tg = event.target.closest("#sidebarToggle");
+  if (tg) {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    applySidebarCollapsed();
+    return;
+  }
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeAppMenus();
@@ -5087,6 +9234,596 @@ api.onRecorderStopped(() => {
   if (state.picking) return;
   setStatus("ready", "recorderStopped", false);
 });
+if (api.onProxyCapture) {
+  api.onProxyCapture((flow) => {
+    const rm = state.testTools.requestMonitor;
+    rm.flows.push(flow);
+    if (rm.flows.length > 5000) rm.flows.shift();
+    if (!rm.running) return;
+    const input = document.getElementById("rmSearchInput");
+    const scrollEl = document.getElementById("rmListScroll");
+    const wasFocused = input === document.activeElement;
+    const selStart = wasFocused ? (input.selectionStart || 0) : 0;
+    const valLen = input ? input.value.length : 0;
+    const scrollTop = scrollEl ? scrollEl.scrollTop : 0;
+    const scrollH = scrollEl ? scrollEl.scrollHeight : 0;
+    const isAtBottom = scrollEl && (scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 2);
+    renderTestTools();
+    requestAnimationFrame(() => {
+      const newScroll = document.getElementById("rmListScroll");
+      if (newScroll && !isAtBottom) {
+        newScroll.scrollTop = Math.min(scrollTop, newScroll.scrollHeight - newScroll.clientHeight);
+      }
+      if (wasFocused) {
+        const el = document.getElementById("rmSearchInput");
+        if (el) { el.focus(); el.setSelectionRange(selStart, valLen); }
+      }
+    });
+  });
+}
+
+function filterAndSortRoutes() {
+  const rm = state.testTools.routeManager;
+  let routes = [...(rm.routes || [])];
+
+  if (rm.filters.destination) {
+    const q = rm.filters.destination.toLowerCase();
+    routes = routes.filter(r => r.destination.toLowerCase().includes(q));
+  }
+
+  if (rm.filters.gateway) {
+    const q = rm.filters.gateway.toLowerCase();
+    routes = routes.filter(r => r.gateway.toLowerCase().includes(q));
+  }
+
+  if (rm.filters.type && rm.filters.type !== 'all') {
+    routes = routes.filter(r => r.type === rm.filters.type);
+  }
+
+  if (rm.sortField) {
+    routes.sort((a, b) => {
+      let aVal = a[rm.sortField];
+      let bVal = b[rm.sortField];
+      
+      if (typeof aVal === 'string') aVal = aVal.toLowerCase();
+      if (typeof bVal === 'string') bVal = bVal.toLowerCase();
+
+      if (aVal < bVal) return rm.sortOrder === 'asc' ? -1 : 1;
+      if (aVal > bVal) return rm.sortOrder === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }
+
+  return routes;
+}
+
+function getRouteTypeLabel(type) {
+  const labels = {
+    default: '默认路由',
+    host: '主机路由',
+    subnet24: '/24 子网',
+    subnet16: '/16 子网',
+    subnet8: '/8 子网',
+    custom: '自定义'
+  };
+  return labels[type] || type || '未知';
+}
+
+function getRouteTypeBadgeClass(type) {
+  const classes = {
+    default: 'info',
+    host: 'warning',
+    subnet24: 'success',
+    subnet16: 'success',
+    subnet8: 'success',
+    custom: 'default'
+  };
+  return classes[type] || 'default';
+}
+
+function cidrFromMask(mask) {
+  if (!mask) return '';
+  const parts = mask.split('.').map(Number);
+  if (parts.length !== 4) return mask;
+
+  let cidr = 0;
+  for (const part of parts) {
+    if (part === 255) { cidr += 8; }
+    else if (part === 254) { cidr += 7; break; }
+    else if (part === 252) { cidr += 6; break; }
+    else if (part === 248) { cidr += 5; break; }
+    else if (part === 240) { cidr += 4; break; }
+    else if (part === 224) { cidr += 3; break; }
+    else if (part === 192) { cidr += 2; break; }
+    else if (part === 128) { cidr += 1; break; }
+    else if (part === 0) { break; }
+    else { return mask; }
+  }
+
+  return `/${cidr}`;
+}
+
+function formatTimestamp(timestamp) {
+  if (!timestamp) return '';
+  try {
+    const date = new Date(timestamp);
+    return date.toLocaleString(uiLocale(), {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+  } catch {
+    return timestamp;
+  }
+}
+
+function formatLogDetails(log) {
+  const details = {};
+  
+  if (log.destination) details.destination = log.destination;
+  if (log.mask) details.mask = log.mask;
+  if (log.gateway) details.gateway = log.gateway;
+  if (log.metric) details.metric = log.metric;
+  if (log.interfaceName) details.interface = log.interfaceName;
+  if (log.from) details.from = log.from;
+  if (log.to) details.to = log.to;
+  if (log.error) details.error = log.error;
+
+  return JSON.stringify(details, null, 2);
+}
+
+async function handleRouteManagerAction(action, event) {
+  const rm = state.testTools.routeManager;
+
+  switch (action) {
+    case 'refreshRoutes':
+      await loadRouteTable();
+      break;
+
+    case 'refreshInterfaces':
+      await loadInterfaces();
+      break;
+
+    case 'startTrace':
+      await startTraceRoute();
+      break;
+
+    case 'clearTrace':
+      rm.traceResult = [];
+      renderTestTools();
+      break;
+
+    case 'checkAdmin':
+      await checkAdminStatus();
+      break;
+
+    case 'showAddForm':
+      rm.showAddForm = true;
+      rm.editingRoute = null;
+      renderTestTools();
+      break;
+
+    case 'showEditPanel':
+      rm.showAddForm = false;
+      renderTestTools();
+      break;
+
+    case 'viewDetail':
+      const idx = Number(event.target?.dataset?.rmIdx);
+      if (idx != null && rm.routes[idx]) {
+        rm.selectedRoute = rm.routes[idx];
+        renderTestTools();
+      }
+      break;
+
+    case 'closeDetail':
+      rm.selectedRoute = null;
+      renderTestTools();
+      break;
+
+    case 'traceToGateway':
+      const gateway = event.target?.dataset?.gateway;
+      if (gateway) {
+        rm.traceTarget = gateway;
+        rm.activeTab = 'trace';
+        await startTraceRoute();
+      }
+      break;
+
+    case 'editThisRoute':
+      if (rm.selectedRoute) {
+        rm.editingRoute = rm.selectedRoute;
+        rm.activeTab = 'edit';
+        rm.showAddForm = false;
+        renderTestTools();
+      }
+      break;
+
+    case 'cancelAdd':
+      rm.showAddForm = false;
+      renderTestTools();
+      break;
+
+    case 'cancelEdit':
+      rm.editingRoute = null;
+      renderTestTools();
+      break;
+
+    case 'refreshLogs':
+      await loadOperationLogs();
+      break;
+
+    case 'deleteSelected':
+      if (rm.editingRoute) {
+        await deleteSelectedRoute();
+      }
+      break;
+
+    default:
+      console.warn('Unknown route manager action:', action);
+  }
+}
+
+async function handleProxyMonitorAction(action, event) {
+  const pm = state.testTools.routeManager.proxyMonitor;
+
+  switch (action) {
+    case 'fullScan':
+      await performFullProxyScan();
+      break;
+
+    case 'scanSystemProxy':
+      await scanSystemProxyStatus();
+      break;
+
+    case 'scanProcesses':
+      await scanProxyProcesses();
+      break;
+
+    case 'scanPorts':
+      await scanProxyPorts();
+      break;
+
+    default:
+      console.warn('Unknown proxy monitor action:', action);
+  }
+}
+
+async function performFullProxyScan() {
+  const pm = state.testTools.routeManager.proxyMonitor;
+  pm.isLoading = true;
+  renderTestTools();
+
+  try {
+    if (!api.proxyGetFullReport) throw new Error(uiText('API不可用'));
+
+    const result = await api.proxyGetFullReport();
+
+    if (result.error || !result.success) {
+      alert(uiError('全面扫描失败', result.error || '未知错误'));
+    } else {
+      pm.fullReport = result.data;
+      pm.systemProxy = result.data.systemProxy;
+      pm.proxySoftware = result.data.proxySoftware || [];
+      pm.suspiciousProcesses = result.data.suspiciousProcesses || [];
+      pm.listeningPorts = result.data.listeningPorts || [];
+      pm.lastScanTime = new Date().toISOString();
+    }
+  } catch (error) {
+    console.error('全面扫描失败:', error);
+    alert(uiError('全面扫描失败', error.message));
+  } finally {
+    pm.isLoading = false;
+    renderTestTools();
+  }
+}
+
+async function scanSystemProxyStatus() {
+  const pm = state.testTools.routeManager.proxyMonitor;
+  
+  try {
+    if (!api.proxyGetSystemStatus) throw new Error(uiText('API不可用'));
+
+    const result = await api.proxyGetSystemStatus();
+
+    if (result.error || !result.success) {
+      alert(uiError('检测系统代理失败', result.error || '未知错误'));
+    } else {
+      pm.systemProxy = result.data;
+      pm.lastScanTime = new Date().toISOString();
+      renderTestTools();
+    }
+  } catch (error) {
+    console.error('检测系统代理失败:', error);
+    alert(uiError('检测系统代理失败', error.message));
+  }
+}
+
+async function scanProxyProcesses() {
+  const pm = state.testTools.routeManager.proxyMonitor;
+  
+  try {
+    if (!api.proxyDetectProcesses) throw new Error(uiText('API不可用'));
+
+    const result = await api.proxyDetectProcesses();
+
+    if (result.error || !result.success) {
+      alert(uiError('检测代理进程失败', result.error || '未知错误'));
+    } else {
+      pm.proxySoftware = result.data.knownProxySoftware || [];
+      pm.suspiciousProcesses = result.data.suspiciousProcesses || [];
+      pm.lastScanTime = new Date().toISOString();
+      renderTestTools();
+    }
+  } catch (error) {
+    console.error('检测代理进程失败:', error);
+    alert(uiError('检测代理进程失败', error.message));
+  }
+}
+
+async function scanProxyPorts() {
+  const pm = state.testTools.routeManager.proxyMonitor;
+  
+  try {
+    if (!api.proxyDetectPorts) throw new Error(uiText('API不可用'));
+
+    const result = await api.proxyDetectPorts();
+
+    if (result.error || !result.success) {
+      alert(uiError('检测端口监听失败', result.error || '未知错误'));
+    } else {
+      pm.listeningPorts = Array.isArray(result.data) ? result.data : [];
+      pm.lastScanTime = new Date().toISOString();
+      renderTestTools();
+    }
+  } catch (error) {
+    console.error('检测端口监听失败:', error);
+    alert(uiError('检测端口监听失败', error.message));
+  }
+}
+
+async function loadRouteTable() {
+  const rm = state.testTools.routeManager;
+  rm.isLoading = true;
+  renderTestTools();
+
+  try {
+    if (!api.routeGetTable) throw new Error(uiText('API不可用'));
+    
+    const result = await api.routeGetTable();
+    
+    if (result.error) {
+      alert(uiError('加载路由表失败', result.error));
+      rm.routes = [];
+    } else {
+      rm.routes = Array.isArray(result) ? result : [];
+    }
+  } catch (error) {
+    console.error('加载路由表失败:', error);
+    alert(uiError('加载路由表失败', error.message));
+    rm.routes = [];
+  } finally {
+    rm.isLoading = false;
+    renderTestTools();
+  }
+}
+
+async function loadInterfaces() {
+  const rm = state.testTools.routeManager;
+  rm.isLoading = true;
+  renderTestTools();
+
+  try {
+    if (!api.routeGetInterfaces) throw new Error(uiText('API不可用'));
+    
+    const result = await api.routeGetInterfaces();
+    
+    if (result.error) {
+      alert(uiError('加载网卡信息失败', result.error));
+      rm.interfaces = [];
+    } else {
+      rm.interfaces = Array.isArray(result) ? result : [];
+    }
+  } catch (error) {
+    console.error('加载网卡信息失败:', error);
+    alert(uiError('加载网卡信息失败', error.message));
+    rm.interfaces = [];
+  } finally {
+    rm.isLoading = false;
+    renderTestTools();
+  }
+}
+
+async function startTraceRoute() {
+  const rm = state.testTools.routeManager;
+  
+  if (!rm.traceTarget.trim()) {
+    alert(uiText('请输入目标IP地址或域名'));
+    return;
+  }
+
+  rm.isTracing = true;
+  rm.traceResult = [];
+  renderTestTools();
+
+  try {
+    if (!api.routeTraceRoute) throw new Error(uiText('API不可用'));
+    
+    let targetIP = rm.traceTarget.trim();
+    
+    if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(targetIP)) {
+      if (api.routeResolveHostname) {
+        targetIP = await api.routeResolveHostname(targetIP);
+        if (!targetIP) {
+          throw new Error(uiError('无法解析域名', rm.traceTarget));
+        }
+      }
+    }
+
+    const result = await api.routeTraceRoute(targetIP);
+    
+    if (result.error) {
+      alert(uiError('路径追踪失败', result.error));
+      rm.traceResult = [];
+    } else {
+      rm.traceResult = Array.isArray(result) ? result : [];
+    }
+  } catch (error) {
+    console.error('路径追踪失败:', error);
+    alert(uiError('路径追踪失败', error.message));
+    rm.traceResult = [];
+  } finally {
+    rm.isTracing = false;
+    renderTestTools();
+  }
+}
+
+async function checkAdminStatus() {
+  const rm = state.testTools.routeManager;
+  
+  try {
+    if (!api.routeCheckAdmin) throw new Error(uiText('API不可用'));
+    
+    const result = await api.routeCheckAdmin();
+    rm.isAdmin = result.isAdmin || false;
+    rm.adminCheckTime = Date.now();
+    
+    if (!rm.isAdmin && result.message) {
+      alert(uiText(result.message));
+    }
+  } catch (error) {
+    console.error('检查管理员权限失败:', error);
+    rm.isAdmin = false;
+  }
+  
+  renderTestTools();
+}
+
+async function handleRouteFormSubmit(formType, formData) {
+  const rm = state.testTools.routeManager;
+
+  if (formType === 'addRoute') {
+    const params = {
+      destination: formData.get('destination') || document.getElementById('addDestination')?.value,
+      mask: formData.get('mask') || document.getElementById('addMask')?.value,
+      gateway: formData.get('gateway') || document.getElementById('addGateway')?.value,
+      metric: parseInt(formData.get('metric') || document.getElementById('addMetric')?.value) || 10
+    };
+
+    if (!params.destination || !params.mask || !params.gateway) {
+      alert(uiText('请填写所有必填字段（目标网络、子网掩码、网关）'));
+      return;
+    }
+
+    try {
+      if (!api.routeAdd) throw new Error(uiText('API不可用'));
+      
+      const result = await api.routeAdd(params);
+      
+      if (result.error) {
+        alert(uiError('添加路由失败', result.error));
+      } else {
+        alert(uiText(result.message || '路由添加成功'));
+        rm.showAddForm = false;
+        await loadRouteTable();
+        await loadOperationLogs();
+      }
+    } catch (error) {
+      console.error('添加路由失败:', error);
+      alert(uiError('添加路由失败', error.message));
+    }
+  }
+
+  if (formType === 'editRoute') {
+    const params = {
+      oldDestination: formData.get('oldDestination'),
+      oldMask: formData.get('oldMask'),
+      newDestination: formData.get('newDestination'),
+      newMask: formData.get('newMask'),
+      newGateway: formData.get('newGateway'),
+      metric: parseInt(formData.get('metric')) || 10
+    };
+
+    if (!params.newDestination || !params.newMask || !params.newGateway) {
+      alert(uiText('请填写所有必填字段'));
+      return;
+    }
+
+    try {
+      if (!api.routeChange) throw new Error(uiText('API不可用'));
+      
+      const result = await api.routeChange(params);
+      
+      if (result.error) {
+        alert(uiError('修改路由失败', result.error));
+      } else {
+        alert(uiText(result.message || '路由修改成功'));
+        rm.editingRoute = null;
+        await loadRouteTable();
+        await loadOperationLogs();
+      }
+    } catch (error) {
+      console.error('修改路由失败:', error);
+      alert(uiError('修改路由失败', error.message));
+    }
+  }
+}
+
+async function deleteSelectedRoute() {
+  const rm = state.testTools.routeManager;
+  
+  if (!rm.editingRoute) {
+    alert(uiText('请先选择要删除的路由'));
+    return;
+  }
+
+  const confirmed = confirm(uiText(`确定要删除路由 ${rm.editingRoute.destination} → ${rm.editingRoute.gateway} 吗？`));
+  
+  if (!confirmed) return;
+
+  try {
+    if (!api.routeDelete) throw new Error(uiText('API不可用'));
+    
+    const params = {
+      destination: rm.editingRoute.destination,
+      mask: rm.editingRoute.netmask,
+      gateway: rm.editingRoute.gateway
+    };
+
+    const result = await api.routeDelete(params);
+    
+    if (result.error) {
+      alert(uiError('删除路由失败', result.error));
+    } else {
+      alert(uiText(result.message || '路由删除成功'));
+      rm.editingRoute = null;
+      await loadRouteTable();
+      await loadOperationLogs();
+    }
+  } catch (error) {
+    console.error('删除路由失败:', error);
+    alert(uiError('删除路由失败', error.message));
+  }
+}
+
+async function loadOperationLogs() {
+  const rm = state.testTools.routeManager;
+  
+  try {
+    if (!api.routeGetLogs) throw new Error(uiText('API不可用'));
+    
+    const logs = await api.routeGetLogs(100);
+    rm.logs = Array.isArray(logs) ? logs : [];
+  } catch (error) {
+    console.error('加载操作日志失败:', error);
+    rm.logs = [];
+  }
+  
+  renderTestTools();
+}
 
 // --- Server Monitoring ---
 let serverMonitorTimer = null;
@@ -5107,12 +9844,12 @@ async function refreshServerMonitor() {
     ]);
     container.innerHTML = renderServerMonitorContent(sysRes, svcRes);
   } catch (err) {
-    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-secondary);">监控数据加载失败: ${escapeHtml(err.message)}</div>`;
+    container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-secondary);">${escapeHtml(t("monitorLoadFailed", err.message))}</div>`;
   }
 }
 
 function renderServerMonitorContent(sysRes, svcRes) {
-  if (!sysRes.ok) return `<div style="text-align:center;padding:40px;color:var(--text-secondary);">监控数据不可用</div>`;
+  if (!sysRes.ok) return `<div style="text-align:center;padding:40px;color:var(--text-secondary);">${escapeHtml(t("dataUnavailable"))}</div>`;
   const sys = sysRes.system || {};
   const cpu = sysRes.cpu || {};
   const mem = sysRes.memory || {};
@@ -5127,29 +9864,29 @@ function renderServerMonitorContent(sysRes, svcRes) {
   const memColor = memUsage > 80 ? "#ef4444" : memUsage > 60 ? "#f59e0b" : "#22c55e";
   return `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:24px;">
-      ${monitorCard("主机名", sys.hostname || "-")}
-      ${monitorCard("系统", `${sys.platform || ""} ${sys.release || ""} ${sys.arch || ""}`)}
-      ${monitorCard("运行时间", `${uptimeH}小时 ${uptimeM}分钟`)}
-      ${monitorCard("负载", (cpu.loadAvg || []).map((v) => v.toFixed(2)).join(" / ") || "-")}
+      ${monitorCard(t("hostname"), sys.hostname || "-")}
+      ${monitorCard(t("system"), `${sys.platform || ""} ${sys.release || ""} ${sys.arch || ""}`)}
+      ${monitorCard(t("uptime"), `${uptimeH}${t("hours")} ${uptimeM}${t("minutes")}`)}
+      ${monitorCard(t("load"), (cpu.loadAvg || []).map((v) => v.toFixed(2)).join(" / ") || "-")}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:24px;">
-      ${resourceBar("CPU", cpuUsage, cpuColor, `${cpuUsage}% (${cpu.cores || 0}核)`, cpu.model || "")}
-      ${resourceBar("内存", memUsage, memColor, `${formatBytes(mem.used || 0)} / ${formatBytes(mem.total || 0)}`, memUsage > 0 ? `${memUsage}%` : "")}
+      ${resourceBar(t("cpuLabel"), cpuUsage, cpuColor, `${cpuUsage}% (${cpu.cores || 0}${t("cores")})`, cpu.model || "")}
+      ${resourceBar(t("memoryLabel"), memUsage, memColor, `${formatBytes(mem.used || 0)} / ${formatBytes(mem.total || 0)}`, memUsage > 0 ? `${memUsage}%` : "")}
     </div>
     <div style="margin-bottom:24px;">
-      <h3 style="font-size:15px;margin:0 0 12px;">磁盘</h3>
+      <h3 style="font-size:15px;margin:0 0 12px;">${escapeHtml(t("diskLabel"))}</h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
         ${disk.map((d) => resourceBar(d.mount || d.filesystem, parseFloat(d.usePercent) || 0, parseFloat(d.usePercent) > 80 ? "#ef4444" : parseFloat(d.usePercent) > 60 ? "#f59e0b" : "#22c55e", `${d.used}B / ${d.size}B`, d.usePercent)).join("")}
       </div>
     </div>
     <div style="margin-bottom:24px;">
-      <h3 style="font-size:15px;margin:0 0 12px;">服务状态</h3>
+      <h3 style="font-size:15px;margin:0 0 12px;">${escapeHtml(t("serviceStatus"))}</h3>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
         ${services.map((s) => `<div style="padding:12px 16px;border-radius:8px;background:var(--card);display:flex;align-items:center;gap:8px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${s.status === "active" ? "#22c55e" : s.status === "failed" ? "#ef4444" : "#888"};"></span><span>${escapeHtml(s.name)}</span><span style="margin-left:auto;font-size:12px;color:var(--text-secondary);">${escapeHtml(s.status)}</span></div>`).join("")}
       </div>
     </div>
-    ${procs.length ? `<div><h3 style="font-size:15px;margin:0 0 12px;">Top 进程</h3><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:8px;">PID</th><th style="text-align:left;padding:8px;">用户</th><th style="text-align:right;padding:8px;">CPU%</th><th style="text-align:right;padding:8px;">MEM%</th><th style="text-align:left;padding:8px;">命令</th></tr></thead><tbody>${procs.slice(0, 15).map((p) => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:6px 8px;">${p.pid}</td><td style="padding:6px 8px;">${escapeHtml(p.user)}</td><td style="padding:6px 8px;text-align:right;">${p.cpu}</td><td style="padding:6px 8px;text-align:right;">${p.mem}</td><td style="padding:6px 8px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
-    <div style="margin-top:16px;font-size:12px;color:var(--text-secondary);">每 5 秒自动刷新</div>
+    ${procs.length ? `<div><h3 style="font-size:15px;margin:0 0 12px;">${escapeHtml(t("topProcesses"))}</h3><div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="border-bottom:1px solid var(--border);"><th style="text-align:left;padding:8px;">${escapeHtml(t("pid"))}</th><th style="text-align:left;padding:8px;">${escapeHtml(t("user"))}</th><th style="text-align:right;padding:8px;">${escapeHtml(t("cpuPercent"))}</th><th style="text-align:right;padding:8px;">${escapeHtml(t("memPercent"))}</th><th style="text-align:left;padding:8px;">${escapeHtml(t("command"))}</th></tr></thead><tbody>${procs.slice(0, 15).map((p) => `<tr style="border-bottom:1px solid var(--border);"><td style="padding:6px 8px;">${p.pid}</td><td style="padding:6px 8px;">${escapeHtml(p.user)}</td><td style="padding:6px 8px;text-align:right;">${p.cpu}</td><td style="padding:6px 8px;text-align:right;">${p.mem}</td><td style="padding:6px 8px;max-width:400px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(p.command)}">${escapeHtml(p.command)}</td></tr>`).join("")}</tbody></table></div></div>` : ""}
+    <div style="margin-top:16px;font-size:12px;color:var(--text-secondary);">${escapeHtml(t("autoRefreshEveryFiveSeconds"))}</div>
   `;
 }
 
@@ -5163,6 +9900,7 @@ function resourceBar(label, percent, color, detail, extra) {
 }
 
 async function bootstrap() {
+  installLooseLocalizationObserver();
   const current = await api.getSettings();
   state.license = current.license || (await api.getLicense());
   applyLanguage(current.language || "zh");

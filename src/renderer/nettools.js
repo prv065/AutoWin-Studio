@@ -22,7 +22,8 @@
     { id: "ip-knowledge", title: "IP知识库", group: "快速参考", iconName: "ip-book", tag: "知识库", desc: "IP地址体系、子网划分方法、RFC标准文档三大知识库" },
     { id: "ports", title: "常用端口列表", group: "快速参考", iconName: "list", tag: "参考手册", desc: "36个常用网络端口速查" },
     { id: "http", title: "HTTP状态码", group: "快速参考", iconName: "badge", tag: "参考手册", desc: "HTTP响应状态码完整参考手册" },
-    { id: "regex", title: "正则表达式测试", group: "快速参考", iconName: "regex", tag: "测试工具", desc: "实时匹配测试，内置常用模板" }
+    { id: "regex", title: "正则表达式测试", group: "快速参考", iconName: "regex", tag: "测试工具", desc: "实时匹配测试，内置常用模板" },
+    { id: "dns-list", title: "DNS大全", group: "快速参考", iconName: "globe", tag: "网络参考", desc: "全国DNS服务器地址速查表，支持点击复制和平台设置教程" }
   ];
 
   const toolMap = Object.fromEntries(tools.map((tool) => [tool.id, tool]));
@@ -227,7 +228,8 @@
     smartSpeedtest: { loading: false, result: null, message: "", selectedNode: "auto", nodes: [], phase: "idle" },
     diagnosis: { loading: false, result: null, message: "", targets: [], score: null },
     whois: { domain: "", loading: false, result: null, message: "" },
-    ipKnowledge: { activeTab: "overview", search: "" }
+    ipKnowledge: { activeTab: "overview", search: "" },
+    dnsList: { activeTab: "public", ispSearch: "", tutorialOpen: false, tutorialPlatform: "windows" }
   };
 
   const inputRenderTimers = new Map();
@@ -242,6 +244,10 @@
 
   function attr(value) {
     return escapeHtml(value).replaceAll("'", "&#39;");
+  }
+
+  function currentLocale() {
+    return document.documentElement.lang === "en" ? "en-US" : "zh-CN";
   }
 
   function unique(values) {
@@ -270,7 +276,9 @@
     "health-check": `<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9" fill="none"/><path d="M12 3a9 9 0 0 1 9 9"/>`,
     "whois-search": `<circle cx="11" cy="11" r="7"/><path d="m16 16 4.5 4.5"/><path d="M8 11h6M11 8v6"/>`,
     "ip-book": `<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6M9 16h4"/><text x="8" y="19" font-size="6" font-weight="bold">IP</text>`,
-    "public-private-ip": `<path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" fill="none" stroke-width="2"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>`
+    "public-private-ip": `<path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" fill="none" stroke-width="2"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>`,
+    "chevron-left": `<path d="m15 18-6-6 6-6"></path>`,
+    "chevron-right": `<path d="m9 18 6-6-6-6"></path>`
   };
 
   function iconSvg(name, className = "nt-svg-icon") {
@@ -290,10 +298,7 @@
       <aside class="nt-sidebar">
         <div class="nt-brand">
           <div class="nt-mark">NT</div>
-          <div>
-            <strong>NetTools</strong>
-            <span>网络工程师工具箱</span>
-          </div>
+          <div><strong>NetTools</strong><span>网络工程师工具箱</span></div>
         </div>
         <div class="nt-nav">
           <button class="nt-nav-btn" data-nt-tool="dashboard">${navIcon("home")} 首页</button>
@@ -309,13 +314,7 @@
             )
             .join("")}
         </div>
-        <div class="nt-status">
-          <div class="nt-status-dot">N</div>
-          <div>
-            <strong>系统状态</strong>
-            <span>服务正常运行</span>
-          </div>
-        </div>
+        <div class="nt-status"><div class="nt-status-dot">N</div><div><strong>系统状态</strong><span>服务正常运行</span></div></div>
       </aside>
       <main class="nt-main">
         <header class="nt-topbar">
@@ -353,6 +352,7 @@
     else if (state.activeTool === "ports") content.innerHTML = renderPorts();
     else if (state.activeTool === "http") content.innerHTML = renderHttp();
     else if (state.activeTool === "regex") content.innerHTML = renderRegex();
+    else if (state.activeTool === "dns-list") content.innerHTML = renderDnsList();
     if (state.activeTool === "monitor") {
       startMonitor();
       updateMonitorDom();
@@ -1072,7 +1072,7 @@
 
   function renderSpeedTest() {
     const result = state.speedtest.result || {};
-    const finishedAt = result.sampledAt ? new Date(result.sampledAt).toLocaleTimeString("zh-CN", { hour12: false }) : "";
+    const finishedAt = result.sampledAt ? new Date(result.sampledAt).toLocaleTimeString(currentLocale(), { hour12: false }) : "";
     const statusText = state.speedtest.loading ? "测速中..." : finishedAt ? `完成于 ${finishedAt}` : "待测速";
     return `
       <div class="nt-container nt-stack">
@@ -1258,6 +1258,252 @@
     `;
   }
 
+  const dnsPublicData = [
+    { name: "114 DNS", ipv4: ["114.114.114.114", "114.114.115.115"], ipv6: [], desc: "国内老牌公共DNS，响应速度快，支持DNSSEC", region: "全国", type: "公共" },
+    { name: "Google DNS", ipv4: ["8.8.8.8", "8.8.4.4"], ipv6: ["2001:4860:4860::8888", "2001:4860:4860::8844"], desc: "全球最知名公共DNS，稳定性极高", region: "全球", type: "国际" },
+    { name: "Cloudflare DNS", ipv4: ["1.1.1.1", "1.0.0.1"], ipv6: ["2606:4700:4700::1111", "2606:4700:4700::1001"], desc: "隐私优先，速度最快之一，支持DoH/DoT", region: "全球", type: "国际" },
+    { name: "阿里云 DNS", ipv4: ["223.5.5.5", "223.6.6.6"], ipv6: ["2400:3200::1", "2400:3200:baba::1"], desc: "阿里云提供，国内访问快，防劫持", region: "全国", type: "国内" },
+    { name: "腾讯云 DNSPod", ipv4: ["119.29.29.29"], ipv6: [], desc: "腾讯云旗下，智能解析，游戏加速优化", region: "全国", type: "国内" },
+    { name: "华为云 DNS", ipv4: ["139.9.57.170", "116.116.216.216"], ipv6: [], desc: "华为云提供，覆盖广，延迟低", region: "全国", type: "国内" },
+    { name: "百度云 DNS", ipv4: ["180.76.76.76"], ipv6: [], desc: "百度提供，搜索结果预解析优化", region: "全国", type: "国内" },
+    { name: "OneDNS", ipv4: ["112.124.47.27", "114.215.80.16"], ipv6: [], desc: "安全防护DNS，可过滤恶意网站", region: "全国", type: "安全" },
+    { name: "CNNIC SDNS", ipv4: ["1.2.4.8", "210.2.4.8"], ipv6: [], desc: "国家域名中心提供，权威可靠", region: "全国", type: "官方" },
+    { name: "DnsPaI (DNS派)", ipv4: ["101.226.4.6", "218.30.118.6"], ipv6: [], desc: "上海电信研究院，速度快", region: "华东", type: "国内" },
+    { name: "Quad9", ipv4: ["9.9.9.9", "149.112.112.112"], ipv6: ["2620:fe::fe", "2620:fe::9"], desc: "安全DNS，自动拦截恶意域名", region: "全球", type: "安全" },
+    { name: "OpenDNS", ipv4: ["208.67.222.222", "208.67.220.220"], ipv6: ["2620:119:35::35", "2620:119:53::53"], desc: "思科旗下，家庭网络安全防护", region: "全球", type: "安全" },
+    { name: "Yandex.DNS", ipv4: ["77.88.8.8", "77.88.8.1"], ipv6: ["2a02:6b8::feed:0ff", "2a02:6b8:0::1"], desc: "俄罗斯最大搜索引擎提供", region: "俄语区", type: "国际" },
+    { name: "AdGuard DNS", ipv4: ["94.140.14.14", "94.140.15.15"], ipv6: ["2a10:50c0::ad1:ff", "2a10:50c0::ad2:ff"], desc: "广告过滤+隐私保护，去广告首选", region: "全球", type: "安全" },
+    { name: "NextDNS", ipv4: ["45.90.28.167", "45.90.30.167"], ipv6: ["2a07:a8c0::28:cf54", "2a07:a8c0::30:cf54"], desc: "高度可定制，隐私保护强", region: "全球", type: "安全" },
+    { name: "CleanBrowsing", ipv4: ["185.228.168.168", "185.228.169.168"], ipv6: [], desc: "家庭安全DNS，内容过滤", region: "全球", type: "安全" },
+    { name: "TUNA DNS (清华)", ipv4: ["101.6.6.6"], ipv6: [], desc: "清华大学开源镜像站提供", region: "教育网", type: "高校" },
+    { name: "中科大 DNS", ipv4: ["202.38.93.153", "202.141.176.46"], ipv6: [], desc: "中国科学技术大学提供", region: "教育网", type: "高校" },
+    { name: "香港 HKT DNS", ipv4: ["203.80.96.10", "203.80.97.10"], ipv6: [], desc: "香港电讯提供，港台用户优选", region: "港澳台", type: "地区" },
+    { name: "台湾 HiNet DNS", ipv4: ["168.95.1.1", "168.95.192.1"], ipv6: [], desc: "台湾中华电信提供", region: "港澳台", type: "地区" }
+  ];
+
+  const dnsIspData = {
+    telecom: [
+      { province: "北京", primary: "219.141.136.12", secondary: "219.142.17.68" },
+      { province: "上海", primary: "101.95.120.230", secondary: "101.95.120.231" },
+      { province: "广东", primary: "58.60.188.222", secondary: "58.60.188.223" },
+      { province: "江苏", primary: "218.2.2.135", secondary: "218.2.135.1" },
+      { province: "浙江", primary: "60.190.240.133", secondary: "60.190.247.5" },
+      { province: "四川", primary: "61.139.2.69", secondary: "61.139.10.69" },
+      { province: "湖北", primary: "202.103.24.68", secondary: "202.103.0.68" },
+      { province: "福建", primary: "218.85.152.99", secondary: "218.85.157.99" },
+      { province: "山东", primary: "219.146.0.74", secondary: "219.147.0.74" },
+      { province: "河南", primary: "222.88.88.88", secondary: "222.88.77.77" },
+      { province: "河北", primary: "219.150.32.132", secondary: "219.148.162.44" },
+      { province: "湖南", primary: "222.246.129.130", secondary: "222.246.129.131" },
+      { province: "安徽", primary: "202.102.192.68", secondary: "202.102.199.68" },
+      { province: "陕西", primary: "218.30.25.67", secondary: "61.134.4.161" },
+      { province: "辽宁", primary: "219.239.26.99", secondary: "219.234.149.132" },
+      { province: "江西", primary: "202.101.128.115", secondary: "202.101.129.115" },
+      { province: "重庆", primary: "61.128.128.68", secondary: "61.128.192.68" },
+      { province: "山西", primary: "219.141.202.198", secondary: "219.141.203.198" },
+      { province: "吉林", primary: "219.151.36.130", secondary: "219.151.37.130" },
+      { province: "黑龙江", primary: "219.147.198.230", secondary: "219.150.8.134" },
+      { province: "广西", primary: "202.103.225.68", secondary: "202.103.224.68" },
+      { province: "云南", primary: "222.172.33.66", secondary: "222.172.34.66" },
+      { province: "贵州", primary: "59.128.128.68", secondary: "59.128.127.68" },
+      { province: "甘肃", primary: "202.100.64.68", secondary: "202.100.72.68" },
+      { province: "内蒙古", primary: "219.148.204.171", secondary: "219.148.205.171" },
+      { province: "新疆", primary: "61.128.179.68", secondary: "61.128.180.68" },
+      { province: "宁夏", primary: "61.128.138.178", secondary: "61.128.137.178" },
+      { province: "海南", primary: "219.146.89.166", secondary: "219.146.165.166" },
+      { province: "青海", primary: "221.207.13.196", secondary: "221.207.11.196" },
+      { province: "西藏", primary: "221.11.211.1", secondary: "221.11.212.1" },
+      { province: "天津", primary: "219.150.65.150", secondary: "219.150.66.150" }
+    ],
+    unicom: [
+      { province: "北京", primary: "123.125.81.6", secondary: "123.125.81.7" },
+      { province: "上海", primary: "210.22.70.3", secondary: "210.22.84.3" },
+      { province: "广东", primary: "221.5.88.88", secondary: "221.5.84.8" },
+      { province: "江苏", primary: "221.6.4.66", secondary: "221.6.6.6" },
+      { province: "浙江", primary: "58.216.110.110", secondary: "58.216.111.111" },
+      { province: "四川", primary: "119.6.55.55", secondary: "119.6.56.56" },
+      { province: "湖北", primary: "58.49.98.98", secondary: "58.49.99.99" },
+      { province: "福建", primary: "58.20.127.170", secondary: "58.20.127.238" },
+      { province: "山东", primary: "218.104.78.2", secondary: "210.107.117.126" },
+      { province: "河南", primary: "221.206.99.99", secondary: "221.206.199.199" },
+      { province: "河北", primary: "202.99.160.68", secondary: "202.99.168.8" },
+      { province: "湖南", primary: "58.20.127.170", secondary: "58.20.127.238" },
+      { province: "安徽", primary: "58.22.96.66", secondary: "58.22.96.67" },
+      { province: "陕西", primary: "218.30.19.40", secondary: "61.134.4.161" },
+      { province: "辽宁", primary: "218.7.43.43", secondary: "218.7.44.44" },
+      { province: "江西", primary: "58.53.53.53", secondary: "58.54.54.54" },
+      { province: "重庆", primary: "61.128.128.68", secondary: "61.128.192.68" },
+      { province: "山西", primary: "202.99.192.66", secondary: "202.99.192.67" },
+      { province: "吉林", primary: "202.98.0.68", secondary: "202.98.5.68" },
+      { province: "黑龙江", primary: "202.97.232.68", secondary: "202.97.233.68" },
+      { province: "广西", primary: "221.7.34.10", secondary: "221.7.255.42" },
+      { province: "云南", primary: "61.166.150.123", secondary: "61.166.124.123" },
+      { province: "贵州", primary: "58.63.236.66", secondary: "58.63.236.67" },
+      { province: "甘肃", primary: "202.100.72.68", secondary: "202.100.73.68" },
+      { province: "内蒙古", primary: "202.103.224.68", secondary: "202.103.225.68" },
+      { province: "新疆", primary: "61.128.128.68", secondary: "61.128.192.68" },
+      { province: "宁夏", primary: "61.177.138.138", secondary: "61.177.139.139" },
+      { province: "海南", primary: "221.11.11.11", secondary: "221.11.5.5" },
+      { province: "青海", primary: "221.207.198.198", secondary: "221.207.199.199" },
+      { province: "西藏", primary: "221.13.82.82", secondary: "221.13.83.83" },
+      { province: "天津", primary: "202.99.104.68", secondary: "202.99.96.68" }
+    ],
+    mobile: [
+      { province: "北京", primary: "211.136.169.91", secondary: "211.136.170.91" },
+      { province: "上海", primary: "211.143.145.194", secondary: "211.143.145.195" },
+      { province: "广东", primary: "221.179.155.161", secondary: "221.179.51.228" },
+      { province: "江苏", primary: "221.131.105.194", secondary: "221.131.106.194" },
+      { province: "浙江", primary: "211.140.188.188", secondary: "211.140.189.189" },
+      { province: "四川", primary: "218.201.4.233", secondary: "218.201.4.235" },
+      { province: "湖北", primary: "211.137.96.205", secondary: "211.137.94.205" },
+      { province: "福建", primary: "211.137.96.205", secondary: "211.137.94.205" },
+      { province: "山东", primary: "218.200.194.4", secondary: "218.200.194.5" },
+      { province: "河南", primary: "218.206.160.10", secondary: "218.206.161.10" },
+      { province: "河北", primary: "221.179.39.13", secondary: "221.179.38.13" },
+      { province: "湖南", primary: "211.103.156.230", secondary: "211.103.157.230" },
+      { province: "安徽", primary: "211.138.180.2", secondary: "211.138.181.2" },
+      { province: "陕西", primary: "218.24.4.15", secondary: "218.24.4.18" },
+      { province: "辽宁", primary: "211.137.48.153", secondary: "211.137.48.154" },
+      { province: "江西", primary: "211.138.176.6", secondary: "211.138.177.6" },
+      { province: "重庆", primary: "221.179.36.91", secondary: "221.179.38.91" },
+      { province: "山西", primary: "211.138.200.69", secondary: "211.138.200.71" },
+      { province: "吉林", primary: "211.141.76.66", secondary: "211.141.76.86" },
+      { province: "黑龙江", primary: "211.137.130.3", secondary: "211.137.130.4" },
+      { province: "广西", primary: "211.138.200.69", secondary: "211.138.200.71" },
+      { province: "云南", primary: "221.166.160.10", secondary: "221.166.160.11" },
+      { province: "贵州", primary: "211.138.200.69", secondary: "211.138.200.71" },
+      { province: "甘肃", primary: "211.138.184.130", secondary: "211.138.185.130" },
+      { province: "内蒙古", primary: "211.138.200.213", secondary: "211.138.201.213" },
+      { province: "新疆", primary: "218.200.194.4", secondary: "218.200.194.5" },
+      { province: "宁夏", primary: "211.138.184.130", secondary: "211.138.185.130" },
+      { province: "海南", primary: "211.139.188.188", secondary: "211.139.189.189" },
+      { province: "青海", primary: "211.138.200.69", secondary: "211.138.200.71" },
+      { province: "西藏", primary: "120.88.88.88", secondary: "120.88.87.87" },
+      { province: "天津", primary: "211.148.192.152", secondary: "211.148.192.153" }
+    ]
+  };
+
+  function renderDnsList() {
+    const dl = state.dnsList;
+    const tabs = [
+      ["public", "公共DNS"],
+      ["telecom", "电信DNS"],
+      ["unicom", "联通DNS"],
+      ["mobile", "移动DNS"]
+    ];
+    return `
+      <div class="nt-container nt-stack">
+        ${renderHeading("dns-list")}
+        <section class="nt-card nt-stack">
+          <div class="nt-chip-row">
+            ${tabs.map(([id, label]) => `<button class="nt-chip ${dl.activeTab === id ? "active" : ""}" data-dl-tab="${id}">${label}</button>`).join("")}
+          </div>
+          ${dl.activeTab === "public" ? renderDnsPublic() : ""}
+          ${["telecom", "unicom", "mobile"].includes(dl.activeTab) ? renderDnsIsp(dl.activeTab) : ""}
+          ${renderDnsTutorial()}
+        </section>
+      </div>
+    `;
+  }
+
+  function renderDnsPublic() {
+    return `
+      <div class="dns-public-grid">
+        ${dnsPublicData.map((item) => `
+          <article class="dns-pub-card">
+            <h4>${escapeHtml(item.name)}</h4>
+            <span class="dns-tag dns-tag-${item.type}">${item.type}</span>
+            <p>${escapeHtml(item.desc)}</p>
+            <div class="dns-addr-list">
+              ${item.ipv4.map((ip) => `<button class="dns-addr-btn" data-dl-copy="${ip}" title="点击复制"><code>${escapeHtml(ip)}</code></button>`).join("")}
+              ${item.ipv6.map((ip) => `<button class="dns-addr-btn dns-v6" data-dl-copy="${ip}" title="点击复制 IPv6"><code>${escapeHtml(ip)}</code></button>`).join("")}
+            </div>
+          </article>
+        `).join("")}
+      </div>
+    `;
+  }
+
+  function renderDnsIsp(isp) {
+    const dl = state.dnsList;
+    const data = dnsIspData[isp] || [];
+    const query = dl.ispSearch.trim().toLowerCase();
+    const filtered = !query ? data : data.filter(
+      (d) => d.province.toLowerCase().includes(query) || d.primary.includes(query) || d.secondary.includes(query)
+    );
+    const ispNames = { telecom: "中国电信", unicom: "中国联通", mobile: "中国移动" };
+    return `
+      <div class="dns-isp-section">
+        <div class="dns-search-row">
+          <input class="nt-input" value="${attr(dl.ispSearch)}" placeholder="搜索省份或IP地址..." data-dl-field="ispSearch" />
+          <span class="dns-count">共 ${filtered.length} 条</span>
+        </div>
+        <table class="dns-table">
+          <thead><tr><th>省份</th><th>主用DNS</th><th>备用DNS</th><th>操作</th></tr></thead>
+          <tbody>
+            ${filtered.map((row) => `
+              <tr>
+                <td><strong>${escapeHtml(row.province)}</strong></td>
+                <td><button class="dns-addr-btn inline" data-dl-copy="${row.primary}" title="点击复制"><code>${escapeHtml(row.primary)}</code></button></td>
+                <td><button class="dns-addr-btn inline" data-dl-copy="${row.secondary}" title="点击复制"><code>${escapeHtml(row.secondary)}</code></button></td>
+                <td><button class="nt-btn secondary compact" data-dl-copy-all="${row.primary}\n${row.secondary}">复制全部</button></td>
+              </tr>
+            `).join("") || `<tr><td colspan="4" class="dns-empty">无匹配结果</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  function renderDnsTutorial() {
+    const dl = state.dnsList;
+    const platforms = [
+      ["windows", "Windows"],
+      ["macos", "macOS"],
+      ["linux", "Linux"]
+    ];
+    return `
+      <details class="dns-tutorial" ${dl.tutorialOpen ? "open" : ""}>
+        <summary data-dl-action="toggleTutorial">如何设置DNS？<small>展开查看 Windows / macOS / Linux 教程</small></summary>
+        <div class="dns-tutorial-tabs">
+          ${platforms.map(([id, label]) => `<button class="nt-chip ${dl.tutorialPlatform === id ? "active" : ""}" data-dl-platform="${id}">${label}</button>`).join("")}
+        </div>
+        <div class="dns-tutorial-content">
+          ${dl.tutorialPlatform === "windows" ? `
+            <ol>
+              <li>打开<strong>控制面板</strong> → <strong>网络和共享中心</strong> → 点击当前网络连接</li>
+              <li>选择 <strong>属性</strong> → 双击 <strong>Internet 协议版本 4 (TCP/IPv4)</strong></li>
+              <li>勾选 <strong>使用下面的 DNS 服务器地址</strong></li>
+              <li>填入首选 DNS 和备用 DNS 地址（如 <code>223.5.5.5</code> 和 <code>223.6.6.6</code>）</li>
+              <li>点击 <strong>确定</strong> 保存设置</li>
+              <li>打开命令提示符运行 <code>ipconfig /flushdns</code> 刷新DNS缓存</li>
+            </ol>
+          ` : ""}
+          ${dl.tutorialPlatform === "macos" ? `
+            <ol>
+              <li>打开<strong>系统偏好设置</strong>（或系统设置）→ <strong>网络</strong></li>
+              <li>选择正在使用的网络连接 → 点击 <strong>高级</strong></li>
+              <li>切换到 <strong>DNS</strong> 标签页 → 点击左下角 <code>+</code> 按钮</li>
+              <li>输入 DNS 服务器地址（如 <code>223.5.5.5</code>）→ 点击 <strong>好</strong></li>
+              <li>点击右下角 <strong>应用</strong> 保存</li>
+              <li>打开终端运行 <code>sudo killall -HUP mDNSResponder</code> 刷新DNS缓存</li>
+            </ol>
+          ` : ""}
+          ${dl.tutorialPlatform === "linux" ? `
+            <ol>
+              <li>编辑 DNS 配置文件：<code>sudo nano /etc/resolv.conf</code></li>
+              <li>将 <code>nameserver</code> 行改为目标 DNS（如 <code>nameserver 223.5.5.5</code>）</li>
+              <li>按 <code>Ctrl+O</code> 保存，<code>Ctrl+X</code> 退出</li>
+              <li>若使用 systemd-resolved：编辑 <code>/etc/systemd/resolved.conf</code> 设置 <code>DNS=</code></li>
+              <li>运行 <code>sudo systemctl restart systemd-resolved</code> 重启服务</li>
+              <li>验证：运行 <code>nslookup www.baidu.com</code> 查看解析是否生效</li>
+            </ol>
+          ` : ""}
+        </div>
+      </details>
+    `;
+  }
+
   function renderSmartSpeedTest() {
     const r = state.smartSpeedtest.result || {};
     const phase = state.smartSpeedtest.phase || "idle";
@@ -1275,7 +1521,7 @@
           <div class="v12-speed-header">
             <div>
               <h3>智能网络测速</h3>
-              <p>${state.smartSpeedtest.loading ? escapeHtml(statusMap[phase] || "测速中...") : (r.sampledAt ? `完成于 ${new Date(r.sampledAt).toLocaleTimeString("zh-CN",{hour12:false})}` : "选择节点开始测速")}</p>
+              <p>${state.smartSpeedtest.loading ? escapeHtml(statusMap[phase] || "测速中...") : (r.sampledAt ? `完成于 ${new Date(r.sampledAt).toLocaleTimeString(currentLocale(), { hour12: false })}` : "选择节点开始测速")}</p>
             </div>
             <button class="nt-btn v12-primary-btn" data-nt-action="smart-speedtest-start" ${state.smartSpeedtest.loading ? "disabled" : ""}>
               ${state.smartSpeedtest.loading ? `<span class="v12-spinner"></span>` + (statusMap[phase] || "测速中...") : "开始测速"}
@@ -2193,6 +2439,35 @@
     }
     const action = event.target.closest("[data-nt-action]");
     if (action) await handleAction(action.dataset.ntAction, action);
+    const dlTab = event.target.closest("[data-dl-tab]");
+    if (dlTab) {
+      state.dnsList.activeTab = dlTab.dataset.dlTab;
+      state.dnsList.ispSearch = "";
+      renderContent();
+      return;
+    }
+    const dlCopy = event.target.closest("[data-dl-copy]");
+    if (dlCopy) {
+      await navigator.clipboard.writeText(dlCopy.dataset.dlCopy || "");
+      return;
+    }
+    const dlCopyAll = event.target.closest("[data-dl-copy-all]");
+    if (dlCopyAll) {
+      await navigator.clipboard.writeText(dlCopyAll.dataset.dlCopyAll || "");
+      return;
+    }
+    const dlPlatform = event.target.closest("[data-dl-platform]");
+    if (dlPlatform) {
+      state.dnsList.tutorialPlatform = dlPlatform.dataset.dlPlatform;
+      renderContent();
+      return;
+    }
+    const dlTutorialToggle = event.target.closest("[data-dl-action]");
+    if (dlTutorialToggle && dlTutorialToggle.dataset.dlAction === "toggleTutorial") {
+      state.dnsList.tutorialOpen = !state.dnsList.tutorialOpen;
+      renderContent();
+      return;
+    }
   });
 
   root.addEventListener("input", (event) => {
@@ -2206,6 +2481,11 @@
       state.filters.search = event.target.value;
       if (event.isComposing) return;
       scheduleRenderWithFocus("filter", "[data-nt-filter-search]", state.filters.search, 60);
+      return;
+    }
+    if (event.target.matches("[data-dl-field]")) {
+      state.dnsList[event.target.dataset.dlField] = event.target.value;
+      renderContent();
       return;
     }
     if (["ntRegexPattern", "ntRegexFlags", "ntRegexText"].includes(event.target.id)) {
@@ -2270,6 +2550,11 @@
 
   api.onOpenNetTools((toolId) => showNetTools(toolId || "dashboard"));
   window.addEventListener("autowin:open-nettools", (event) => showNetTools(event.detail || "dashboard"));
+  window.addEventListener("autowin:language-change", () => {
+    renderShell();
+    renderContent();
+    updateActiveNav();
+  });
 
   new MutationObserver(syncThemeClass).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   new MutationObserver(() => {

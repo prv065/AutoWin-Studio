@@ -40,6 +40,7 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   getSettings: () => ipcRenderer.invoke("settings:get"),
   setLanguage: (language) => ipcRenderer.invoke("language:set", language),
   setTheme: (theme) => ipcRenderer.invoke("settings:setTheme", theme),
+  runMenuCommand: (command) => ipcRenderer.invoke("app-menu:command", command),
   getLicense: () => ipcRenderer.invoke("license:get"),
   activateLicense: (key) => ipcRenderer.invoke("license:activate", key),
   removeLicense: () => ipcRenderer.invoke("license:remove"),
@@ -106,5 +107,47 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("packager:build-event", listener);
     return () => ipcRenderer.removeListener("packager:build-event", listener);
+  },
+  proxyStart: (config) => ipcRenderer.invoke("proxy:start", config),
+  proxyStop: () => ipcRenderer.invoke("proxy:stop"),
+  proxyStatus: () => ipcRenderer.invoke("proxy:status"),
+  proxyList: () => ipcRenderer.invoke("proxy:list"),
+  proxyDetail: (id) => ipcRenderer.invoke("proxy:detail", id),
+  proxyInject: (port) => ipcRenderer.invoke("proxy:inject", port),
+  proxyRestore: () => ipcRenderer.invoke("proxy:restore"),
+  proxyInjectStatus: () => ipcRenderer.invoke("proxy:injectStatus"),
+  proxyCheckStatus: () => ipcRenderer.invoke("proxy:checkStatus"),
+  proxySetMitm: (enabled) => ipcRenderer.invoke("proxy:setMitm", enabled),
+  caGetInfo: () => ipcRenderer.invoke("ca:getInfo"),
+  caInstall: () => ipcRenderer.invoke("ca:install"),
+  caUninstall: () => ipcRenderer.invoke("ca:uninstall"),
+  caCheckInstalled: () => ipcRenderer.invoke("ca:checkInstalled"),
+  caGetCertPath: () => ipcRenderer.invoke("ca:getCertPath"),
+  routeGetTable: () => ipcRenderer.invoke("route:getTable"),
+  routeGetInterfaces: () => ipcRenderer.invoke("route:getInterfaces"),
+  routeTraceRoute: (targetIP) => ipcRenderer.invoke("route:traceRoute", targetIP),
+  routeAdd: (params) => ipcRenderer.invoke("route:add", params),
+  routeDelete: (params) => ipcRenderer.invoke("route:delete", params),
+  routeChange: (params) => ipcRenderer.invoke("route:change", params),
+  routeCheckAdmin: () => ipcRenderer.invoke("route:checkAdmin"),
+  routeGetLogs: (limit) => ipcRenderer.invoke("route:getLogs", limit),
+  routeResolveHostname: (hostname) => ipcRenderer.invoke("route:resolveHostname", hostname),
+  proxyGetSystemStatus: () => ipcRenderer.invoke("proxy:getSystemStatus"),
+  proxyDetectProcesses: () => ipcRenderer.invoke("proxy:detectProcesses"),
+  proxyDetectPorts: () => ipcRenderer.invoke("proxy:detectPorts"),
+  proxyGetProcessInfo: (pid) => ipcRenderer.invoke("proxy:getProcessInfo", pid),
+  proxyGetFullReport: () => ipcRenderer.invoke("proxy:getFullReport"),
+  logAnalyzerCheckEnvironment: () => ipcRenderer.invoke("logAnalyzer:checkEnvironment"),
+  logAnalyzerStartAnalysis: (filePath, userProblem) => ipcRenderer.invoke("logAnalyzer:startAnalysis", filePath, userProblem),
+  logAnalyzerStopAnalysis: () => ipcRenderer.invoke("logAnalyzer:stopAnalysis"),
+  logAnalyzerGetStatus: () => ipcRenderer.invoke("logAnalyzer:getStatus"),
+  logAnalyzerGetHistory: () => ipcRenderer.invoke("logAnalyzer:getHistory"),
+  logAnalyzerSelectFile: () => ipcRenderer.invoke("logAnalyzer:selectFile"),
+  logAnalyzerGetFilePath: (fileName) => ipcRenderer.invoke("logAnalyzer:getFilePath", fileName),
+  apiClientSendRequest: (requestConfig) => ipcRenderer.invoke("apiClient:sendRequest", requestConfig),
+  onProxyCapture: (callback) => {
+    const listener = (_event, flow) => callback(flow);
+    ipcRenderer.on("proxy:capture", listener);
+    return () => ipcRenderer.removeListener("proxy:capture", listener);
   }
 });

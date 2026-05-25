@@ -4,100 +4,198 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AutoWin Studio</title>
+    <link id="appFavicon" rel="icon" href="../../app-icon.ico" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./nettools.css" />
   </head>
   <body>
     <header class="app-menubar" id="appMenuBar">
+      <div class="app-title-mark" aria-label="奥问">
+        <img id="appTitleIcon" src="../../app-icon.ico" alt="" />
+      </div>
       <nav class="app-menu" aria-label="Application menu">
         <div class="app-menu-group">
-          <button class="app-menu-title" data-menu-toggle="language">语言</button>
+          <button class="app-menu-title" data-menu-toggle="edit" data-i18n="menuEdit">编辑</button>
+          <div class="app-menu-popover" data-menu-panel="edit">
+            <button data-menu-action="edit" data-value="undo" data-i18n="undo">撤销</button>
+            <button data-menu-action="edit" data-value="redo" data-i18n="redo">重做</button>
+            <button data-menu-action="edit" data-value="cut" data-i18n="cut">剪切</button>
+            <button data-menu-action="edit" data-value="copy" data-i18n="copy">复制</button>
+            <button data-menu-action="edit" data-value="paste" data-i18n="paste">粘贴</button>
+            <button data-menu-action="edit" data-value="selectAll" data-i18n="selectAll">全选</button>
+          </div>
+        </div>
+        <div class="app-menu-group">
+          <button class="app-menu-title" data-menu-toggle="view" data-i18n="menuView">视图</button>
+          <div class="app-menu-popover" data-menu-panel="view">
+            <button data-menu-action="view" data-value="reload" data-i18n="reload">重新加载</button>
+            <button data-menu-action="view" data-value="devTools" data-i18n="devTools">开发者工具</button>
+            <button data-menu-action="view" data-value="resetZoom" data-i18n="resetZoom">实际大小</button>
+            <button data-menu-action="view" data-value="zoomIn" data-i18n="zoomIn">放大</button>
+            <button data-menu-action="view" data-value="zoomOut" data-i18n="zoomOut">缩小</button>
+            <button data-menu-action="view" data-value="fullscreen" data-i18n="fullscreen">全屏</button>
+          </div>
+        </div>
+        <div class="app-menu-group">
+          <button class="app-menu-title" data-menu-toggle="language" data-i18n="menuLanguage">语言</button>
           <div class="app-menu-popover" data-menu-panel="language">
-            <button data-menu-action="language" data-value="zh">简体中文</button>
+            <button data-menu-action="language" data-value="zh" data-i18n="chinese">简体中文</button>
             <button data-menu-action="language" data-value="en">English</button>
           </div>
         </div>
         <div class="app-menu-group">
-          <button class="app-menu-title" data-menu-toggle="theme">主题</button>
+          <button class="app-menu-title" data-menu-toggle="theme" data-i18n="menuTheme">主题</button>
           <div class="app-menu-popover" data-menu-panel="theme">
-            <button data-menu-action="theme" data-value="system">跟随系统</button>
-            <button data-menu-action="theme" data-value="light">浅色</button>
-            <button data-menu-action="theme" data-value="dark">深色</button>
+            <button data-menu-action="theme" data-value="system" data-i18n="themeSystem">跟随系统</button>
+            <button data-menu-action="theme" data-value="light" data-i18n="themeLight">浅色</button>
+            <button data-menu-action="theme" data-value="dark" data-i18n="themeDark">深色</button>
           </div>
         </div>
         <div class="app-menu-group">
           <button class="app-menu-title" data-menu-toggle="testtools">TestTools</button>
           <div class="app-menu-popover wide" data-menu-panel="testtools">
-            <button data-menu-action="testtools" data-value="dashboard">打开 TestTools</button>
-            <button data-menu-action="testtools" data-value="workspace">工作台</button>
-            <button data-menu-action="testtools" data-value="picked">拾取元素</button>
-            <button data-menu-action="testtools" data-value="browser">浏览器调试</button>
-            <button data-menu-action="testtools" data-value="agent">Agent 助手</button>
-            <button data-menu-action="testtools" data-value="json">JSON 工具箱</button>
-            <button data-menu-action="testtools" data-value="sql">SQL 格式化</button>
-            <button data-menu-action="testtools" data-value="password">密码生成器</button>
-            <button data-menu-action="testtools" data-value="crypto">代码加解密</button>
+            <button data-menu-action="testtools" data-value="dashboard" data-i18n="openTestTools">打开 TestTools</button>
+            <button data-menu-action="testtools" data-value="workspace" data-i18n="menuWorkspace">工作台</button>
+            <button data-menu-action="testtools" data-value="picked" data-i18n="menuPicked">拾取元素</button>
+            <button data-menu-action="testtools" data-value="browser" data-i18n="browserLab">浏览器调试</button>
+            <button data-menu-action="testtools" data-value="agent" data-i18n="agentAssistant">Agent 助手</button>
+            <button data-menu-action="testtools" data-value="json" data-i18n="jsonToolkit">JSON 工具箱</button>
+            <button data-menu-action="testtools" data-value="sql" data-i18n="sqlFormatter">SQL 格式化</button>
+            <button data-menu-action="testtools" data-value="password" data-i18n="passwordGenerator">密码生成器</button>
+            <button data-menu-action="testtools" data-value="crypto" data-i18n="codeCrypto">代码加解密</button>
           </div>
         </div>
         <div class="app-menu-group">
           <button class="app-menu-title" data-menu-toggle="nettools">NetTools</button>
           <div class="app-menu-popover wide" data-menu-panel="nettools">
-            <button data-menu-action="nettools" data-value="dashboard">打开 NetTools</button>
-            <button data-menu-action="nettools" data-value="ping">Ping 工具</button>
-            <button data-menu-action="nettools" data-value="dns">DNS 查询</button>
-            <button data-menu-action="nettools" data-value="speedtest">测网速</button>
-            <button data-menu-action="nettools" data-value="monitor">网络监控</button>
-            <button data-menu-action="nettools" data-value="port-scan">端口扫描</button>
+            <button data-menu-action="nettools" data-value="dashboard" data-i18n="openNetTools">打开 NetTools</button>
+            <button data-menu-action="nettools" data-value="ping" data-i18n="pingTool">Ping 工具</button>
+            <button data-menu-action="nettools" data-value="dns" data-i18n="dnsLookup">DNS 查询</button>
+            <button data-menu-action="nettools" data-value="speedtest" data-i18n="speedTest">测网速</button>
+            <button data-menu-action="nettools" data-value="monitor" data-i18n="networkMonitor">网络监控</button>
+            <button data-menu-action="nettools" data-value="port-scan" data-i18n="portScan">端口扫描</button>
           </div>
         </div>
         <div class="app-menu-group">
           <button class="app-menu-title" data-menu-toggle="opstools">OpstTools</button>
           <div class="app-menu-popover wide" data-menu-panel="opstools">
-            <button data-menu-action="opstools" data-value="dashboard">打开 OpstTools</button>
-            <button data-menu-action="opstools" data-value="sandboxLogs">沙箱日志分析</button>
-            <button data-menu-action="opstools" data-value="configDecrypt">配置文件解密</button>
-            <button data-menu-action="opstools" data-value="linux">Linux 命令库</button>
-            <button data-menu-action="opstools" data-value="helm">Helm Chart 生成器</button>
+            <button data-menu-action="opstools" data-value="dashboard" data-i18n="openOpsTools">打开 OpstTools</button>
+            <button data-menu-action="opstools" data-value="sandboxLogs" data-i18n="sandboxLogAnalysis">沙箱日志分析</button>
+            <button data-menu-action="opstools" data-value="configDecrypt" data-i18n="configDecryptTitle">配置文件解密</button>
+            <button data-menu-action="opstools" data-value="linux" data-i18n="linuxCommandLib">Linux 命令库</button>
+            <button data-menu-action="opstools" data-value="helm" data-i18n="helmChartGenerator">Helm Chart 生成器</button>
           </div>
         </div>
         <div class="app-menu-group">
-          <button class="app-menu-title" data-menu-toggle="help">帮助</button>
+          <button class="app-menu-title" data-menu-toggle="help" data-i18n="menuHelp">帮助</button>
           <div class="app-menu-popover" data-menu-panel="help">
-            <button data-menu-action="help" data-value="guide">快速指南</button>
-            <button data-menu-action="help" data-value="features">功能指南</button>
-            <button data-menu-action="help" data-value="doctor">运行环境检查</button>
-            <button data-menu-action="help" data-value="logs">查看日志</button>
-            <button data-menu-action="help" data-value="license">注册密钥</button>
-            <button data-menu-action="help" data-value="about">关于</button>
+            <button data-menu-action="help" data-value="guide" data-i18n="quickGuide">快速指南</button>
+            <button data-menu-action="help" data-value="features" data-i18n="featureGuide">功能指南</button>
+            <button data-menu-action="help" data-value="doctor" data-i18n="runtimeHealth">运行环境检查</button>
+            <button data-menu-action="help" data-value="logs" data-i18n="viewLogs">查看日志</button>
+            <button data-menu-action="help" data-value="license" data-i18n="licenseMenu">注册密钥</button>
+            <button data-menu-action="help" data-value="about" data-i18n="about">关于</button>
           </div>
         </div>
       </nav>
+      <div class="window-controls" data-i18n-aria-label="windowControls" aria-label="窗口控制">
+        <button class="window-control" data-window-control="minimize" data-i18n-title="minimize" data-i18n-aria-label="minimize" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"></path></svg>
+        </button>
+        <button class="window-control" data-window-control="maximize" data-i18n-title="maximizeRestore" data-i18n-aria-label="maximizeRestore" title="最大化/还原" aria-label="最大化/还原">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1"></rect></svg>
+        </button>
+        <button class="window-control close" data-window-control="close" data-i18n-title="close" data-i18n-aria-label="close" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8"></path><path d="M12 4l-8 8"></path></svg>
+        </button>
+      </div>
     </header>
     <div class="app-shell">
-      <aside class="sidebar">
-        <div class="brand">
-          <div class="brand-mark">奥</div>
-          <div>
-            <strong data-i18n="appName">奥问</strong>
-            <span data-i18n="appSubtitle">AutoWin Studio</span>
-          </div>
-        </div>
-
+      <aside class="sidebar" id="globalSidebar">
         <nav class="nav">
-          <button class="nav-item active" data-view="home" data-i18n="navHome">首页</button>
-          <button class="nav-item" data-view="testtools" data-i18n="navTestTools">TestTools</button>
-          <button class="nav-item" data-view="nettools">NetTools</button>
-          <button class="nav-item" data-view="opstools" data-i18n="navOpsTools">OpstTools</button>
-          <button class="nav-item" data-view="logs" data-i18n="navLogs">日志</button>
-          <button class="nav-item" data-view="doctor" data-i18n="navRuntime">运行状态</button>
+          <button class="nav-item active" data-view="home" data-i18n="navHome" title="首页" aria-label="首页">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M4 10.8 12 4l8 6.8v8.4a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 19.2v-8.4Z"></path>
+                <path d="M9.5 21v-6h5v6"></path>
+              </svg>
+            </span>
+            <span class="nav-label">首页</span>
+          </button>
+          <button class="nav-item" data-view="testtools" data-i18n="navTestTools" title="TestTools" aria-label="TestTools">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M9 3h6"></path>
+                <path d="M10 3v5.5l-4.8 8.3A2.8 2.8 0 0 0 7.6 21h8.8a2.8 2.8 0 0 0 2.4-4.2L14 8.5V3"></path>
+                <path d="M8.4 15h7.2"></path>
+                <path d="M10 18h4"></path>
+              </svg>
+            </span>
+            <span class="nav-label">TestTools</span>
+          </button>
+          <button class="nav-item" data-view="nettools" data-i18n="navNetTools" title="NetTools" aria-label="NetTools">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="12" r="3.1"></circle>
+                <circle cx="5" cy="7" r="2.2"></circle>
+                <circle cx="19" cy="7" r="2.2"></circle>
+                <circle cx="6.5" cy="18" r="2.2"></circle>
+                <circle cx="17.5" cy="18" r="2.2"></circle>
+                <path d="m7 8.2 2.6 1.8"></path>
+                <path d="m17 8.2-2.6 1.8"></path>
+                <path d="m8.4 16.5 2-2"></path>
+                <path d="m15.6 16.5-2-2"></path>
+              </svg>
+            </span>
+            <span class="nav-label">NetTools</span>
+          </button>
+          <button class="nav-item" data-view="opstools" data-i18n="navOpsTools" title="OpstTools" aria-label="OpstTools">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M4.5 17.5h8.7"></path>
+                <path d="m4.5 7 4.2 4-4.2 4"></path>
+                <path d="M14.4 6.8a4.8 4.8 0 1 1 .1 10"></path>
+                <path d="m18.8 3.7.7 2.1 2.1.7-1.4 1.7.2 2.2-2-.9-2 .9.2-2.2-1.4-1.7 2.1-.7.7-2.1Z"></path>
+              </svg>
+            </span>
+            <span class="nav-label">OpstTools</span>
+          </button>
+          <button class="nav-item" data-view="logs" data-i18n="navLogs" title="日志" aria-label="日志">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M7 3h8l4 4v14H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"></path>
+                <path d="M15 3v5h5"></path>
+                <path d="M8.5 12h7"></path>
+                <path d="M8.5 15.5h7"></path>
+                <path d="M8.5 19h4.5"></path>
+              </svg>
+            </span>
+            <span class="nav-label">日志</span>
+          </button>
+          <button class="nav-item" data-view="doctor" data-i18n="navRuntime" title="监控平台" aria-label="监控平台">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M4 5.8A1.8 1.8 0 0 1 5.8 4h12.4A1.8 1.8 0 0 1 20 5.8v8.9a1.8 1.8 0 0 1-1.8 1.8H5.8A1.8 1.8 0 0 1 4 14.7V5.8Z"></path>
+                <path d="M8 21h8"></path>
+                <path d="M12 16.5V21"></path>
+                <path d="m7.5 12 2.1-2.8 2.5 3.5 1.8-2.3 2.6 2.6"></path>
+              </svg>
+            </span>
+            <span class="nav-label">监控平台</span>
+          </button>
         </nav>
 
-        <div class="sidebar-section status-card">
-          <span id="recordingDot" class="dot"></span>
-          <div>
-            <strong id="statusTitle">空闲</strong>
-            <span id="statusText">就绪</span>
+        <div class="sidebar-bottom">
+          <div class="sidebar-section status-card" id="statusCard">
+            <span id="recordingDot" class="dot"></span>
+            <div>
+              <strong id="statusTitle">空闲</strong>
+              <span id="statusText">就绪</span>
+            </div>
           </div>
+          <button id="sidebarToggle" class="sidebar-toggle" data-i18n-title="collapseSidebar" data-i18n-aria-label="collapseSidebar" title="收起侧边栏" aria-label="收起侧边栏" aria-expanded="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"></path></svg>
+          </button>
         </div>
       </aside>
 
@@ -132,10 +230,10 @@
               <div class="home-hero-copy">
                 <span class="home-eyebrow">AutoWin Studio</span>
                 <h1>奥问</h1>
-                <p>一个轻快的桌面小助手，把自动化测试、网络诊断、运维排障和 Linux 命令速查收在一起。</p>
+                <p data-i18n="homeHeroDesc">一个轻快的桌面小助手，把自动化测试、网络诊断、运维排障和 Linux 命令速查收在一起。</p>
                 <div class="home-actions">
-                  <button class="primary" data-home-view="workspace">进入工作台</button>
-                  <button class="secondary" data-home-nettools="dashboard">打开 NetTools</button>
+                  <button class="primary" data-home-view="workspace" data-i18n="homeEnterWorkspace">进入工作台</button>
+                  <button class="secondary" data-home-nettools="dashboard" data-i18n="homeOpenNetTools">打开 NetTools</button>
                 </div>
               </div>
               <div class="home-snapshot">
@@ -143,22 +241,22 @@
                 <div class="home-snapshot-grid">
                   <div class="home-weather-card" id="homeWeatherCard">
                     <div>
-                      <span>实时天气</span>
+                      <span data-i18n="homeWeather">实时天气</span>
                       <strong id="homeWeatherTitle">定位中</strong>
                       <p id="homeWeatherMeta">正在获取当前位置天气</p>
                     </div>
-                    <button class="secondary compact" data-home-weather-refresh>刷新</button>
+                    <button class="secondary compact" data-home-weather-refresh data-i18n="refresh">刷新</button>
                   </div>
                   <div class="home-snapshot-card strong">
-                    <span>测试</span>
-                    <strong>录制 / 检查</strong>
+                    <span data-i18n="homeTest">测试</span>
+                    <strong data-i18n="homeRecordInspect">录制 / 检查</strong>
                   </div>
                   <div class="home-snapshot-card">
-                    <span>网络</span>
+                    <span data-i18n="homeNetwork">网络</span>
                     <strong>NetTools</strong>
                   </div>
                   <div class="home-snapshot-card">
-                    <span>运维</span>
+                    <span data-i18n="homeOps">运维</span>
                     <strong>Ops</strong>
                   </div>
                 </div>
@@ -169,26 +267,26 @@
               <article class="home-card">
                 <div class="home-card-icon">TT</div>
                 <h2>TestTools</h2>
-                <p>工作台、元素拾取、浏览器调试和 Agent 助手统一收进测试工具箱。</p>
-                <button class="secondary compact" data-home-view="testtools">打开</button>
+                <p data-i18n="homeTestToolsDesc">工作台、元素拾取、浏览器调试和 Agent 助手统一收进测试工具箱。</p>
+                <button class="secondary compact" data-home-view="testtools" data-i18n="homeOpen">打开</button>
               </article>
               <article class="home-card">
                 <div class="home-card-icon">NT</div>
                 <h2>NetTools</h2>
-                <p>Ping、DNS、Traceroute、端口扫描、测速、RFC 文档和网络监控都在这里。</p>
-                <button class="secondary compact" data-home-nettools="dashboard">打开</button>
+                <p data-i18n="homeNetToolsDesc">Ping、DNS、Traceroute、端口扫描、测速、RFC 文档和网络监控都在这里。</p>
+                <button class="secondary compact" data-home-nettools="dashboard" data-i18n="homeOpen">打开</button>
               </article>
               <article class="home-card">
                 <div class="home-card-icon">OT</div>
                 <h2>OpstTools</h2>
-                <p>沙箱日志分析、配置文件解密和 Linux 常见命令库集中在运维工具箱。</p>
-                <button class="secondary compact" data-home-view="opstools">打开</button>
+                <p data-i18n="homeOpsToolsDesc">沙箱日志分析、配置文件解密和 Linux 常见命令库集中在运维工具箱。</p>
+                <button class="secondary compact" data-home-view="opstools" data-i18n="homeOpen">打开</button>
               </article>
               <article class="home-card">
                 <div class="home-card-icon">OK</div>
-                <h2>运行状态</h2>
-                <p>检查 Python 运行时和桌面自动化依赖，减少打包和执行前的不确定性。</p>
-                <button class="secondary compact" data-home-view="doctor">检查</button>
+                <h2 data-i18n="homeRuntimeStatus">运行状态</h2>
+                <p data-i18n="homeRuntimeDesc">检查 Python 运行时和桌面自动化依赖，减少打包和执行前的不确定性。</p>
+                <button class="secondary compact" data-home-view="doctor" data-i18n="homeCheck">检查</button>
               </article>
             </section>
           </div>
@@ -265,19 +363,19 @@
         </section>
 
         <section id="doctorView" class="view">
-          <div style="padding:24px;max-width:1200px;margin:0 auto;">
-            <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+          <div class="monitor-view-shell">
+            <div class="monitor-view-heading">
               <svg viewBox="0 0 24 24" style="width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;" aria-hidden="true"><path d="M3 12h4l2-7 5 14 3-7h4"></path></svg>
               <h2 style="margin:0;font-size:20px;" data-i18n="monitorPlatform">监控平台</h2>
             </div>
-            <p style="margin:0 0 20px;color:var(--text-secondary);font-size:13px;" data-i18n="monitorDesc">实时监控系统性能、服务状态和运行环境</p>
-            <div style="display:flex;gap:12px;margin-bottom:20px;">
+            <p class="monitor-view-desc" data-i18n="monitorDesc">实时监控系统性能、服务状态和运行环境</p>
+            <div class="monitor-actions">
               <button id="doctorRefresh" class="primary" data-i18n="runChecks">环境检查</button>
-              <button id="monitorRefreshBtn" class="secondary">刷新监控</button>
+              <button id="monitorRefreshBtn" class="secondary" data-i18n="monitorRefresh">刷新监控</button>
             </div>
             <div id="doctorList" class="check-grid" style="display:none;"></div>
             <div id="monitorDashboard">
-              <div style="text-align:center;padding:40px;color:var(--text-secondary);">加载中...</div>
+              <div class="monitor-empty" data-i18n="loading">加载中...</div>
             </div>
           </div>
         </section>
@@ -303,16 +401,16 @@
                 <p id="logPath" class="panel-subtitle"></p>
               </div>
               <div class="button-row">
-                <button id="logTabServer" class="secondary compact active" onclick="refreshLogs('server')">服务日志</button>
-                <button id="logTabAccess" class="secondary compact" onclick="refreshLogs('access')">访问日志</button>
-                <input id="logFilterInput" type="text" placeholder="过滤关键字..." style="width:150px;padding:4px 8px;margin-left:8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
+                <button id="logTabServer" class="secondary compact active" onclick="refreshLogs('server')" data-i18n="serverLog">服务日志</button>
+                <button id="logTabAccess" class="secondary compact" onclick="refreshLogs('access')" data-i18n="accessLog">访问日志</button>
+                <input id="logFilterInput" type="text" data-i18n-placeholder="logFilterPlaceholder" placeholder="过滤关键字..." style="width:150px;padding:4px 8px;margin-left:8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
                 <span id="logFilterBar" style="display:none;margin-left:8px;gap:6px;">
-                  <input id="accessLogIpFilter" type="text" placeholder="IP地址" style="width:120px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
+                  <input id="accessLogIpFilter" type="text" data-i18n-placeholder="ipAddress" placeholder="IP地址" style="width:120px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
                   <select id="accessLogMethodFilter" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
-                    <option value="">全部方法</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option>
+                    <option value="" data-i18n="allMethods">全部方法</option><option value="GET">GET</option><option value="POST">POST</option><option value="PUT">PUT</option><option value="DELETE">DELETE</option>
                   </select>
-                  <input id="accessLogStatusFilter" type="text" placeholder="状态码" style="width:60px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
-                  <button class="secondary compact" onclick="refreshLogs()" style="padding:4px 10px;">过滤</button>
+                  <input id="accessLogStatusFilter" type="text" data-i18n-placeholder="statusCode" placeholder="状态码" style="width:60px;padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text);font-size:12px;">
+                  <button class="secondary compact" onclick="refreshLogs()" style="padding:4px 10px;" data-i18n="filterButton">过滤</button>
                 </span>
                 <button id="refreshLogs" class="secondary compact" data-i18n="refresh">刷新</button>
                 <button id="copyLogs" class="secondary compact" data-i18n="copy">复制</button>
@@ -434,12 +532,12 @@
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
               <svg viewBox="0 0 24 24" style="width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2;" aria-hidden="true"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
               <div>
-                <h2 style="margin:0;font-size:20px;">服务器监控</h2>
-                <p style="margin:0;color:var(--text-secondary);font-size:13px;">实时监控服务器性能、服务状态和系统资源</p>
+                <h2 style="margin:0;font-size:20px;" data-i18n="serverMonitorTitle">服务器监控</h2>
+                <p style="margin:0;color:var(--text-secondary);font-size:13px;" data-i18n="serverMonitorDesc">实时监控服务器性能、服务状态和系统资源</p>
               </div>
             </div>
             <div id="monitorServerContent">
-              <div style="text-align:center;padding:40px;color:var(--text-secondary);">加载中...</div>
+              <div style="text-align:center;padding:40px;color:var(--text-secondary);" data-i18n="loading">加载中...</div>
             </div>
           </div>
         </section>
@@ -493,6 +591,15 @@
                     <select id="pkgBranch"><option value="">加载中...</option></select>
                     <div class="help-text" id="pkgBranchHint" data-i18n="packagerBranchHint">打包时会切换到此分支</div>
                   </div>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="appIcon">应用图标</label>
+                  <input type="file" id="pkgIconFile" accept=".ico,.png">
+                  <div class="pkg-icon-preview">
+                    <img id="pkgIconPreviewImg" src="../../app-icon.ico" alt="">
+                    <span id="pkgIconPreviewText">默认使用: app-icon.ico</span>
+                  </div>
+                  <div class="help-text" data-i18n="appIconHint">选择自定义图标后，安装包图标、运行时标题栏图标和关于页图标都会使用该文件。Windows 建议使用 .ico。</div>
                 </div>
               </div>
 
@@ -570,6 +677,14 @@
             </div>
           </div>
         </section>
+
+        <section id="proxyMonitorView" class="view">
+          <div id="proxyMonitorApp"></div>
+        </section>
+
+        <section id="apiClientView" class="view">
+          <div id="apiClientApp"></div>
+        </section>
       </main>
     </div>
 
@@ -594,16 +709,16 @@
       <section class="help-dialog about-dialog" role="dialog" aria-modal="true" aria-labelledby="aboutDialogTitle">
         <div class="help-header">
           <div class="about-dialog-title">
-            <img src="./app-icon.ico" alt="AutoWin Studio" />
+            <img id="aboutAppIcon" src="../../app-icon.ico" alt="奥问" />
             <div>
-              <span class="help-eyebrow">AutoWin Studio</span>
-              <h2 id="aboutDialogTitle">AutoWin Studio</h2>
+              <span class="help-eyebrow">桌面自动化与诊断工具箱</span>
+              <h2 id="aboutDialogTitle">奥问</h2>
             </div>
           </div>
           <button id="closeAbout" class="secondary compact" data-i18n="close">关闭</button>
         </div>
         <div class="help-body">
-          <p data-i18n="aboutIntro">奥问把桌面自动化测试、网络诊断、运维排障和 Linux 命令速查收在一个轻快入口里。</p>
+          <p data-i18n="aboutIntro">奥问是一体化桌面自动化与诊断工具箱，把自动化测试、网络诊断、运维排障、日志分析和 Linux 命令速查收在一个轻快入口里。</p>
           <div class="about-grid compact-about">
             <div class="about-card">
               <span data-i18n="version">版本</span>
@@ -617,10 +732,10 @@
           <div class="about-section">
             <h3 data-i18n="coreFeatures">核心能力</h3>
             <ul>
-              <li data-i18n="aboutFeatureDesktop">Electron、Qt、MFC、Win32、WPF、UWP 等桌面应用自动化。</li>
-              <li data-i18n="aboutFeatureSandbox">Windows 沙箱日志关键节点实时分析。</li>
-              <li data-i18n="aboutFeatureBrowser">Chromium 调试台与多浏览器内核兼容验证。</li>
-              <li data-i18n="aboutFeatureAgent">面向 Claude Code 等 agent 的脚本与提示词导出。</li>
+              <li data-i18n="aboutFeatureDesktop">TestTools 覆盖窗口识别、元素拾取、录制编排、代码生成、浏览器调试和 Agent 辅助。</li>
+              <li data-i18n="aboutFeatureSandbox">NetTools 提供 Ping、DNS、端口扫描、Traceroute、测速、网络监控、WHOIS 和网络参考。</li>
+              <li data-i18n="aboutFeatureBrowser">OpstTools 聚合沙箱日志分析、配置文件解密、AI 日志分析、Linux 命令库和 Helm Chart 生成器。</li>
+              <li data-i18n="aboutFeatureAgent">统一的左侧导航、顶部菜单、主题跟随、首页天气和工具箱搜索让常用工作流更集中。</li>
             </ul>
           </div>
         </div>
