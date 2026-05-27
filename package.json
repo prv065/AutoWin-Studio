@@ -46,12 +46,17 @@
       "vendor/**/*",
       "docs/**/*",
       "app-icon.ico",
+      "app-icon.png",
       "package.json"
     ],
     "extraResources": [
       {
         "from": "app-icon.ico",
         "to": "icon.ico"
+      },
+      {
+        "from": "app-icon.png",
+        "to": "icon.png"
       }
     ],
     "win": {
@@ -74,7 +79,7 @@
       "requestExecutionLevel": "user"
     },
     "linux": {
-      "icon": "app-icon.ico",
+      "icon": "app-icon.png",
       "category": "Utility",
       "target": [
         "AppImage",
