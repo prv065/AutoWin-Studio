@@ -4,6 +4,7 @@
   "description": "AutoWin Studio 是一个中文 Windows 桌面应用自动化测试 IDE，支持 Electron、Qt、MFC、Win32 和 UI Automation 应用。",
   "main": "src/main/main.js",
   "author": "AutoWin Studio",
+  "homepage": "https://autowin.studio",
   "license": "MIT",
   "scripts": {
     "dev": "electron .",
@@ -81,6 +82,7 @@
     "linux": {
       "icon": "app-icon.png",
       "category": "Utility",
+      "maintainer": "AutoWin Studio <support@autowin.studio>",
       "target": [
         "AppImage",
         "deb"

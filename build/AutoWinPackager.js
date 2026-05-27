@@ -4,6 +4,9 @@ const crypto = require("node:crypto");
 const { spawnSync, execFileSync } = require("node:child_process");
 const { VersionManager } = require("./VersionManager");
 
+const DEFAULT_LINUX_HOMEPAGE = "https://autowin.studio";
+const DEFAULT_LINUX_MAINTAINER = "AutoWin Studio <support@autowin.studio>";
+
 class AutoWinPackager {
   constructor(options = {}) {
     this.root = options.root || path.join(__dirname, "..");
@@ -373,6 +376,7 @@ class AutoWinPackager {
       category: "Utility",
       target: this.platform === "linux" && this.targets ? this.targets : (pkg.build.linux?.target || ["AppImage", "deb"])
     };
+    this.ensureLinuxPackageMetadata(pkg);
     pkg.build.nsis = {
       ...(pkg.build.nsis || {}),
       artifactName: "${productName}-${version}-${arch}-setup.${ext}"
@@ -394,14 +398,17 @@ class AutoWinPackager {
     const outputDir = path.resolve(this.root, this.output);
     if (!fs.existsSync(outputDir)) return;
 
-    const patterns = [
-      /-portable\.exe$/i,
-      /-setup\.exe$/i,
-      /-setup\.exe\.blockmap$/i,
-      /\.AppImage$/i,
-      /\.deb$/i,
-      /-portable\.zip$/i
-    ];
+    const patterns = this.platform === "linux"
+      ? [
+          /\.AppImage$/i,
+          /\.deb$/i
+        ]
+      : [
+          /-portable\.exe$/i,
+          /-setup\.exe$/i,
+          /-setup\.exe\.blockmap$/i,
+          /-portable\.zip$/i
+        ];
 
     let cleaned = 0;
     for (const entry of fs.readdirSync(outputDir)) {
@@ -451,6 +458,16 @@ class AutoWinPackager {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "");
     return name || "autowin-studio";
+  }
+
+  ensureLinuxPackageMetadata(pkg) {
+    if (this.platform !== "linux") return;
+    pkg.homepage = pkg.homepage || process.env.AUTOWIN_HOMEPAGE || DEFAULT_LINUX_HOMEPAGE;
+    pkg.build = pkg.build || {};
+    pkg.build.linux = {
+      ...(pkg.build.linux || {}),
+      maintainer: pkg.build.linux?.maintainer || process.env.AUTOWIN_LINUX_MAINTAINER || DEFAULT_LINUX_MAINTAINER
+    };
   }
 
   iconForBuilder() {
