@@ -75,7 +75,7 @@ function main() {
     copyTree(path.join(ROOT, dir), path.join(stagingDir, dir));
   }
 
-  for (const file of ["package.json", "package-lock.json", "app-icon.ico", "requirements.txt"]) {
+  for (const file of ["package.json", "package-lock.json", "app-icon.ico", "app-icon.png", "requirements.txt"]) {
     copyTree(path.join(ROOT, file), path.join(stagingDir, file));
   }
 

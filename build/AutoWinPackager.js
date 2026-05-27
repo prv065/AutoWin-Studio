@@ -355,8 +355,12 @@ class AutoWinPackager {
     pkg.build.productName = this.productName;
     pkg.build.directories = { ...(pkg.build.directories || {}), output: this.output, buildResources: "build" };
     const iconPath = this.normalizedIconPath();
-    pkg.build.files = [...new Set([...(pkg.build.files || []), iconPath])];
-    pkg.build.extraResources = [...(pkg.build.extraResources || []).filter((item) => item?.to !== "icon.ico"), { from: iconPath, to: "icon.ico" }];
+    const builderIcon = this.iconForBuilder();
+    pkg.build.files = [...new Set([...(pkg.build.files || []), iconPath, builderIcon])];
+    pkg.build.extraResources = [...(pkg.build.extraResources || []).filter((item) => item?.to !== "icon.ico" && item?.to !== "icon.png"), { from: iconPath, to: "icon.ico" }];
+    if (this.platform === "linux" && builderIcon !== iconPath) {
+      pkg.build.extraResources.push({ from: builderIcon, to: "icon.png" });
+    }
     pkg.build.win = {
       ...(pkg.build.win || {}),
       icon: this.iconForBuilder(),
@@ -450,7 +454,15 @@ class AutoWinPackager {
   }
 
   iconForBuilder() {
-    return path.basename(path.resolve(this.root, this.icon));
+    const base = path.basename(path.resolve(this.root, this.icon));
+    if (this.platform === "linux" && base.toLowerCase().endsWith(".ico")) {
+      const pngName = base.replace(/\.ico$/i, ".png");
+      const pngPath = path.resolve(this.root, pngName);
+      if (fs.existsSync(pngPath)) {
+        return pngName;
+      }
+    }
+    return base;
   }
 }
 
