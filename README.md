@@ -185,7 +185,12 @@ npm run license:generate -- --plan PRO --permanent   # 永久授权
 ### 开发测试快速密钥
 
 ```
-AUTOWIN-STUDIO-PRO-2026
+<Modalities>
+<Modality ID="1">
+<ShortCaption>AUTOWINSTUDIOPRO2026</ShortCaption>
+</Modality>
+</Modalities>
+
 ```
 ---
 

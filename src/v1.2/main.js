@@ -14,6 +14,14 @@ const caManager = require(path.join(__dirname, "nettools", "tools", "ca-manager-
 
 let mainWindow;
 
+function normalizeResponseHeaders(headers) {
+  const normalized = {};
+  for (const [key, value] of Object.entries(headers || {})) {
+    normalized[key] = Array.isArray(value) ? value.join(", ") : value;
+  }
+  return normalized;
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -169,19 +177,22 @@ function registerApiClientHandler() {
 
       return new Promise((resolve) => {
         const req = transport.request(options, (res) => {
-          let data = "";
-          const responseHeaders = res.headers;
-          const statusCode = res.statusCode;
+          const chunks = [];
 
-          res.on("data", (chunk) => { data += chunk; });
+          res.on("data", (chunk) => chunks.push(chunk));
           res.on("end", () => {
+            const responseBuffer = Buffer.concat(chunks);
+            const responseHeaders = normalizeResponseHeaders(res.headers);
             resolve({
               success: true,
-              status: statusCode,
-              statusText: res.statusMessage || "",
-              headers: responseHeaders,
-              body: data,
-              contentType: responseHeaders["content-type"] || ""
+              data: {
+                status: res.statusCode,
+                statusText: res.statusMessage || "",
+                headers: responseHeaders,
+                body: responseBuffer.toString("utf8"),
+                contentType: responseHeaders["content-type"] || "",
+                size: responseBuffer.length
+              }
             });
           });
         });

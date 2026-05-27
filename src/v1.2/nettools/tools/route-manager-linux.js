@@ -162,65 +162,83 @@ function parseRouteType(destination, netmask) {
 
 async function getNetworkInterfaces() {
   try {
-    const stdout = execCommand("ip -details -oneline addr show", 10000);
-    return parseInterfaces(stdout);
+    const addrOutput = execCommand("ip -o addr show", 10000);
+    let linkOutput = "";
+    try {
+      linkOutput = execCommand("ip -o link show", 10000);
+    } catch {}
+    return parseInterfaces(addrOutput, linkOutput);
   } catch (error) {
     throw new Error(`获取网络接口信息失败: ${error.message}`);
   }
 }
 
-function parseInterfaces(output) {
-  const interfaces = [];
-  const lines = output.split("\n");
+function parseInterfaces(addrOutput, linkOutput = "") {
+  const ifaceMap = new Map();
 
-  let currentIface = null;
+  function normalizeName(rawName) {
+    return String(rawName || "").replace(/@.+$/, "").trim();
+  }
 
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-
-    const ifaceMatch = trimmed.match(/^\d+:\s+(\S+)(?:\s+<([^>]*)>)?/);
-    if (ifaceMatch) {
-      const rawName = ifaceMatch[1];
-      const flags = ifaceMatch[2] || "";
-
-      if (rawName === "lo" || rawName.startsWith("lo:")) continue;
-
-      const name = rawName.replace(/@.+$/, "");
-
-      currentIface = {
-        name,
-        description: name,
+  function ensureInterface(name) {
+    const normalized = normalizeName(name);
+    if (!normalized || normalized === "lo" || normalized.startsWith("lo:")) return null;
+    if (!ifaceMap.has(normalized)) {
+      ifaceMap.set(normalized, {
+        name: normalized,
+        description: normalized,
         ipv4: [],
         subnetMasks: [],
         gateways: [],
         dnsServers: [],
         mac: "",
         dhcpEnabled: false
-      };
-
-      const flagsList = flags.split(",");
-      currentIface.dhcpEnabled = false;
-
-      interfaces.push(currentIface);
-      continue;
+      });
     }
+    return ifaceMap.get(normalized);
+  }
 
+  for (const line of String(linkOutput || "").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    const ifaceMatch = trimmed.match(/^\d+:\s+([^:]+):\s+<([^>]*)>/);
+    if (!ifaceMatch) continue;
+
+    const currentIface = ensureInterface(ifaceMatch[1]);
     if (!currentIface) continue;
 
-    const linkMatch = trimmed.match(/link\/(\S+)\s+([0-9a-fA-F:]+)/);
-    if (linkMatch) {
-      if (linkMatch[1] === "ether" && linkMatch[2]) {
-        currentIface.mac = linkMatch[2];
-      }
-    }
-
-    const inetMatch = trimmed.match(/inet\s+(\d+\.\d+\.\d+\.\d+)\/(\d+)/);
-    if (inetMatch) {
-      currentIface.ipv4.push(inetMatch[1]);
-      currentIface.subnetMasks.push(cidrToNetmask(parseInt(inetMatch[2])));
+    const linkMatch = trimmed.match(/\blink\/(\S+)\s+([0-9a-fA-F:]+)/);
+    if (linkMatch && linkMatch[1] === "ether" && linkMatch[2]) {
+      currentIface.mac = linkMatch[2];
     }
   }
+
+  for (const line of String(addrOutput || "").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    const inetMatch = trimmed.match(/^\d+:\s+(\S+)\s+inet\s+(\d+\.\d+\.\d+\.\d+)\/(\d+)/);
+    if (!inetMatch) continue;
+
+    const currentIface = ensureInterface(inetMatch[1]);
+    if (!currentIface) continue;
+
+    if (!currentIface.ipv4.includes(inetMatch[2])) {
+      currentIface.ipv4.push(inetMatch[2]);
+    }
+
+    const netmask = cidrToNetmask(parseInt(inetMatch[3]));
+    if (!currentIface.subnetMasks.includes(netmask)) {
+      currentIface.subnetMasks.push(netmask);
+    }
+
+    if (/\bdynamic\b/.test(trimmed)) {
+      currentIface.dhcpEnabled = true;
+    }
+  }
+
+  const interfaces = Array.from(ifaceMap.values());
 
   try {
     const routeOutput = execCommand("ip -4 route show default", 5000);
@@ -235,7 +253,7 @@ function parseInterfaces(output) {
       }
       if (gw) {
         const target = interfaces.find(iface => iface.name === dev);
-        if (target) {
+        if (target && !target.gateways.includes(gw)) {
           target.gateways.push(gw);
         }
       }
@@ -255,7 +273,7 @@ function parseInterfaces(output) {
     }
   } catch {}
 
-  return interfaces;
+  return interfaces.filter(iface => iface.ipv4.length > 0 || iface.mac || iface.gateways.length > 0);
 }
 
 async function traceRoute(targetIP) {
@@ -379,8 +397,15 @@ async function changeRoute(oldDestination, oldMask, newDestination, newMask, new
   validateRouteParams({ destination: newDestination, mask: newMask, gateway: newGateway, metric });
 
   try {
-    await deleteRoute(oldDestination, oldMask);
-    await addRoute(newDestination, newMask, newGateway, metric);
+    const deleteResult = await deleteRoute(oldDestination, oldMask);
+    if (deleteResult && deleteResult.error) {
+      throw new Error(deleteResult.error);
+    }
+
+    const addResult = await addRoute(newDestination, newMask, newGateway, metric);
+    if (addResult && addResult.error) {
+      throw new Error(addResult.error);
+    }
 
     logOperation("CHANGE_ROUTE", {
       from: { destination: oldDestination, mask: oldMask },

@@ -15,6 +15,26 @@ const { verifyLicenseKey, maskLicenseKey, normalizeLicenseKey } = require("../..
 const { decryptFile } = require("../../shared/configDecryptor");
 const { runHelmCommand, resolveExecutable, decodeProcessOutput } = require("../../shared/helmRunner");
 
+function getRouteManager() {
+  return require("../../v1.2/nettools/tools/route-manager");
+}
+
+function sendRouteResult(res, result, extra = {}) {
+  if (result && result.error) {
+    res.json({ ok: false, message: result.error, ...result, ...extra });
+    return;
+  }
+  res.json({ ok: true, ...extra, ...(result && typeof result === "object" && !Array.isArray(result) ? result : {}) });
+}
+
+function normalizeResponseHeaders(headers) {
+  const normalized = {};
+  for (const [key, value] of Object.entries(headers || {})) {
+    normalized[key] = Array.isArray(value) ? value.join(", ") : value;
+  }
+  return normalized;
+}
+
 // Ping SSE management
 const pingSSEClients = new Map();
 
@@ -401,7 +421,7 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
   // --- Route Manager (跨平台) ---
   router.get("/route/table", async function (req, res) {
     try {
-      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const routeManager = getRouteManager();
       const result = await routeManager.getRouteTable();
       res.json({ ok: true, routes: result });
     } catch (err) {
@@ -411,7 +431,7 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
 
   router.get("/route/interfaces", async function (req, res) {
     try {
-      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const routeManager = getRouteManager();
       const result = await routeManager.getNetworkInterfaces();
       res.json({ ok: true, interfaces: result });
     } catch (err) {
@@ -421,29 +441,109 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
 
   router.post("/route/trace", async function (req, res) {
     try {
-      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const routeManager = getRouteManager();
       const { target } = req.body || {};
       const result = await routeManager.traceRoute(target);
-      res.json({ ok: true, ...result });
+      res.json({ ok: true, hops: Array.isArray(result) ? result : result?.hops || [] });
     } catch (err) {
       res.json({ ok: false, message: err.message });
     }
   });
 
-  router.get("/route/check-admin", function (req, res) {
-    const netOutput = require("node:child_process").execSync("net session 2>&1", { encoding: "buffer" });
-    const netStr = new TextDecoder(process.platform === "win32" ? "gbk" : "utf-8", { fatal: false }).decode(netOutput);
-    res.json({ ok: true, isAdmin: process.platform !== "win32" || netStr.includes("successfully") || netStr.includes("成功") });
+  router.post("/route/resolve-hostname", async function (req, res) {
+    try {
+      const routeManager = getRouteManager();
+      const hostname = String((req.body || {}).hostname || (req.body || {}).target || "").trim();
+      if (!hostname) return res.json({ ok: false, message: "hostname不能为空", ip: null });
+
+      let ip = null;
+      if (routeManager.resolveHostname) {
+        ip = await routeManager.resolveHostname(hostname);
+      }
+      if (!ip) {
+        const dns = require("node:dns").promises;
+        const result = await dns.lookup(hostname, { family: 4 });
+        ip = result?.address || null;
+      }
+
+      res.json({ ok: Boolean(ip), ip, hostname, message: ip ? "" : "无法解析域名" });
+    } catch (err) {
+      res.json({ ok: false, ip: null, message: err.message });
+    }
   });
 
-  router.get("/route/logs", function (req, res) {
-    res.json({ ok: true, logs: [] });
+  router.post("/route/add", async function (req, res) {
+    try {
+      const routeManager = getRouteManager();
+      const params = req.body || {};
+      const result = await routeManager.addRoute(params.destination, params.mask, params.gateway, params.metric, params.interfaceName);
+      sendRouteResult(res, result);
+    } catch (err) {
+      res.json({ ok: false, error: err.message, message: err.message });
+    }
+  });
+
+  router.post("/route/delete", async function (req, res) {
+    try {
+      const routeManager = getRouteManager();
+      const params = req.body || {};
+      const result = await routeManager.deleteRoute(params.destination, params.mask, params.gateway);
+      sendRouteResult(res, result);
+    } catch (err) {
+      res.json({ ok: false, error: err.message, message: err.message });
+    }
+  });
+
+  router.post("/route/change", async function (req, res) {
+    try {
+      const routeManager = getRouteManager();
+      const params = req.body || {};
+      const result = await routeManager.changeRoute(
+        params.oldDestination,
+        params.oldMask,
+        params.newDestination,
+        params.newMask,
+        params.newGateway,
+        params.metric
+      );
+      sendRouteResult(res, result);
+    } catch (err) {
+      res.json({ ok: false, error: err.message, message: err.message });
+    }
+  });
+
+  router.get("/route/check-admin", async function (req, res) {
+    try {
+      if (process.platform === "win32") {
+        const netOutput = require("node:child_process").execSync("net session 2>&1", { encoding: "buffer" });
+        const netStr = new TextDecoder("gbk", { fatal: false }).decode(netOutput);
+        return res.json({ ok: true, isAdmin: netStr.includes("successfully") || netStr.includes("成功") });
+      }
+
+      const routeManager = getRouteManager();
+      const result = await routeManager.checkAdminPrivileges();
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.json({ ok: true, isAdmin: false, message: err.message });
+    }
+  });
+
+  router.get("/route/logs", async function (req, res) {
+    try {
+      const routeManager = getRouteManager();
+      const limit = parseInt(req.query.limit || "100", 10);
+      const readLogs = routeManager.getOperationLogs || routeManager.getRouteLogs;
+      const logs = readLogs ? await readLogs(Math.max(1, Math.min(limit || 100, 1000))) : [];
+      res.json({ ok: true, logs: Array.isArray(logs) ? logs : logs?.logs || [] });
+    } catch (err) {
+      res.json({ ok: false, message: err.message, logs: [] });
+    }
   });
 
   // --- Proxy Monitor ---
   router.get("/proxy/system-status", async function (req, res) {
     try {
-      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const routeManager = getRouteManager();
       if (!routeManager.getSystemProxyStatus) return res.json({ success: false, error: "当前平台不支持系统代理检测" });
       const result = await routeManager.getSystemProxyStatus();
       res.json(result);
@@ -454,7 +554,7 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
 
   router.get("/proxy/detect-processes", async function (req, res) {
     try {
-      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const routeManager = getRouteManager();
       if (!routeManager.detectProxyProcesses) return res.json({ success: false, error: "当前平台不支持代理进程检测" });
       const result = await routeManager.detectProxyProcesses();
       res.json(result);
@@ -465,7 +565,7 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
 
   router.get("/proxy/detect-ports", async function (req, res) {
     try {
-      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const routeManager = getRouteManager();
       if (!routeManager.detectListeningPorts) return res.json({ success: false, error: "当前平台不支持端口监听检测" });
       const result = await routeManager.detectListeningPorts();
       res.json(result);
@@ -476,7 +576,7 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
 
   router.get("/proxy/full-report", async function (req, res) {
     try {
-      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const routeManager = getRouteManager();
       if (!routeManager.getFullProxyReport) return res.json({ success: false, error: "当前平台不支持代理全面检测" });
       const result = await routeManager.getFullProxyReport();
       res.json(result);
@@ -520,14 +620,19 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
           const chunks = [];
           res_.on("data", (chunk) => chunks.push(chunk));
           res_.on("end", () => {
-            const responseBody = Buffer.concat(chunks).toString("utf8");
+            const responseBuffer = Buffer.concat(chunks);
+            const responseBody = responseBuffer.toString("utf8");
+            const responseHeaders = normalizeResponseHeaders(res_.headers);
             resolve({
               success: true,
-              status: res_.statusCode,
-              statusText: res_.statusMessage,
-              headers: res_.headers,
-              body: responseBody,
-              size: Buffer.concat(chunks).length,
+              data: {
+                status: res_.statusCode,
+                statusText: res_.statusMessage || "",
+                headers: responseHeaders,
+                body: responseBody,
+                contentType: responseHeaders["content-type"] || "",
+                size: responseBuffer.length
+              },
               time: 0
             });
           });

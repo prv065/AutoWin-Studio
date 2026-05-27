@@ -182,7 +182,7 @@
     routeChange: function (params) { return POST("/api/route/change", params); },
     routeCheckAdmin: function () { return GET("/api/route/check-admin"); },
     routeGetLogs: function (limit) { return GET("/api/route/logs?limit=" + (limit || 100)).then(function(r) { return r.ok ? r.logs : []; }); },
-    routeResolveHostname: function (hostname) { return POST("/api/route/trace", { target: hostname }).then(function(r) { return r.ok && r.hops && r.hops.length > 0 ? r.hops[0].ip : null; }); },
+    routeResolveHostname: function (hostname) { return POST("/api/route/resolve-hostname", { hostname: hostname }).then(function(r) { return r.ok ? r.ip : null; }); },
 
     // API Client
     apiClientSendRequest: function (requestConfig) { return POST("/api/api-client/send", requestConfig); },

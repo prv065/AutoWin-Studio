@@ -1283,7 +1283,9 @@ ipcMain.handle("configDecrypt:save", async (_event, payload) => {
 
 const proxyServer = require("./proxy-server");
 const registryProxy = require("./registry-proxy");
-const routeManager = require("./route-manager");
+const routeManager = process.platform === "linux"
+  ? require("../v1.2/nettools/tools/route-manager-linux")
+  : require("./route-manager");
 const logAnalyzer = require("./log-analyzer");
 
 ipcMain.handle("proxy:start", async (_event, config) => {
