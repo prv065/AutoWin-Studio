@@ -6,6 +6,12 @@ const tls = require("tls");
 const { URL } = require("url");
 const caManager = require("./ca-manager");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 let server = null;
 let flowIdCounter = 0;
 const flows = [];
@@ -98,8 +104,9 @@ function getProcessNameByPort(remotePort, targetHost) {
   const cached = _portProcessCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < _CACHE_TTL) return cached.name;
   try {
-    const output = execSync(`netstat -ano | findstr /R ":${remotePort}\\s"`, { encoding: "utf-8", timeout: 2000 });
-    const lines = output.split("\n").filter((l) => l.includes("ESTABLISHED"));
+    const output = execSync(`netstat -ano | findstr /R ":${remotePort}\\s"`, { encoding: "buffer", timeout: 2000 });
+    const outputStr = new TextDecoder("gbk", { fatal: false }).decode(output);
+    const lines = outputStr.split("\n").filter((l) => l.includes("ESTABLISHED"));
     let bestPid = null;
     let bestScore = -1;
     for (const line of lines) {
@@ -124,8 +131,9 @@ function getProcessNameByPort(remotePort, targetHost) {
       let name = _processNameCache.get(bestPid);
       if (!name || Date.now() - name.ts > _CACHE_TTL) {
         try {
-          const procOut = execSync(`tasklist /FI "PID eq ${bestPid}" /FO CSV /NH`, { encoding: "utf-8", timeout: 1000 });
-          const procMatch = procOut.match(/"([^"]+\.exe)"/i);
+          const procOut = execSync(`tasklist /FI "PID eq ${bestPid}" /FO CSV /NH`, { encoding: "buffer", timeout: 1000 });
+          const procOutStr = new TextDecoder("gbk", { fatal: false }).decode(procOut);
+          const procMatch = procOutStr.match(/"([^"]+\.exe)"/i);
           let procName = procMatch ? procMatch[1] : `PID:${bestPid}`;
           if (/^(node|electron)\.exe$/i.test(procName)) {
             procName = targetHost ? guessProcessByDomain(targetHost) : null;
@@ -169,7 +177,7 @@ function enrichFlowWithProcess(flow, clientSocket) {
 
 function addFlow(flow, clientSocket) {
   flow.id = ++flowIdCounter;
-  flow.timestamp = new Date().toISOString();
+  flow.timestamp = toLocalISOString();
   if (clientSocket && !flow.processName) {
     flow.processName = getProcessNameByPort(clientSocket.remotePort, flow.remoteHost) || undefined;
   }

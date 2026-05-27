@@ -5,9 +5,9 @@
 | 属性 | 值 |
 |------|-----|
 | **产品名称** | AutoWin Studio |
-| **当前版本** | v1.2.0 |
+| **当前版本** | v1.2.1 |
 | **代号名称** | Network Insight（网络洞察） |
-| **发布日期** | 2026-05-18 |
+| **发布日期** | 2026-05-27 |
 | **代码状态** | 增强版（Enhanced） |
 | **上一版本** | v1.1.1 (稳定版 Stable, 2026-05-14) |
 
@@ -60,10 +60,10 @@ npm run packagerGUI
 
 ```bash
 # 快速打包 v1.2 增强版（最常用）
-npm run dist:v12
+npm run packager:cli -- --target-version v1.2
 
 # 快速打包 v1.1 稳定版（向后兼容）
-npm run dist:v11
+npm run packager:cli -- --target-version v1.1
 
 # 参数式指定版本
 npm run packager:cli -- --target-version v1.2
@@ -184,7 +184,7 @@ sudo bash deploy/install.sh
 | `SERVER_DEPLOYMENT.md` | Web服务端详细部署指南 | ~20页 | **新增express依赖安装/WHOIS配置** |
 | `RELEASE_NOTES.md` | 版本迭代记录与关键变更 | ~25页 | **完全重写,v1.2专属** |
 | `1.2需求文档_标准化.md` | PRD标准化需求规格说明书 | ~50页 | **全新文档(1368行)** |
-| `1.2需求文档` | 原始需求文档 | ~10页 | 保留原始版本 |
+| `PRD_v1.2_UNIFIED.md` | **统一需求文档（合并版）** | ~60页 | **🆕 合并自两个原始需求文档，已修正与实现不一致** |
 
 ### 开发参考文档（可选）
 
@@ -330,9 +330,9 @@ sudo bash deploy/install.sh
 - [ ] **版本选择面板显示**: 左侧面板包含两个单选项"v1.1(稳定版)"和"v1.2(增强版)"→每个选项带状态徽章(Stable/Latest)→默认选中v1.2
 - [ ] **版本详情侧边栏**: 选择某个版本后→右侧面板动态更新→显示版本号/代号/发布日期/功能总数/状态→列出该版本的新功能列表(带优先级标签P0/P1/P2)
 - [ ] **版本差异对比**: 点击"查看完整差异"按钮→弹出模态框或跳转新页面→以表格形式对比v1.1和v1.2的功能矩阵→高亮显示新增(🆕绿色)/修改(🔄黄色)/删除(❌红色)的功能→支持导出差异报告为Markdown/CSV
-- [ ] **v1.2特殊环境检测**: 选择v1.2时→额外检测`src/v1.2/`目录是否存在→检测`version-config.json`是否存在且格式正确→如果缺失显示红色错误提示"v1.2源码不完整"
-- [ ] **双版本打包验证**: 先选择v1.1→打包成功→产物为`AutoWin Studio-1.1.1-x64-setup.exe`;再选择v1.2→打包成功→产物为`AutoWin Studio-1.2.0-x64-setup.exe`;两个产物均可独立安装运行
-- [ ] **向后兼容**: 使用旧命令`npm run dist`(不带--target-version)→默认打包v1.2(符合预期);使用`npm run dist:v11`→打包v1.1(向后兼容)
+- [ ] **v1.2特殊环境检测**: 选择v1.2时→额外检测`versions/v1.2.json`配置文件是否存在且格式正确→检测`src/v1.2/`源码目录是否包含必要文件→如果缺失显示红色错误提示"v1.2版本配置不完整"
+- [ ] **双版本打包验证**: 先选择v1.1→打包成功→产物为`AutoWin Studio-1.1.1-x64-setup.exe`;再选择v1.2→打包成功→产物为`AutoWin Studio-1.2.1-x64-setup.exe`;两个产物均可独立安装运行
+- [ ] **向后兼容**: 使用旧命令`npm run dist`(不带--target-version)→默认使用versions/current-version.json指定的版本(符合预期);使用`npm run packager:cli -- --target-version v1.1`→打包v1.1(向后兼容)
 
 ### 性能基准核验（P1）
 
@@ -370,9 +370,7 @@ sudo bash deploy/install.sh
 ### 预期后续版本
 
 ```
-v1.2.0 (当前版本, 2026-05-18) → Network Insight - 增强版
-  ↓
-v1.2.1 (预计2026-06) → 补丁版本 - Bug修复+小优化
+v1.2.1 (当前版本, 2026-05-26) → Network Insight - 增强版（补丁版本）
   ↓
 v1.2.2 (预计2026-Q3) → 小版本 - IPv6支持+自定义诊断网站
   ↓
@@ -396,11 +394,11 @@ v1.3.0 (规划中) → 大版本 - TestTools增强+移动端支持+国际化WHOI
 **文档冻结:**
 - [ ] FEATURES.md更新完毕(功能对比矩阵最新)
 - [ ] RELEASE_NOTES.md撰写完毕(4大新功能详述)
-- [ ] PACKAGING_GUIDE.md更新完毕(双版本支持章节)
+- [ ] PACKAGING_GUIDE.md更新完毕(双版本支持章节，版本配置路径已修正)
 - [ ] SERVER_DEPLOYMENT.md更新完毕(express依赖安装)
 - [ ] 三份用户手册更新完毕(新增章节)
 - [ ] 本文件(RELEASE_PACKAGE.md)更新完毕
-- [ ] CHANGELOG/v1.2.0_RELEASE_NOTES.md创建完毕
+- [ ] PRD_v1.2_UNIFIED.md创建完毕(合并自两个原始需求文档)
 
 **安全审计:**
 - [ ] WHOIS接口限流配置生效(60次/分钟/IP)
@@ -411,10 +409,10 @@ v1.3.0 (规划中) → 大版本 - TestTools增强+移动端支持+国际化WHOI
 - [ ] 依赖包安全扫描(npm audit,无high/critical漏洞)
 
 **打包验证:**
-- [ ] Windows桌面包打包成功(`npm run dist:v12`)
-- [ ] Ubuntu桌面包打包成功(`npm run dist:v12 --platform linux`)
-- [ ] Web Server tar.gz打包成功(`npm run dist:v12:web`)
-- [ ] v1.1向后兼容打包成功(`npm run dist:v11`)
+- [ ] Windows桌面包打包成功(`npm run packager:cli -- --target-version v1.2`)
+- [ ] Ubuntu桌面包打包成功(`npm run packager:cli -- --target-version v1.2 --platform linux`)
+- [ ] Web Server tar.gz打包成功(`npm run dist:web`)
+- [ ] v1.1向后兼容打包成功(`npm run packager:cli -- --target-version v1.1`)
 - [ ] 所有产物MD5/SHA256校验值计算完毕
 - [ ] 产物体积合理(Windows setup≤150MB/AppImage≤200MB/tar.gz≤80MB)
 
@@ -455,5 +453,5 @@ v1.3.0 (规划中) → 大版本 - TestTools增强+移动端支持+国际化WHOI
 
 ---
 
-*文档版本: 2.0 | 最后更新: 2026-05-18 | 适用版本: AutoWin Studio v1.2.0 (Enhanced)*
-*下一版本预计: v1.2.1 (2026-06) | 详细路线图见 RELEASE_NOTES.md*
+*文档版本: 2.1 | 最后更新: 2026-05-26 | 适用版本: AutoWin Studio v1.2.1 (Enhanced)*
+*详细路线图见 RELEASE_NOTES.md*

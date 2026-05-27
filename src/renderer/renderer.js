@@ -1,4 +1,4 @@
-﻿const api = window.desktopAutopilot;
+const api = window.desktopAutopilot;
 const DEFAULT_APP_ICON_URL = "../../app-icon.ico";
 
 const i18n = {
@@ -871,7 +871,8 @@ const state = {
       text: "",
       flags: "g",
       error: "",
-      matches: []
+      matches: [],
+      statusMsg: "当前标志: g(全局匹配)"
     },
     timestampConverter: {
       tsInput: "1779582801830",
@@ -1192,7 +1193,7 @@ const testTools = [
   { id: "crypto", title: "代码加解密", icon: "crypto", tag: "编码加密", group: "安全工具", desc: "支持 Base64、URL、Hex、XOR、AES-CBC、AES-GCM 和 SHA-256。" },
   { id: "requestMonitor", title: "请求监控", icon: "requestMonitor", tag: "网络抓包", group: "网络工具", desc: "捕获并分析所有经过代理的HTTP/HTTPS网络请求，支持MITM解密。" },
   { id: "apiClient", title: "API 请求", icon: "apiClient", tag: "接口调试", group: "网络工具", desc: "类似 Postman 的 API 请求发送工具，支持 RESTful 接口调试与响应查看。" },
-  { id: "routeManager", title: "路由管理", icon: "routeManager", tag: "网络路由", group: "网络工具", desc: "查询、编辑和管理 Windows 系统路由表，支持路径追踪和可视化展示。" }
+  { id: "routeManager", title: "路由管理", icon: "routeManager", tag: "网络路由", group: "网络工具", desc: "查询、编辑和管理系统路由表，支持路径追踪和可视化展示。" }
 ];
 
 const opsTools = [
@@ -1632,7 +1633,7 @@ const looseAdditionalTranslations = {
   "内容传输": "Content Transfer",
   "总计": "Total",
   "网络路由管理": "Network Route Management",
-  "查询、编辑和管理 Windows 系统路由表": "Query, edit, and manage the Windows system routing table",
+  "查询、编辑和管理系统路由表": "Query, edit, and manage the system routing table",
   "路由表": "Route Table",
   "网卡信息": "Network Interfaces",
   "路径追踪": "Route Trace",
@@ -1871,6 +1872,12 @@ const looseAdditionalTranslations = {
   "正在初始化...": "Initializing...",
   "暂无历史记录": "No history records.",
   "代理功能需要桌面版应用": "Proxy features require the desktop app.",
+  "仅Windows桌面版支持本地代理抓包": "Local proxy capture is only supported on Windows desktop edition.",
+  "版不支持本地代理抓包": " edition does not support local proxy capture.",
+  "版不支持本地代理抓包和系统代理注入": " edition does not support local proxy capture and system proxy injection.",
+  "版不支持本地代理抓包功能": " edition does not support local proxy capture feature.",
+  "仅Windows桌面版支持启动本地代理服务器、抓取HTTP/HTTPS流量、注入系统代理": "Only Windows desktop edition supports starting local proxy server, capturing HTTP/HTTPS traffic, and injecting system proxy.",
+  "不支持": "not supported",
   "启动代理失败": "Failed to start proxy",
   "注入系统代理失败": "Failed to inject system proxy",
   "HTTPS解密需要先安装CA证书。\n请点击「安装证书」按钮将CA根证书安装到系统信任列表。": "Install the CA certificate before enabling HTTPS decryption.\nClick \"Install Certificate\" to add the CA root certificate to the system trust store.",
@@ -2275,6 +2282,7 @@ function isLinuxPlatform() {
 }
 
 function isWindowsPlatform() {
+  if (window.__AUTOWIN_WEB_EDITION__) return false;
   const platform = platformState();
   return platform.isWindows || platform.platform === "win32" || !platform.platform;
 }
@@ -2780,6 +2788,14 @@ function renderTestTools() {
         disabled: true
       };
     }
+    if (!isWindowsPlatform() && tool.id === "requestMonitor") {
+      return {
+        ...tool,
+        tag: isLinuxPlatform() ? "Ubuntu不支持" : "Web版不支持",
+        desc: isLinuxPlatform() ? "Ubuntu版不支持本地代理抓包和MITM解密" : "Web版不支持本地代理抓包和MITM解密",
+        disabled: true
+      };
+    }
     return tool;
   });
   const visibleTools = tools.filter((tool) => !query || `${tool.title} ${tool.tag} ${tool.desc}`.toLowerCase().includes(query));
@@ -3199,12 +3215,21 @@ function evaluateRegexToolkit() {
   const rt = state.testTools.regexToolkit;
   rt.error = "";
   rt.matches = [];
-  if (!rt.pattern) return;
+  if (!rt.pattern) { rt.statusMsg = buildFlagStatus(rt.flags); return; }
   try {
     const collectFlags = rt.flags.includes("g") ? rt.flags : `${rt.flags}g`;
     const re = new RegExp(rt.pattern, unique(collectFlags.split("")).join(""));
     rt.matches = [...rt.text.matchAll(re)];
+    rt.statusMsg = buildFlagStatus(rt.flags);
   } catch (e) { rt.error = e.message; }
+}
+
+function buildFlagStatus(flags) {
+  if (!flags) return "";
+  const flagMap = { g: "全局匹配", i: "忽略大小写", m: "多行模式", s: "DotAll", u: "Unicode" };
+  const active = flags.split("").filter(f => flagMap[f]);
+  if (!active.length) return "";
+  return "当前标志: " + active.map(f => f + "(" + flagMap[f] + ")").join(" + ");
 }
 
 function renderRegexToolkit() {
@@ -3229,8 +3254,9 @@ function renderRegexToolkit() {
       <div class="suite-chip-row">
         ${["g", "i", "m", "s", "u"].map((flag) => `<button type="button" class="suite-chip ${rt.flags.includes(flag) ? "active" : ""}" data-regex-flag="${flag}">${flag}</button>`).join("")}
       </div>
+      <div id="ttRegexFlagStatus" class="regex-flag-status">${rt.statusMsg ? `<span>${escapeHtml(rt.statusMsg)}</span>` : (rt.pattern ? "" : "<span>点击上方按钮选择匹配模式</span>")}</div>
       <div class="tool-field"><label>测试文本</label><textarea id="ttRegexText" class="tool-textarea tall" placeholder="输入或粘贴要匹配的文本..." spellcheck="false" data-regex-field="text">${escapeHtml(rt.text)}</textarea></div>
-      <div id="ttRegexMsg" class="${rt.error ? "tool-error-msg" : "tool-info-msg"}">${rt.error ? escapeHtml(rt.error) : escapeHtml(uiText(`匹配数量：${rt.matches.length}`))}</div>
+      <div id="ttRegexMsg" class="${rt.error ? "tool-error-msg" : "tool-info-msg"}">${rt.error ? escapeHtml(rt.error) : (rt.pattern ? uiText(`匹配数量：${rt.matches.length}`) : (rt.flags ? `已选择标志: /${escapeAttr(rt.flags)}/ — 输入正则表达式开始测试` : "输入正则表达式和测试文本开始匹配"))}</div>
       <div class="tool-output-card"><pre class="tool-output regex-output" id="ttRegexOutput">${output}</pre></div>
       <aside class="tool-side-stack">
         <section class="tool-card">
@@ -3254,12 +3280,12 @@ function renderTimestampConverter() {
         <h3 class="ts-label">时间戳 → 日期</h3>
         <div class="ts-row">
           <input id="tsTsInput" class="tool-input" value="${escapeAttr(ts.tsInput)}" placeholder="输入 Unix 时间戳..." data-ts-field="tsInput" />
-          <select id="tsUnitSelect" class="tool-select" data-ts-field="tsUnit">
-            <option value="s" ${ts.tsUnit === "s" ? "selected" : ""}>秒级 (s)</option>
-            <option value="ms" ${ts.tsUnit === "ms" ? "selected" : ""}>毫秒 (ms)</option>
+          <select id="tsUnitSelect" class="ts-unit-select" data-ts-field="tsUnit">
+            <option value="s" ${ts.tsUnit === "s" ? "selected" : ""}>秒(s)</option>
+            <option value="ms" ${ts.tsUnit === "ms" ? "selected" : ""}>毫秒(ms)</option>
           </select>
-          <button class="primary" data-ts-action="tsToDate">转换</button>
-          <button class="secondary compact" data-ts-action="copyTsOut">复制</button>
+          <button class="primary ts-btn" data-ts-action="tsToDate">转换</button>
+          <button class="secondary compact ts-btn" data-ts-action="copyTsOut">复制</button>
         </div>
         <div class="tool-output-card"><pre class="tool-output" id="tsTsOutput">${escapeHtml(ts.tsOutput || uiText("输入时间戳后点击转换"))}</pre></div>
       </div>
@@ -3268,12 +3294,12 @@ function renderTimestampConverter() {
         <h3 class="ts-label">日期 → 时间戳</h3>
         <div class="ts-row">
           <input id="tsDtInput" class="tool-input" value="${escapeAttr(ts.dtInput)}" placeholder="选择或输入日期时间..." data-ts-field="dtInput" />
-          <select id="tsDtUnitSelect" class="tool-select" data-ts-field="dtUnit">
-            <option value="s" selected>秒级 (s)</option>
-            <option value="ms">毫秒 (ms)</option>
+          <select id="tsDtUnitSelect" class="ts-unit-select" data-ts-field="dtUnit">
+            <option value="s" selected>秒(s)</option>
+            <option value="ms">毫秒(ms)</option>
           </select>
-          <button class="primary" data-ts-action="dateToTs">转换</button>
-          <button class="secondary compact" data-ts-action="copyDtOut">复制</button>
+          <button class="primary ts-btn" data-ts-action="dateToTs">转换</button>
+          <button class="secondary compact ts-btn" data-ts-action="copyDtOut">复制</button>
         </div>
         <div class="tool-output-card"><pre class="tool-output" id="tsDtOutput">${escapeHtml(ts.dtOutput || uiText("选择日期后点击转换"))}</pre></div>
       </div>
@@ -3596,9 +3622,14 @@ function renderRequestMonitor() {
           ${!rm.running ? `
             <label class="rm-port-group">
               <span>端口</span>
-              <input type="number" class="rm-port-input" data-rm="port" value="${rm.port}" min="1024" max="65535" />
+              <input type="number" class="rm-port-input" data-rm="port" value="${rm.port}" min="1024" max="65535" ${isWindowsPlatform() ? '' : 'disabled'} />
             </label>
-            <button class="rm-btn rm-btn-primary" data-rm-action="start">启动</button>
+            ${isWindowsPlatform() ? `
+              <button class="rm-btn rm-btn-primary" data-rm-action="start">启动</button>
+            ` : `
+              <button class="rm-btn rm-btn-primary" disabled title="${uiText('仅Windows桌面版支持本地代理抓包')}">启动</button>
+              <span class="rm-hint-badge">⚠️ ${isLinuxPlatform() ? uiText('Ubuntu') : 'Web'}${uiText('版不支持本地代理抓包')}</span>
+            `}
           ` : `
             <button class="rm-btn rm-btn-danger" data-rm-action="stop">停止</button>
             <button class="rm-btn" data-rm-action="clear">清空</button>
@@ -3606,30 +3637,37 @@ function renderRequestMonitor() {
         </div>
         <div class="rm-topbar-right">
           ${rm.running ? `
-            <label class="rm-switch ${rm.autoCapture ? "active" : ""}">
-              <input type="checkbox" data-rm-autoCapture ${rm.autoCapture ? "checked" : ""} />
+            <label class="rm-switch ${rm.autoCapture ? "active" : ""} ${!isWindowsPlatform() ? "disabled" : ""}">
+              <input type="checkbox" data-rm-autoCapture ${rm.autoCapture ? "checked" : ""} ${!isWindowsPlatform() ? 'disabled' : ''} />
               <span class="rm-switch-slider"></span>
-              <span class="rm-switch-text">抓包</span>
+              <span class="rm-switch-text">${isWindowsPlatform() ? '抓包' : `抓包 (${isLinuxPlatform() ? 'Ubuntu' : 'Web'}${uiText('不支持')})`}</span>
             </label>
             <label class="rm-switch ${rm.mitm ? "active" : ""}">
               <input type="checkbox" data-rm-mitm ${rm.mitm ? "checked" : ""} />
               <span class="rm-switch-slider"></span>
               <span class="rm-switch-text">HTTPS</span>
             </label>
-            ${rm.mitm && !rm.caInstalled ? `<button class="rm-btn rm-btn-warn" data-rm-action="installCA">安装证书</button>` : ""}
-            ${rm.mitm && rm.caInstalled ? `<span class="rm-ca-badge">证书已安装</span>` : ""}
+            ${rm.mitm && !rm.caInstalled ? `<button class="rm-btn rm-btn-warn" data-rm-action="installCA">${isWindowsPlatform() ? uiText('安装证书') : `${uiText('安装证书')} (⚠️)`}</button>` : ""}
+            ${rm.mitm && rm.caInstalled ? `<span class="rm-ca-badge">${uiText('证书已安装')}</span>` : ""}
           ` : ""}
         </div>
       </div>
 
       ${rm.running ? `
       <div class="rm-notice ${rm.autoCapture ? "success" : "info"}">
-        ${rm.autoCapture ? `
+        ${isWindowsPlatform() ? (rm.autoCapture ? `
           系统代理已设置为 <strong>127.0.0.1:${rm.port}</strong>，所有HTTP/HTTPS流量正在被捕获。
           ${rm.mitm ? "HTTPS解密已启用。" : "开启HTTPS开关以解密TLS流量。"}
         ` : `
           点击<strong>抓包</strong>开关自动设置系统代理，或手动配置代理为 <code>127.0.0.1:${rm.port}</code>。
+        `) : `
+          <span style="color: var(--warning);">⚠️ ${isLinuxPlatform() ? uiText('Ubuntu') : 'Web'}${uiText('版不支持本地代理抓包和系统代理注入')}</span>
         `}
+      </div>
+      ` : !isWindowsPlatform() ? `
+      <div class="rm-notice warning">
+        <span>⚠️ ${isLinuxPlatform() ? uiText('Ubuntu') : 'Web'}${uiText('版不支持本地代理抓包功能')}</span><br/>
+        <small>${uiText('仅Windows桌面版支持启动本地代理服务器、抓取HTTP/HTTPS流量、注入系统代理')}</small>
       </div>
       ` : ""}
 
@@ -3867,7 +3905,6 @@ function renderRouteManager() {
   const tabs = [
     { id: "table", title: "路由表", icon: "📋" },
     { id: "interfaces", title: "网卡信息", icon: "🌐" },
-    { id: "trace", title: "路径追踪", icon: "🔍" },
     { id: "edit", title: "路由编辑", icon: "✏️" },
     { id: "proxyMonitor", title: "代理监测", icon: "🛡️" },
     { id: "logs", title: "操作日志", icon: "📝" }
@@ -3880,7 +3917,7 @@ function renderRouteManager() {
           ${suiteIcon("routeManager")}
           网络路由管理
         </h1>
-        <p class="suite-desc">查询、编辑和管理 Windows 系统路由表</p>
+        <p class="suite-desc">查询、编辑和管理系统路由表</p>
       </div>
 
       <div class="rm-tabs">
@@ -3898,7 +3935,6 @@ function renderRouteManager() {
       <div class="rm-content">
         ${rm.activeTab === 'table' ? renderRouteTable() : ''}
         ${rm.activeTab === 'interfaces' ? renderInterfacesList() : ''}
-        ${rm.activeTab === 'trace' ? renderTraceRoute() : ''}
         ${rm.activeTab === 'edit' ? renderRouteEditor() : ''}
         ${rm.activeTab === 'proxyMonitor' ? renderRouteProxyMonitor() : ''}
         ${rm.activeTab === 'logs' ? renderOperationLogs() : ''}
@@ -4751,9 +4787,6 @@ function renderRouteDetail(route) {
         </div>
 
         <div class="detail-actions">
-          <button class="suite-chip sm" data-route-action="traceToGateway" data-gateway="${route.gateway}">
-            追踪到此网关
-          </button>
           <button class="suite-chip sm" data-route-action="editThisRoute">编辑此路由</button>
         </div>
       </div>
@@ -8571,7 +8604,12 @@ document.querySelector("#homeView")?.addEventListener("click", (event) => {
 els.testtoolsApp?.addEventListener("click", async (event) => {
   const toolButton = event.target.closest("[data-test-tool]");
   if (toolButton) {
-    state.testTools.active = toolButton.dataset.testTool || "dashboard";
+    const toolId = toolButton.dataset.testTool || "dashboard";
+    if (!isWindowsPlatform() && toolId === "requestMonitor") {
+      showToast(isLinuxPlatform() ? "Ubuntu版不支持请求监控功能" : "Web版不支持请求监控功能", "warning");
+      return;
+    }
+    state.testTools.active = toolId;
     renderTestTools();
     return;
   }
@@ -9387,15 +9425,6 @@ async function handleRouteManagerAction(action, event) {
       await loadInterfaces();
       break;
 
-    case 'startTrace':
-      await startTraceRoute();
-      break;
-
-    case 'clearTrace':
-      rm.traceResult = [];
-      renderTestTools();
-      break;
-
     case 'checkAdmin':
       await checkAdminStatus();
       break;
@@ -9422,15 +9451,6 @@ async function handleRouteManagerAction(action, event) {
     case 'closeDetail':
       rm.selectedRoute = null;
       renderTestTools();
-      break;
-
-    case 'traceToGateway':
-      const gateway = event.target?.dataset?.gateway;
-      if (gateway) {
-        rm.traceTarget = gateway;
-        rm.activeTab = 'trace';
-        await startTraceRoute();
-      }
       break;
 
     case 'editThisRoute':
@@ -9599,7 +9619,7 @@ async function loadRouteTable() {
       alert(uiError('加载路由表失败', result.error));
       rm.routes = [];
     } else {
-      rm.routes = Array.isArray(result) ? result : [];
+      rm.routes = Array.isArray(result) ? result : (Array.isArray(result.routes) ? result.routes : []);
     }
   } catch (error) {
     console.error('加载路由表失败:', error);
@@ -9625,7 +9645,7 @@ async function loadInterfaces() {
       alert(uiError('加载网卡信息失败', result.error));
       rm.interfaces = [];
     } else {
-      rm.interfaces = Array.isArray(result) ? result : [];
+      rm.interfaces = Array.isArray(result) ? result : (Array.isArray(result.interfaces) ? result.interfaces : []);
     }
   } catch (error) {
     console.error('加载网卡信息失败:', error);

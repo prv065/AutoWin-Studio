@@ -6,6 +6,12 @@ const path = require("path");
 const execAsync = promisify(exec);
 const LOG_FILE = path.join(process.env.APPDATA || process.env.HOME, "autowin-studio", "route-operations.log");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 function ensureLogDir() {
   const dir = path.dirname(LOG_FILE);
   if (!fs.existsSync(dir)) {
@@ -22,18 +28,12 @@ async function execCommand(cmd, timeout = 10000) {
       windowsHide: true
     });
     
-    let output = buffer.toString('utf8');
-    
-    if (/\ufffd/.test(output.substring(0, 500))) {
-      try {
-        const gbkDecoder = new TextDecoder('gbk');
-        output = gbkDecoder.decode(buffer);
-      } catch (e) {
-        output = buffer.toString('utf8');
-      }
+    const isWin = process.platform === 'win32';
+    const encodings = isWin ? ['gbk', 'gb18030', 'utf-8'] : ['utf-8'];
+    for (const enc of encodings) {
+      try { return new TextDecoder(enc, { fatal: true }).decode(buffer); } catch {}
     }
-    
-    return output;
+    return buffer.toString(isWin ? 'gbk' : 'utf8');
   } catch (error) {
     throw error;
   }
@@ -42,7 +42,7 @@ async function execCommand(cmd, timeout = 10000) {
 function logOperation(operation, details) {
   try {
     ensureLogDir();
-    const timestamp = new Date().toISOString();
+    const timestamp = toLocalISOString();
     const logEntry = {
       timestamp,
       operation,
@@ -647,7 +647,7 @@ async function getFullProxyReport() {
     ]);
 
     const report = {
-      timestamp: new Date().toISOString(),
+      timestamp: toLocalISOString(),
       summary: {
         hasProxy: false,
         proxyType: [],

@@ -1020,48 +1020,6 @@
   font-size: 12px;
 }
 
-.nt-regex-grid {
-  display: grid;
-  grid-template-columns: minmax(480px, 1fr) 280px;
-  gap: 16px;
-  align-items: start;
-}
-
-.nt-regex-card {
-  min-height: 0;
-  overflow-y: auto;
-  max-height: calc(100vh - 280px);
-}
-
-.nt-regex-expression-row {
-  display: grid;
-  grid-template-columns: auto minmax(260px, 1fr) 78px;
-  gap: 8px;
-  align-items: center;
-}
-
-.nt-regex-slash {
-  color: var(--nt-text);
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.nt-regex-flag-input {
-  text-align: center;
-}
-
-.nt-regex-flags {
-  align-items: center;
-}
-
-.nt-regex-flags .nt-chip {
-  width: 34px;
-  height: 30px;
-  min-height: 30px;
-  flex: 0 0 auto;
-  padding: 0;
-}
-
 .nt-textarea {
   min-height: 116px;
   padding: 12px;
@@ -1069,27 +1027,10 @@
   resize: vertical;
 }
 
-.nt-regex-output {
-  min-height: 150px;
-  overflow: auto;
-  padding: 14px;
-  border: 1px solid var(--nt-line);
-  border-radius: 7px;
-  background: var(--nt-code-bg);
-  color: var(--nt-code-text);
-  white-space: pre-wrap;
-}
-
 .nt-config-output {
   background: var(--nt-code-bg);
   color: var(--nt-code-text);
   font-family: "Cascadia Code", Consolas, monospace;
-}
-
-.nt-regex-output mark {
-  border-radius: 4px;
-  background: rgba(39, 214, 193, 0.32);
-  color: var(--nt-text);
 }
 
 .nt-config-output {
@@ -1129,8 +1070,7 @@
     display: none;
   }
 
-  .nt-dashboard-grid,
-  .nt-regex-grid {
+  .nt-dashboard-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1233,6 +1173,7 @@
 .whois-dns-tag { display: inline-block; padding: 4px 12px; font-size: 12.5px; border-radius: 6px; background: rgba(79,156,255,.07); border: 1px solid rgba(79,156,255,.15); color: var(--primary); font-family: var(--nt-mono, "SF Mono", Consolas, monospace); white-space: nowrap; }
 .whois-status-tag { display: inline-block; padding: 3px 11px; font-size: 11.5px; border-radius: 5px; font-weight: 500; letter-spacing: .2px; white-space: nowrap; }
 .whois-status-ok { background: rgba(34,197,94,.08); color: #15803d; border: 1px solid rgba(34,197,94,.15); }
+.whois-status-warn { background: rgba(234,179,8,.08); color: #a16207; border: 1px solid rgba(234,179,8,.15); }
 .whois-status-danger { background: rgba(239,68,68,.08); color: #b91c1c; border: 1px solid rgba(239,68,68,.15); }
 
 /* ─── IP知识库 标签页 ─── */
@@ -1368,4 +1309,5 @@
 [data-theme="dark"] .whois-private { background: rgba(245,158,11,.15); color: #f5b041; border-color: rgba(245,158,11,.25); }
 [data-theme="dark"] .whois-dns-tag { background: rgba(79,156,255,.1); border-color: rgba(79,156,255,.2); color: #6eb3ff; }
 [data-theme="dark"] .whois-status-ok { background: rgba(34,197,94,.10); color: #4ade80; border-color: rgba(34,197,94,.18); }
+[data-theme="dark"] .whois-status-warn { background: rgba(234,179,8,.10); color: #facc15; border-color: rgba(234,179,8,.18); }
 [data-theme="dark"] .whois-status-danger { background: rgba(239,68,68,.12); color: #f87171; border-color: rgba(239,68,68,.2); }

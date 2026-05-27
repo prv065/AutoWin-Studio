@@ -9,6 +9,12 @@ const { maskLicenseKey, normalizeLicenseKey, verifyLicenseKey } = require("../sh
 const { decryptFile } = require("../shared/configDecryptor");
 const { registerNetToolsHandlers } = require("./nettools");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 const DEV_ROOT = path.resolve(__dirname, "..", "..");
 const APP_ID = "com.autowin.studio";
 const DEFAULT_SETTINGS = {
@@ -198,7 +204,10 @@ function mainLog(message, fields = {}) {
     const extras = Object.entries(fields)
       .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
       .join(" ");
-    const line = `[${new Date().toISOString()}] ${message}${extras ? ` ${extras}` : ""}\n`;
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const localTs = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const line = `[${localTs}] ${message}${extras ? ` ${extras}` : ""}\n`;
     fs.appendFileSync(logFile("main.log"), line, "utf8");
     mainWindow?.webContents.send("logs:updated");
   } catch {
@@ -389,7 +398,7 @@ function activateLicense(key) {
   settings.license = {
     activated: true,
     key: normalized,
-    activatedAt: settings.license?.activatedAt || new Date().toISOString(),
+    activatedAt: settings.license?.activatedAt || toLocalISOString(),
     plan: verification.plan || "",
     expiresAt: verification.expiresAt || ""
   };
@@ -1185,7 +1194,7 @@ ipcMain.handle("logs:clear", async () => {
 ipcMain.handle("logs:export", async () => {
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
     title: "导出 AutoWin Studio 诊断日志",
-    defaultPath: `autowin-diagnostics-${new Date().toISOString().slice(0, 10)}.txt`,
+    defaultPath: `autowin-diagnostics-${toLocalISOString().slice(0, 10)}.txt`,
     filters: [{ name: "Text", extensions: ["txt"] }]
   });
   if (canceled || !filePath) return { ok: false, canceled: true };
@@ -1193,7 +1202,7 @@ ipcMain.handle("logs:export", async () => {
   const runtime = (function () { try { return fs.readFileSync(logFile("runtime.log"), "utf8"); } catch { return ""; } })();
   const combined = [
     "=== AutoWin Studio Diagnostics ===",
-    "Time: " + new Date().toISOString(),
+    "Time: " + toLocalISOString(),
     "App version: " + app.getVersion(),
     "User data: " + app.getPath("userData"),
     "Resources: " + process.resourcesPath,

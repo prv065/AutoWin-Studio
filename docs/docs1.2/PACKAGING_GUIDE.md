@@ -58,7 +58,7 @@ AutoWin Studio 项目根目录
 ```
 用户选择 "v1.2 (增强版)"
      ↓
-VersionManager 加载 src/v1.2/version-config.json
+VersionManager 加载 versions/v1.2.json
      ↓
 读取公共代码: src/common/**/*
      ↓
@@ -85,7 +85,7 @@ VersionManager 加载 src/v1.2/version-config.json
 | **express 依赖** | ❌ 不适用 | ❌ 不适用 | ✅ 必需（可自动安装） | WHOIS代理需要 |
 | **Python 运行时** | ⚪ 可选 | ⚪ 可选（可自动安装） | ❌ 不适用 | - |
 | **src/v1.2 目录完整性** | ✅ v1.2必需 | ✅ v1.2必需 | ✅ v1.2必需 | **🆕 新增检查项** |
-| **version-config.json** | ✅ v1.2必需 | ✅ v1.2必需 | ✅ v1.2必需 | **🆕 新增检查项** |
+| **versions/v1.2.json 配置文件** | ✅ v1.2必需 | ✅ v1.2必需 | ✅ v1.2必需 | **🆕 新增检查项（核心配置）** |
 
 ### 各平台支持矩阵
 
@@ -105,9 +105,9 @@ VersionManager 加载 src/v1.2/version-config.json
 2. 自动执行环境检测
    ├─ 检测 Node.js、npm、Git 版本
    ├─ 检测 electron-builder 等依赖
-   ├─ 🆕 检测 src/v1.2 目录完整性
-   ├─ 🆕 读取 version-config.json
-   └─ 显示检测结果面板
+   ├─ 🆕 检测 src/v1.2/ 目录完整性
+├─ 🆕 读取 versions/v1.2.json 版本配置文件
+└─ 显示检测结果面板
 
 3. 选择目标版本（🆕 新步骤）
    ├─ ● v1.1 (稳定版) Stable
@@ -172,7 +172,7 @@ VersionManager 加载 src/v1.2/version-config.json
 
 > **注意**：Node.js 和 npm 无法通过工具自动安装，需用户手动安装。Windows 用户访问 [nodejs.org](https://nodejs.org)，Linux 用户使用包管理器或 nvm。
 >
-> **v1.2 特殊注意**：如果选择打包 v1.2 版本，工具会额外检查 `src/v1.2/` 目录是否存在且包含必要的文件。如果缺失，会提示错误并建议先完成 v1.2 的开发工作。
+> **v1.2 特殊注意**：如果选择打包 v1.2 版本，工具会额外检查 `versions/v1.2.json` 配置文件是否存在且格式正确，以及 `src/v1.2/` 目录是否包含必要的源码文件。如果缺失，会提示错误并建议先完成 v1.2 的开发工作。
 
 ### 手动环境检查命令
 
@@ -188,9 +188,9 @@ git --version
 ls node_modules/electron-builder/package.json && echo "electron-builder OK"
 ls node_modules/express/package.json && echo "express OK"
 
-# 🆕 v1.2 特殊检查：验证版本目录
-test -d src/v1.2 && test -f src/v1.2/version-config.json && echo "v1.2 source OK"
-test -d src/v1.1 && test -f src/v1.1/version-config.json && echo "v1.1 source OK"
+# 🆕 v1.2 特殊检查：验证版本配置文件
+test -f versions/v1.2.json && echo "v1.2 version config OK"
+test -f versions/v1.1.json && echo "v1.1 version config OK"
 
 # 检查系统工具（Linux）
 which dpkg-deb && echo "dpkg-deb OK"
@@ -514,15 +514,15 @@ npm run packager:cli -- \
 ```
 1. 版本选择与校验
    ├─ 读取 --target-version 参数或 GUI 选择
-   ├─ 校验 src/{version}/ 目录存在性
-   └─ 加载 version-config.json
+   ├─ 校验 versions/{version}.json 配置文件存在性
+   └─ 加载版本配置（包含sourceDir、features等信息）
 
 2. 公共代码准备
    └─ 复制 src/common/* 到临时构建目录
 
 3. 版本特定代码合并
-   ├─ 读取 src/{version}/**/*
-   ├─ 合并到临时构建目录（覆盖公共代码中的同名文件）
+   ├─ 读取版本配置中的 sourceDir（如 src/v1.2）
+   ├─ 合并 sourceDir/**/* 到临时构建目录（覆盖公共代码中的同名文件）
    └─ 生成最终的构建源码树
 
 4. 环境检测（同 v1.1）
@@ -593,36 +593,46 @@ release/web/
    - ❌ 版本特定文件夹不得包含影响整体架构的配置文件
    - ❌ 不得硬编码版本号在公共代码中
 
-#### version-config.json 格式
+#### 版本配置文件格式（versions/v1.2.json）
+
+> **⚠️ 重要**：版本配置文件位于 `versions/` 目录，而非 `src/v1.2/` 目录！
 
 ```json
 {
   "version": "1.2.0",
-  "codeName": "Network Insight",
-  "status": "beta",
+  "codeName": "NetTools Enhanced",
   "releaseDate": "2026-05-18",
-  "description": "增强版网络工具箱",
+  "status": "stable",
+  "sourceDir": "src/v1.2",
+  "description": "AutoWin Studio v1.2 - 网络工具箱增强版",
   "features": [
-    {
-      "id": "NET-SPEED-001",
-      "name": "智能测速引擎",
-      "priority": "P0",
-      "description": "多节点并行带宽测试"
-    },
-    {
-      "id": "NET-DIAG-001",
-      "name": "网络健康诊断",
-      "priority": "P0",
-      "description": "8站批量连通性检测+评分"
-    }
+    "nettools:basic",
+    "nettools:speedtest-engine",
+    "nettools:diagnosis",
+    "nettools:whois"
   ],
-  "newFeaturesInVersion": ["NET-SPEED-001", "NET-DIAG-001", "NET-WHOIS-001", "NET-IP-KB-001"],
   "dependencies": {
-    "common": ["src/common/utils", "src/common/components"],
-    "specific": ["src/v1.2/nettools/speedtest-engine.js", "src/v1.2/nettools/diagnosis.js"]
+    "common": ["core", "utils", "components", "data"],
+    "inheritsFrom": "v1.1"
+  },
+  "buildConfig": {
+    "productName": "AutoWin Studio v1.2",
+    "appId": "com.autowin.studio.v12",
+    "outputSubdir": "v1.2"
   }
 }
 ```
+
+**关键字段说明：**
+| 字段 | 必需 | 说明 |
+|------|:----:|------|
+| `version` | ✅ | 版本号（如 1.2.0） |
+| `sourceDir` | ✅ | **源码目录路径**（如 src/v1.2） |
+| `features` | ✅ | 功能标识列表（用于版本对比） |
+| `codeName` | ❌ | 版本代号 |
+| `status` | ❌ | 版本状态（stable/beta/legacy） |
+| `buildConfig` | ❌ | 构建配置覆盖（productName/appId/outputSubdir） |
+| `dependencies` | ❌ | 依赖声明（common公共依赖/inheritsFrom继承自哪个版本） |
 
 ### Python 运行时
 - 首次打包会自动下载 Python 运行时
@@ -644,29 +654,102 @@ release/web/
 
 ---
 
+## 五点五、授权与许可证管理
+
+> **密钥生成的唯一权威文档** — 所有平台（Windows/Ubuntu/Web）的激活、密钥生成和许可证管理均在此处说明。
+
+### 激活策略对比
+
+| 特性 | Windows/Ubuntu 桌面版 | Web 服务端版 |
+|------|---------------------|-------------|
+| **激活范围** | 本机单机激活 | 服务端全局激活（一次激活，全员可用） |
+| **存储位置** | 应用本地 `settings.json` | `/var/lib/autowin-server/settings.json` |
+| **Token 机制** | 本地验证 | Token 保存在服务端 + 浏览器 Cookie |
+| **新设备/浏览器** | 需重新激活 | 如 Cookie 不匹配需重新激活 |
+| **到期检查** | 启动时 + 定期检查 | 每次请求 + 定期检查 |
+
+### 密钥生成
+
+在**代码开发环境**中执行以下命令生成许可证密钥：
+
+```bash
+# 一年有效期
+npm run license:generate -- --plan PRO --days 365
+
+# 指定到期日
+npm run license:generate -- --plan PRO --expires 2027-12-31
+
+# 永久授权
+npm run license:generate -- --plan PRO --permanent
+```
+
+**生产环境建议固定签名密钥：**
+```bash
+export AUTOWIN_LICENSE_SECRET="your-production-secret"
+```
+
+> ⚠️ **安全提醒**：`AUTOWIN_LICENSE_SECRET` 是签名私钥，必须妥善保管，泄露后可被用于伪造许可证。
+
+### 许可证类型
+
+| 类型 | 示例参数 | 到期显示 |
+|------|----------|----------|
+| PRO（限时） | `--days 365` | 剩余天数倒计时 |
+| PRO（指定日期） | `--expires 2027-12-31` | 具体到期日期 |
+| PRO（永久） | `--permanent` | 显示"永久" |
+
+### 开发测试快速密钥
+
+```
+AUTOWIN-STUDIO-PRO-2026
+```
+
+> 此密钥仅用于开发测试环境，**禁止在生产环境中使用或分发**。
+
+### 打包时的许可证处理
+
+打包工具不会自动嵌入许可证密钥。许可证由用户在**首次使用时手动激活**：
+
+| 平台 | 激活入口 | 密钥输入位置 |
+|:-----:|:--------:|:-----------:|
+| Windows 桌面版 | 首次启动弹窗 / 设置页面 | 本机输入 |
+| Ubuntu 桌面版 | 首次启动弹窗 / 设置页面 | 本机输入 |
+| Web 服务端版 | 浏览器访问 `http://<server-ip>:8680` | 管理员输入（全局生效） |
+
+> **Web 版特别说明**：Web 版激活请联系管理员获取许可证密钥。
+
+---
+
 ## 六、常用命令速查表
 
 | 命令 | 说明 | v1.2变化 |
 |------|------|:--------:|
 | `npm run packagerGUI` | **⭐⭐ 可视化打包 v2（推荐）** — 含双版本选择+环境检测 | **🔄 升级到v2** |
 | `npm run packager` | 交互式命令行打包 | - |
-| `npm run packager:cli` | 参数式命令行打包 | **🆕 支持--target-version** |
-| `npm run dist` | 默认打包（参数式，默认v1.2） | **默认版本变更为v1.2** |
+| `npm run packager:cli` | 参数式命令行打包 | **🆕 支持--target-version参数** |
+| `npm run dist` | 默认打包（使用versions/current-version.json指定的版本） | - |
 | `npm run dist:skip-python` | 跳过 Python 的快速打包 | - |
 | `npm run dist:interactive` | 交互式打包别名 | - |
-| `npm run dist:v11` | **🆕 打包 v1.1 稳定版** | **新增** |
-| `npm run dist:v12` | **🆕 打包 v1.2 增强版** | **新增** |
+| `npm run dist:web` | 打包 Web Server 版（tar.gz） | - |
 | `npm run pack` | 仅打包目录（不生成安装包） | - |
 | `npm run runtime:prepare` | 仅准备运行时 | - |
 
-### 🆕 v1.2 专用命令
+### 🆕 v1.2 版本切换方式
+
+> **重要**：v1.2 不使用独立的 npm script（如 dist:v12），而是通过 **--target-version 参数** 或 **版本配置文件** 来切换版本。
 
 ```bash
-# 快速打包 v1.2 增强版（最常用）
-npm run dist:v12
+# 方式一：通过命令行参数指定版本（推荐）
+npm run packager:cli -- --target-version v1.2
+npm run packager:cli -- --target-version v1.1
 
-# 快速打包 v1.1 稳定版（向后兼容）
-npm run dist:v11
+# 方式二：修改当前版本配置文件
+# 编辑 versions/current-version.json，将 "current" 字段改为目标版本
+# 然后直接运行 npm run dist（自动使用当前版本配置）
+
+# 方式三：通过 GUI 界面选择版本
+npm run packagerGUI
+# 在界面左侧的版本选择面板中点击 v1.1 或 v1.2
 
 # 查看版本差异
 node build/VersionManager.js diff v1.1 v1.2
@@ -703,32 +786,45 @@ node build/VersionManager.js list
 
 ### 🆕 v1.2 特殊故障排除
 
-#### 问题1: 版本目录不存在
+#### 问题1: 版本配置文件不存在
 
-**错误信息**: `Error: Version directory not found: src/v1.2`
+**错误信息**: `Error: Version config not found: versions/v1.2.json`
 
 **解决方案**:
 ```bash
 # 检查是否存在
-ls -la src/v1.2/
+ls -la versions/v1.2.json
 
-# 如果不存在，说明v1.2开发尚未完成
-# 请先完成v1.2的开发工作，或改用v1.1打包：
-npm run dist:v11
+# 如果不存在，说明v1.2版本配置尚未创建
+# 请检查 versions/ 目录下的可用版本：
+node build/VersionManager.js list
 ```
 
-#### 问题2: version-config.json 缺失或格式错误
+#### 问题2: 版本配置文件格式错误
 
-**错误信息**: `Error: Invalid version config: src/v1.2/version-config.json`
+**错误信息**: `Error: Invalid version config: missing or invalid 'version' field`
 
 **解决方案**:
 ```bash
 # 检查JSON格式是否正确
-cat src/v1.2/version-config.json | python3 -m json.tool
+cat versions/v1.2.json | python3 -m json.tool
 
-# 如果文件不存在，从模板创建
-cp src/v1.1/version-config.json src/v1.2/version-config.json
-# 然后编辑更新版本信息
+# 确保包含必需字段：version, sourceDir, features
+# 参考"版本配置文件格式"章节的示例
+```
+
+#### 问题3: 源码目录不存在
+
+**错误信息**: `Error: Source directory does not exist: src/v1.2`
+
+**解决方案**:
+```bash
+# 检查源码目录是否存在
+ls -la src/v1.2/
+
+# 如果不存在，说明v1.2开发尚未完成
+# 请先完成v1.2的开发工作，或改用v1.1打包：
+npm run packager:cli -- --target-version v1.1
 ```
 
 #### 问题3: 代码合并冲突
@@ -773,17 +869,12 @@ v1.2 日志会额外显示：
    └─ 将通用逻辑提取到 src/common/
 
 2. 测试完成后
-   └─ 更新 src/v1.2/version-config.json
-   └─ 使用 npm run dist:v12 打包测试
+   └─ 更新 versions/v1.2.json 版本配置文件
+   └─ 使用 npm run packager:cli -- --target-version v1.2 打包测试
 
 3. 发布正式版时
-   └─ 将稳定的v1.2代码复制到 src/v1.1/
-   └─ 更新 src/v1.1/version-config.json
-   └─ 使用 npm run dist:v11 打包生产版本
-
-4. 同时维护两个版本
-   └─ 使用 packagerGUI v2 分别打包
-   └─ 在界面上直观对比两个版本的差异
+   └─ 更新 versions/current-version.json 指向稳定版本
+   └─ 使用 npm run packagerGUI 进行正式打包
 ```
 
 ### 版本发布清单

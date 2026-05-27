@@ -7,6 +7,7 @@
   "license": "MIT",
   "scripts": {
     "dev": "electron .",
+    "dev:web": "node scripts/dev-web.js",
     "start": "electron .",
     "packagerGUI": "node build/launch-packager-gui.js",
     "packager": "node build/package-interactive.js",
@@ -64,7 +65,9 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "${productName}-${version}-${arch}-setup.${ext}"
+      "artifactName": "${productName}-${version}-${arch}-setup.${ext}",
+      "include": "build/installer.nsh",
+      "deleteAppDataOnUninstall": false
     },
     "portable": {
       "artifactName": "${productName}-${version}-${arch}-portable.${ext}",
@@ -77,6 +80,19 @@
         "AppImage",
         "deb"
       ]
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0",
+        "libsecret-1-0"
+      ],
+      "afterInstall": "build/debian/postinst"
     }
   },
   "productName": "AutoWin Studio"

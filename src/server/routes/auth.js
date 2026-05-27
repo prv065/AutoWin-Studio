@@ -4,6 +4,12 @@ const os = require("node:os");
 const path = require("node:path");
 const { verifyLicenseKey, maskLicenseKey, normalizeLicenseKey } = require("../../shared/license");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 const TOKEN_FILE = "auth-token.json";
 
 function getMachineId() {
@@ -96,7 +102,7 @@ function createAuthRouter({ dataDir, loadSettings, saveSettings, log }) {
       const day = Number(rawExpires.slice(6, 8));
       const expDate = new Date(Date.UTC(year, month - 1, day, 23, 59, 59));
       if (!Number.isNaN(expDate.getTime())) {
-        expiresAt = expDate.toISOString();
+        expiresAt = toLocalISOString(expDate);
         const now = Date.now();
         const diffMs = expDate.getTime() - now;
         daysRemaining = Math.max(0, Math.ceil(diffMs / 86400000));
@@ -140,7 +146,7 @@ function createAuthRouter({ dataDir, loadSettings, saveSettings, log }) {
       return res.json({ ok: false, message: "许可证无效" });
     }
 
-    const now = new Date().toISOString();
+    const now = toLocalISOString();
     const settings = loadSettings();
     settings.license = {
       activated: true,

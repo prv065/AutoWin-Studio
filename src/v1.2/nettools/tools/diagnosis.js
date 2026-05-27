@@ -1,6 +1,12 @@
 const http = require("node:http");
 const https = require("node:https");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 const DIAGNOSIS_TARGETS = [
   { id: 1, name: "百度", url: "https://www.baidu.com", icon: "🔍", category: "搜索引擎" },
   { id: 2, name: "淘宝", url: "https://www.taobao.com", icon: "🛒", category: "电商平台" },
@@ -37,7 +43,7 @@ class NetworkDiagnosisEngine {
 
       const diagnosisResult = {
         diagnosisId,
-        timestamp: new Date().toISOString(),
+        timestamp: toLocalISOString(),
         duration: (Date.now() - startTime) / 1000,
         totalSites: DIAGNOSIS_TARGETS.length,
         results,
@@ -94,7 +100,7 @@ class NetworkDiagnosisEngine {
     const startTime = Date.now();
 
     try {
-      const response = await this httpRequest(target.url, {
+      const response = await this.httpRequest(target.url, {
         method: target.url.includes("baidu") ? "GET" : "HEAD",
         timeout: this.options.timeout
       });
@@ -111,7 +117,7 @@ class NetworkDiagnosisEngine {
         latencyMs: latency,
         statusCode: response.statusCode,
         errorMessage: response.ok ? null : `HTTP ${response.statusCode}`,
-        timestamp: new Date().toISOString()
+        timestamp: toLocalISOString()
       };
     } catch (error) {
       if (attempt < this.options.retryCount) {
@@ -130,7 +136,7 @@ class NetworkDiagnosisEngine {
         latencyMs: latency > this.options.timeout ? null : latency,
         statusCode: null,
         errorMessage: error.message || "连接失败",
-        timestamp: new Date().toISOString()
+        timestamp: toLocalISOString()
       };
     }
   }

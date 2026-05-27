@@ -8,6 +8,12 @@ const fs = require("node:fs");
 const { spawn, spawnSync } = require("node:child_process");
 const path = require("node:path");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 let whoisEngine = null;
 try { const { WHOISEngine } = require(path.join(__dirname, "..", "v1.2", "nettools", "tools", "whois")); whoisEngine = new WHOISEngine(); } catch (_) {}
 
@@ -438,14 +444,16 @@ function parseTraceroute(output) {
       if (!hopMatch) return null;
       const hop = Number.parseInt(hopMatch[1], 10);
       const body = hopMatch[2];
-      const rtts = [...body.matchAll(/<?\s*(\d+(?:\.\d+)?)\s*ms/gi)].map((match) => Number.parseFloat(match[1]));
+      const rtts = [...body.matchAll(/<\s*(\d+)\s*(?:ms|毫秒)|\b(\d+)\s*(?:ms|毫秒)/gi)].map((m) => Number.parseInt(m[1] || m[2])).filter((n) => !isNaN(n));
       const ips = [...body.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map((match) => match[0]);
       const ip = ips[ips.length - 1] || "";
       const timeout = body.includes("*") && !ip;
+      let hostText = body.replace(/\s+/g, " ").trim();
+      if (ip && hostText.includes(ip)) { hostText = hostText.substring(0, hostText.indexOf(ip)).trim() || ip; }
       return {
         hop,
         ip: ip || "*",
-        host: ip || (timeout ? "Request timed out" : body.replace(/\s+/g, " ").trim()),
+        host: timeout ? "Request timed out" : (ip || hostText),
         rtt: rtts.length ? Math.round(rtts.reduce((sum, value) => sum + value, 0) / rtts.length) : null,
         samples: rtts,
         status: timeout ? "timeout" : "ok",
@@ -480,22 +488,25 @@ async function traceRoute(_event, payload = {}) {
   }
 
   return new Promise((resolve) => {
-    const child = spawn(command, args, { windowsHide: true, env: { ...process.env, LANG: "C", LC_ALL: "C" } });
-    let output = "";
+    const child = spawn(command, args, { windowsHide: true, env: isWindows ? {} : { ...process.env, LANG: "C", LC_ALL: "C" } });
+    const chunks = [];
     let errorOutput = "";
     const timer = setTimeout(() => child.kill(), 65000);
-    child.stdout.on("data", (chunk) => {
-      output += chunk.toString("utf8");
-    });
-    child.stderr.on("data", (chunk) => {
-      errorOutput += chunk.toString("utf8");
-    });
+    child.stdout.on("data", (chunk) => { chunks.push(chunk); });
+    child.stderr.on("data", (chunk) => { errorOutput += chunk.toString("utf8"); });
     child.on("error", (error) => {
       clearTimeout(timer);
-      resolve({ ok: false, target, hops: [], raw: output, message: error.message });
+      resolve({ ok: false, target, hops: [], raw: "", message: error.message });
     });
     child.on("close", (code) => {
       clearTimeout(timer);
+      const rawBuf = Buffer.concat(chunks);
+      const encodings = isWindows ? ["gbk", "gb18030", "utf-8"] : ["utf-8"];
+      let output = "";
+      for (const enc of encodings) {
+        try { output = new TextDecoder(enc, { fatal: true }).decode(rawBuf); break; } catch {}
+      }
+      if (!output) output = rawBuf.toString(isWindows ? "gbk" : "utf8");
       const hops = parseTraceroute(output);
       resolve({
         ok: code === 0 || hops.length > 0,
@@ -526,10 +537,10 @@ function pingDevice(ip) {
   if (!command) return { online: false, latency: null };
   const args = isWindows ? ["-n", "1", "-w", "800", ip] : ["-c", "1", "-W", "1", ip];
   const result = spawnSync(command, args, {
-    encoding: "utf8",
+    encoding: isWindows ? "gbk" : "utf8",
     windowsHide: true,
     timeout: 1600,
-    env: { ...process.env, LANG: "C", LC_ALL: "C" }
+    env: isWindows ? {} : { ...process.env, LANG: "C", LC_ALL: "C" }
   });
   const output = `${result.stdout || ""}\n${result.stderr || ""}`;
   const match = output.match(/(?:=|<)\s*(\d+(?:\.\d+)?)\s*ms/i);
@@ -1199,7 +1210,7 @@ async function runSpeedTest() {
     downloadedBytes: download?.bytes || 0,
     uploadedBytes: upload?.bytes || 0,
     durationMs: Date.now() - startedAt,
-    sampledAt: new Date().toISOString(),
+    sampledAt: toLocalISOString(),
     source: `IP: ${ipInfo.source}; 下载: speedtest.cn CDN; 上传: HTTPS upload endpoint`,
     message: messages.join("；")
   };
@@ -1300,7 +1311,7 @@ async function getWeather() {
       windSpeed: current.wind_speed_10m,
       weatherCode: current.weather_code,
       summary: weatherText(current.weather_code),
-      updatedAt: current.time || new Date().toISOString()
+      updatedAt: current.time || toLocalISOString()
     };
   } catch (error) {
     return {
@@ -1381,7 +1392,7 @@ function registerNetToolsHandlers({ ipcMain, shell, getMainWindow }) {
         const avgLatency = validLatencies.reduce((s, r) => s + r.latencyMs, 0) / validLatencies.length;
         if (avgLatency > 200) issues.push(`平均延迟偏高 (${avgLatency.toFixed(0)}ms)，可能存在网络拥堵`);
       }
-      return { ok: true, score, results: mapped, issues, sampledAt: new Date().toISOString() };
+      return { ok: true, score, results: mapped, issues, sampledAt: toLocalISOString() };
     } catch (error) {
       return { ok: false, score: 0, message: error.message };
     }

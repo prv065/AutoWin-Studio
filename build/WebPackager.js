@@ -50,6 +50,7 @@ class WebPackager {
     this.copyDir(path.join(this.rootDir, "src", "renderer"), path.join(stagingDir, "src", "renderer"));
     this.copyDir(path.join(this.rootDir, "src", "shared"), path.join(stagingDir, "src", "shared"));
     this.copyFile(path.join(this.rootDir, "src", "main", "nettools.js"), path.join(stagingDir, "src", "main", "nettools.js"));
+    this.copyDir(path.join(this.rootDir, "src", "v1.2"), path.join(stagingDir, "src", "v1.2"));
     this.copyDir(path.join(this.rootDir, "deploy"), path.join(stagingDir, "deploy"));
 
     const faviconCandidates = [

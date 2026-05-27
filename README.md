@@ -1,4 +1,4 @@
-﻿# AutoWin Studio
+# AutoWin Studio
 
 <p align="center">
   <strong>桌面自动化测试 · 网络诊断 · 运维排障 · 一体化工具平台</strong>
@@ -142,8 +142,26 @@ npm install
 python -m pip install -r requirements.txt
 
 # 4. 启动开发模式
-npm run dev
+npm run dev                  # Windows 桌面版 (Electron)
+npm run dev:web              # Web 服务端 (模拟 Ubuntu 环境)
 ```
+
+### Web 开发模式说明
+
+`npm run dev:web` 会启动一个本地 Web 服务器，模拟 Ubuntu 部署环境：
+
+**特性：**
+- 🌐 自动在 `http://localhost:8680` 启动服务
+- 📁 使用 `.dev-data/` 目录存储数据（不会影响正式部署）
+- 🐧 模拟 Linux/Web 平台行为（请求监控等功能自动禁用）
+- 🚀 自动打开浏览器访问
+- 💾 开发数据独立存储，可随时删除 `.dev-data/` 重置
+
+**使用场景：**
+- 前端 UI 开发调试
+- API 接口测试
+- Ubuntu/Web 版功能验证
+- 路由管理、网络工具等后端功能测试
 
 ### 可用命令
 
@@ -162,7 +180,11 @@ npm run dist:web             # 构建 Web Server tar.gz
 npm run license:generate -- --plan PRO --days 365    # 一年有效期
 npm run license:generate -- --plan PRO --permanent   # 永久授权
 ```
+### 开发测试快速密钥
 
+```
+AUTOWIN-STUDIO-PRO-2026
+```
 ---
 
 ## 📖 文档导航
@@ -303,6 +325,8 @@ autowin-studio/
 │       ├── license.js      # 许可证验证
 │       ├── configDecryptor.js  # 配置解密
 │       └── helmRunner.js   # Helm 执行器
+├── scripts/                # 开发辅助脚本
+│   └── dev-web.js          # Web 开发模式启动脚本
 ├── build/                  # 构建脚本
 │   └── packager-gui.*      # 可视化打包工具
 ├── deploy/                 # 部署脚本
@@ -335,7 +359,37 @@ npm run dev:web
 
 启动 Express 服务器，默认监听 `http://localhost:8680`。
 
-浏览器访问即可进行开发和调试。
+**工作原理：**
+- 使用源码直接运行服务器（无需打包）
+- 自动注入 `__AUTOWIN_WEB_EDITION__` 标记，模拟 Ubuntu/Web 平台环境
+- 开发数据存储在 `.dev-data/` 目录（独立于正式部署数据）
+- 启动后自动打开浏览器访问
+
+**开发流程：**
+```bash
+# 1. 启动开发服务器
+npm run dev:web
+
+# 2. 在浏览器中访问 http://localhost:8680
+
+# 3. 修改前端代码后刷新页面即可看到更新
+
+# 4. 修改后端代码需要重启服务器 (Ctrl+C → npm run dev:web)
+
+# 5. 完成开发后停止服务器 (Ctrl+C)
+```
+
+**自定义配置：**
+```bash
+# 自定义端口
+set AUTOWIN_PORT=9000 && npm run dev:web
+
+# 自定义数据目录
+set AUTOWIN_DATA_DIR=./my-test-data && npm run dev:web
+
+# 重置所有开发数据
+rm -rf .dev-data/
+```
 
 ### 代码规范
 

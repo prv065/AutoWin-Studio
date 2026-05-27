@@ -386,7 +386,40 @@ class AutoWinPackager {
     }
   }
 
+  cleanOldOutput() {
+    const outputDir = path.resolve(this.root, this.output);
+    if (!fs.existsSync(outputDir)) return;
+
+    const patterns = [
+      /-portable\.exe$/i,
+      /-setup\.exe$/i,
+      /-setup\.exe\.blockmap$/i,
+      /\.AppImage$/i,
+      /\.deb$/i,
+      /-portable\.zip$/i
+    ];
+
+    let cleaned = 0;
+    for (const entry of fs.readdirSync(outputDir)) {
+      const fullPath = path.join(outputDir, entry);
+      if (!fs.statSync(fullPath).isFile()) continue;
+      if (patterns.some((p) => p.test(entry))) {
+        try {
+          fs.unlinkSync(fullPath);
+          console.log(`  Cleaned: ${entry}`);
+          cleaned++;
+        } catch (e) {
+          console.warn(`  ⚠ Cannot delete ${entry} (locked by another process): ${e.message}`);
+        }
+      }
+    }
+    if (cleaned > 0) {
+      console.log(`[AutoWinPackager] Cleaned ${cleaned} old output file(s) to avoid virus scanner lock.`);
+    }
+  }
+
   runBuilder() {
+    this.cleanOldOutput();
     const args = ["electron-builder"];
     args.push(this.platform === "linux" ? "--linux" : "--win");
     if (this.dir) args.push("--dir");

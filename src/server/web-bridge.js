@@ -173,6 +173,46 @@
     getNetToolsWeather: function () { return GET("/api/nettools/weather"); },
     openNetToolsLink: function (url) { window.open(url, "_blank"); return Promise.resolve({ ok: true }); },
 
+    // Route Manager
+    routeGetTable: function () { return GET("/api/route/table").then(function(r) { return r.ok ? r.routes : { error: r.message }; }); },
+    routeGetInterfaces: function () { return GET("/api/route/interfaces").then(function(r) { return r.ok ? r.interfaces : { error: r.message }; }); },
+    routeTraceRoute: function (targetIP) { return POST("/api/route/trace", { target: targetIP }).then(function(r) { return r.ok ? r.hops : { error: r.message }; }); },
+    routeAdd: function (params) { return POST("/api/route/add", params); },
+    routeDelete: function (params) { return POST("/api/route/delete", params); },
+    routeChange: function (params) { return POST("/api/route/change", params); },
+    routeCheckAdmin: function () { return GET("/api/route/check-admin"); },
+    routeGetLogs: function (limit) { return GET("/api/route/logs?limit=" + (limit || 100)).then(function(r) { return r.ok ? r.logs : []; }); },
+    routeResolveHostname: function (hostname) { return POST("/api/route/trace", { target: hostname }).then(function(r) { return r.ok && r.hops && r.hops.length > 0 ? r.hops[0].ip : null; }); },
+
+    // API Client
+    apiClientSendRequest: function (requestConfig) { return POST("/api/api-client/send", requestConfig); },
+
+    // Proxy Monitor
+    proxyGetSystemStatus: function () { return GET("/api/proxy/system-status"); },
+    proxyDetectProcesses: function () { return GET("/api/proxy/detect-processes"); },
+    proxyDetectPorts: function () { return GET("/api/proxy/detect-ports"); },
+    proxyGetProcessInfo: function (pid) { return Promise.resolve({ ok: false, platformUnsupported: true, message: "Web版不支持进程详情查询" }); },
+    proxyGetFullReport: function () { return GET("/api/proxy/full-report"); },
+
+    // Proxy capture - not supported in web edition
+    proxyStart: function () { return Promise.resolve({ error: "Web版不支持本地代理抓包，请使用桌面版" }); },
+    proxyStop: function () { return Promise.resolve({ ok: true }); },
+    proxyStatus: function () { return Promise.resolve({ running: false, port: 0, flowCount: 0, mitm: false }); },
+    proxyList: function () { return Promise.resolve([]); },
+    proxyDetail: function () { return Promise.resolve(null); },
+    proxyInject: function () { return Promise.resolve({ error: "Web版不支持系统代理注入" }); },
+    proxyRestore: function () { return Promise.resolve({ ok: true }); },
+    proxyInjectStatus: function () { return Promise.resolve({ isInjected: false }); },
+    proxyCheckStatus: function () { return Promise.resolve({ isInjected: false }); },
+    proxySetMitm: function () { return Promise.resolve({ success: false, error: "Web版不支持MITM" }); },
+
+    // CA Manager - not supported in web edition
+    caGetInfo: function () { return Promise.resolve({ exists: false, installed: false }); },
+    caInstall: function () { return Promise.resolve({ success: false, error: "Web版不支持CA证书安装" }); },
+    caUninstall: function () { return Promise.resolve({ success: false, error: "Web版不支持CA证书卸载" }); },
+    caCheckInstalled: function () { return Promise.resolve({ installed: false }); },
+    caGetCertPath: function () { return Promise.resolve({ path: null }); },
+
     // Config decrypt
     selectConfigDecryptFile: function () {
       return pickFile(".conf,.cfg,.config,.txt,.xml,.json,.ini,.properties,*/*").then(function (file) {

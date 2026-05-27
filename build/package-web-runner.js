@@ -71,17 +71,29 @@ function main() {
   fs.mkdirSync(stagingDir, { recursive: true });
   fs.mkdirSync(outputDir, { recursive: true });
 
-  for (const dir of ["src/server", "src/renderer", "src/shared", "deploy"]) {
+  for (const dir of ["src/server", "src/renderer", "src/shared", "src/v1.2", "deploy"]) {
     copyTree(path.join(ROOT, dir), path.join(stagingDir, dir));
   }
 
-  for (const file of ["package.json", "package-lock.json", "README.md", "app-icon.ico", "requirements.txt"]) {
+  for (const file of ["package.json", "package-lock.json", "app-icon.ico", "requirements.txt"]) {
     copyTree(path.join(ROOT, file), path.join(stagingDir, file));
   }
 
+  // 使用面向最终用户的 WEB_README.md 作为包内 README（替换项目级 README）
+  const webReadmePath = path.join(ROOT, "docs/docs1.2/WEB_README.md");
+  if (fs.existsSync(webReadmePath)) {
+    fs.copyFileSync(webReadmePath, path.join(stagingDir, "README.md"));
+  } else {
+    console.warn("⚠️  docs/docs1.2/WEB_README.md 不存在，使用默认 README.md");
+    fs.copyFileSync(path.join(ROOT, "README.md"), path.join(stagingDir, "README.md"));
+  }
+
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const buildTime = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}.${String(now.getMilliseconds()).padStart(3, "0")}`;
   fs.writeFileSync(
     path.join(stagingDir, "version.txt"),
-    [`version=${version}`, `buildTime=${new Date().toISOString()}`].join("\n") + "\n",
+    [`version=${version}`, `buildTime=${buildTime}`].join("\n") + "\n",
     "utf8"
   );
 

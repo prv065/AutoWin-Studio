@@ -5,6 +5,12 @@ const path = require("node:path");
 const fs = require("node:fs");
 const os = require("node:os");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 const app = express();
 const PORT = Number(process.env.AUTOWIN_PORT) || 8680;
 const DATA_DIR = process.env.AUTOWIN_DATA_DIR || path.join(__dirname, "..", "..", "data");
@@ -27,7 +33,7 @@ function rotateLogIfNeeded(filePath) {
   try {
     const stat = fs.statSync(filePath);
     if (stat.size > MAX_ACCESS_LOG_SIZE) {
-      const ts = new Date().toISOString().replace(/[:.]/g, "-");
+      const ts = toLocalISOString().replace(/[:.]/g, "-");
       const backupPath = filePath.replace(/\.log$/, `.${ts}.log`);
       fs.renameSync(filePath, backupPath);
       const files = fs.readdirSync(path.dirname(filePath))
@@ -42,7 +48,9 @@ function rotateLogIfNeeded(filePath) {
 }
 
 function log(level, message) {
-  const timestamp = new Date().toISOString();
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}.${String(now.getMilliseconds()).padStart(3, "0")}`;
   const line = `[${timestamp}] [${level}] ${message}\n`;
   const logFile = path.join(DATA_DIR, "logs", "server.log");
   try {
@@ -95,8 +103,11 @@ function logAccess(req, res, startTime) {
       bodySummary = bodyStr.length > 500 ? bodyStr.slice(0, 500) + "...[truncated]" : bodyStr;
     }
 
+    const now = new Date();
+    const pad = n => String(n).padStart(2, "0");
+    const localTs = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
     const logLine = JSON.stringify({
-      ts: new Date().toISOString(),
+      ts: localTs,
       ip,
       method,
       path: url.split("?")[0],

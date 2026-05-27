@@ -19,7 +19,7 @@ function decodeProcessOutput(value) {
   if (!value) return "";
   if (typeof value === "string") return value;
   const buffer = Buffer.isBuffer(value) ? value : Buffer.from(value);
-  const encodings = process.platform === "win32" ? ["utf-8", "gb18030", "gbk"] : ["utf-8"];
+  const encodings = process.platform === "win32" ? ["gbk", "gb18030", "utf-8"] : ["utf-8"];
   for (const encoding of encodings) {
     try {
       return new TextDecoder(encoding, { fatal: true }).decode(buffer);

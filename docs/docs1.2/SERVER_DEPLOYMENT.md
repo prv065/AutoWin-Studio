@@ -366,6 +366,25 @@ Nginx 配置文件位置：`/etc/nginx/conf.d/autowin-server.conf`
 | Python3 | 桌面自动化功能 | `apt install python3` |
 | Helm | Helm K8s 功能 | 见 Helm 文档 |
 
+### 网络诊断工具依赖（v1.2 NetTools 功能所需）
+
+NetTools 网络工具集依赖以下系统命令，安装脚本会自动检测并尝试安装缺失的工具：
+
+| 命令 | 用途 | Debian/Ubuntu | RHEL/CentOS | Windows |
+|------|------|---------------|-------------|---------|
+| `ping` | Ping连通性测试 | `apt install iputils-ping` | `yum install iputils` | ✅ 内置 |
+| `traceroute` | 路径追踪 | `apt install traceroute` | `yum install traceroute` | ✅ 内置(tracert) |
+| `tracepath` | 路径追踪(备选) | `apt install iputils` | `yum install iputils` | - |
+| `whois` | WHOIS域名查询 | `apt install whois` | `yum install whois` | 需安装 |
+| `dig` | DNS查询 | `apt install dnsutils` | `yum install bind-utils` | ✅ 内置(nslookup) |
+| `ss` | 网络连接/端口查看 | `apt install iproute2` | `yum install iproute` | - |
+
+> **一键安装（Debian/Ubuntu）**: `sudo apt-get install -y iputils-ping traceroute whois dnsutils iproute2`
+>
+> **一键安装（RHEL/CentOS）**: `sudo yum install -y iputils traceroute whois bind-utils iproute`
+>
+> **说明**: 安装脚本 `deploy/install.sh` 已集成自动检测逻辑，缺失工具会在安装过程中自动安装。
+
 ---
 
 ## 六、日志系统
@@ -572,17 +591,11 @@ Web服务端为**全局激活**模式：
 - 服务端激活一次后，**所有访问该Web服务的终端均可使用**
 - 移除授权后，所有访问端重新进入未激活状态
 
-### 激活命令
+### 激活方式
 
-```bash
-# 生成许可证（在开发环境执行）
-npm run license:generate -- --plan PRO --days 365
-
-# 输出示例:
-# License Key: AWST-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
-# Plan: PRO
-# Expires: PERM (永久) 或 YYYYMMDD (到期日)
-```
+> **如需获取授权密钥，请联系管理员。**
+>
+> 密钥生成方法详见 [FEATURES.md](./FEATURES.md) "授权与激活机制 > 密钥生成" 章节。
 
 然后在Web界面的「设置→许可证」中粘贴密钥进行激活。
 
@@ -690,22 +703,156 @@ ps aux | grep server.js | grep -v grep
 ps aux | grep 'node.*server' | grep -v grep | wc -l
 ```
 
-### 更新部署（v1.2增强）
+### 更新部署（v1.2增强 + 智能升级检测）
+
+> **🆕 v1.2.1 新增**: `install.sh` 现在支持**智能升级检测**，自动识别已有安装并进入升级模式！
+
+#### 升级模式 vs 全新安装
+
+| 特性 | 全新安装 | 升级模式（自动检测） |
+|------|:--------:|:-------------------:|
+| **触发条件** | 无旧版本 | 检测到 systemd 服务或安装目录 |
+| **版本显示** | 无 | 显示当前版本号 (如 v1.1.0) |
+| **配置默认值** | 使用通用默认值 | 自动使用现有配置作为默认值 |
+| **确认提示** | "是否继续安装?" | "**是否继续升级安装?**" |
+| **数据保留** | N/A | ✅ 自动保留 settings.json、授权信息 |
+| **成功提示** | "安装成功！" | "**升级成功！🎉 v1.1 → v1.2.0**" |
+
+#### 方式一：使用智能升级脚本（推荐 ⭐）
 
 ```bash
-# 备份当前数据（可选但推荐）
-cp -r /var/lib/autowin-server/settings.json /tmp/settings-backup.json
-# 🆕 备份WHOIS缓存(可选,可以不备,会自动重建)
-# cp -r /var/lib/autowin-server/cache/ /tmp/whois-cache-backup/
+# 1. 备份当前数据（可选但推荐）
+sudo cp /var/lib/autowin-server/settings.json /tmp/settings-backup.json
 
-# 解压新版本并重新安装
-tar -xzf autowin-studio-server-v1.2.1-linux-x64.tar.gz  # 示例:升级到v1.2.1
+# 2. 解压新版本
+tar -xzf autowin-studio-server-v1.2.0-linux-x64.tar.gz
 cd autowin-studio-server-*
+
+# 3. 执行安装脚本（自动检测到旧版本并进入升级模式）
 sudo bash deploy/install.sh
 
-# 注意：install.sh 会保留 settings.json 中的配置和授权信息
-# 🆕 WHOIS缓存会被保留(如存在)或重新创建
+# 🆕 脚本会自动:
+#   ✓ 检测到已有安装 (如 v1.1.0)
+#   ✓ 显示当前版本和安装目录
+#   ✓ 检查授权状态 (无需重新激活)
+#   ✓ 使用现有配置作为默认值
+#   ✓ 保留数据和缓存
 ```
+
+#### **🆕 升级模式交互流程示例**
+
+```bash
+$ sudo bash deploy/install.sh
+
+═══ 🔄 检测到已有安装 (升级模式) ═══          ← 🆕 自动识别
+
+当前安装信息:
+  已安装版本: 1.1.0                              ← 🆕 旧版本
+  安装包版本: v1.2.0                             ← 🆕 新版本
+  安装目录:   /opt/autowin-server
+  数据目录:   /var/lib/autowin-server
+
+✓ 可升级 (v1.1.0 → v1.2.0)                     ← 🆕 版本比较结果
+
+✓ 配置文件存在 (将被保留)                        ← 🆕 状态检查
+✓ 授权信息存在 (无需重新激活)                    ← 🆕 许可证检测
+
+升级说明:
+  • 配置和授权信息将自动保留
+  • 数据目录 (/var/lib/autowin-server) 不受影响
+  • 服务将短暂中断 (~5秒)
+  • 建议先备份: sudo cp /var/lib/autowin-server/settings.json /tmp/settings-backup.json
+
+> 请输入 Y 继续，或 N 取消                       ← 🆕 醒目提示
+是否继续升级安装? [Y/n]: y                       ← 输入 Y 回车
+
+[OK]   开始升级安装...                           ← 🆕 确认反馈
+
+═══ Step 1/6 - 基础环境检测 ═══
+[OK]   Node.js v20.11.0 ✓ (要求 >= 18)
+[OK]   systemctl ✓
+...
+
+═══ Step 2/6 - 升级配置（检测到 1.1.0） ═══      ← 🆕 标题变化
+[INFO] 自动使用现有安装目录: /opt/autowin-server  ← 🆕 智能填充
+升级模式将保留以下配置（直接回车确认）:           ← 🆕 提示优化
+  提示: 如需修改配置，可输入新值覆盖
+
+  服务名称       [autowin-server]:                ← 直接回车即可
+  安装目录       [/opt/autowin-server]:            ← 已填入现有路径
+  数据目录       [/var/lib/autowin-server]:
+  ...
+
+... (后续步骤与全新安装相同) ...
+
+═══════════════════════════════════════════════════════
+     AutoWin Studio Server 升级成功！🎉              ← 🆕 成功提示
+═══════════════════════════════════════════════════════
+
+  版本变更:   1.1.0 → v1.2.0                         ← 🆕 版本对比
+  ✓ 配置和授权信息已保留 (无需重新激活)
+  ✓ 数据目录未受影响: /var/lib/autowin-server
+```
+
+#### **⚠️ 版本比较与特殊情况处理**
+
+脚本会自动比较**已安装版本**和**安装包版本**：
+
+| 场景 | 示例 | 提示颜色 | 建议操作 |
+|:-----|:-----|:--------:|:---------|
+| **正常升级** | `v1.1 → v1.2` | 🟢 绿色 `✓` | ✅ 继续安装 |
+| **版本相同** | `v1.2 = v1.2` | 🟡 黄色 `⚠️` | 仅修复损坏时继续 |
+| **降级警告** | `v1.2 → v1.1` | 🔴 红色 `⚠️` | ❌ 不建议（可能不兼容） |
+| **版本未知** | `未知 → v1.2` | 🔵 蓝色 `ℹ️` | ⚠️ 可继续但跳过检查 |
+
+**降级警告详情示例**：
+```
+⚠️  检测到降级 (v1.2.0 → v1.1.0)
+
+  当前安装的版本比安装包版本更高！
+  降级可能导致数据不兼容或功能异常。
+
+  如确定要降级,请确保:
+    • 已备份重要数据
+    • 了解可能的风险
+
+是否继续降级安装? [Y/n]: n                  ← 强制确认
+```
+
+#### 方式二：手动升级步骤（高级用户）
+
+```bash
+# 1. 停止当前服务
+sudo systemctl stop autowin-server.service
+
+# 2. 备份数据（重要!）
+mkdir -p /tmp/autowin-backup-$(date +%Y%m%d_%H%M%S)
+cp -r /var/lib/autowin-server/settings.json /tmp/autowin-backup-*/settings.json
+cp -r /var/lib/autowin-server/cache/ /tmp/autowin-backup-*/cache/
+
+# 3. 解压新版本
+tar -xzf autowin-studio-server-v1.2.0-linux-x64.tar.gz
+cd autowin-studio-server-*
+
+# 4. 执行安装
+sudo bash deploy/install.sh
+
+# 5. 验证升级
+systemctl status autowin-server.service --no-pager
+curl http://127.0.0.1:8680/api/license | head -20
+```
+
+### 升级注意事项
+
+| 场景 | 说明 | 建议 |
+|------|------|------|
+| **服务中断时间** | 约 5-10 秒 | 选择低峰期执行升级 |
+| **配置兼容性** | v1.1 配置完全兼容 v1.2 | 无需修改任何配置文件 |
+| **许可证兼容性** | v1.1 密钥在 v1.2 继续有效 | 无需重新激活 |
+| **🆕 配置保留增强(v1.2.1)** | 升级时自动搜索3个路径的配置文件，并备份恢复 `auth-token.json` | 即使旧版数据目录不在默认路径也能正确保留 |
+| **WHOIS 缓存** | 自动保留或重建 | 可手动清理: `rm -rf /var/lib/autowin-server/cache/whois/*` |
+| **日志文件** | 不受影响，继续写入原日志 | 建议定期清理旧日志 |
+| **回滚方案** | 保留备份可快速回退 | 见下方 Q13 详细说明 |
 
 ### 卸载（无变化）
 
@@ -833,8 +980,11 @@ sudo bash deploy/install.sh
 
 # 安装脚本会:
 # ✅ 检测到旧版本配置(settings.json)并保留
+# ✅ 🆕 v1.2.1: 自动搜索多个路径的配置文件(默认DATA_DIR/旧服务文件DATA_DIR/安装目录/data/)
+# ✅ 🆕 v1.2.1: 同时备份恢复 auth-token.json (认证令牌)
 # ✅ 安装新的express/whois-json等依赖
 # ✅ 创建WHOIS缓存目录
+# ✅ 🆕 v1.2.1: 自动检测并安装网络诊断工具(traceroute/whois/dig等)
 # ✅ 重启服务(不停机滚动更新,如果有systemd reload支持)
 # ✅ 验证v1.2新API可用(/api/nettools/whois等)
 
@@ -920,6 +1070,30 @@ sudo systemctl stop autowin-server.service
 | **日志类型** | 2种(server+access) | **3种(+whois-cache)** | 日志监控需关注新日志 |
 | **缓存机制** | 无 | **WHOIS缓存(1h TTL)** | 首次查询慢,后续快 |
 | **限流机制** | 无 | **WHOIS 60次/分钟/IP** | 高频调用需注意 |
+
+---
+
+## 附录B: 三平台升级机制对比
+
+| 特性 | Windows 桌面版 | Ubuntu 桌面版 | Web 服务端 |
+|:-----|:--------------:|:------------:|:----------:|
+| **安装包格式** | NSIS (`setup.exe`) + Portable | DEB / AppImage / tar.gz | tar.gz (Linux x64) |
+| **升级命令** | 运行 `setup.exe` | `sudo dpkg -i xxx.deb` | `sudo bash deploy/install.sh` |
+| **智能检测** | ✅ 自定义NSIS脚本 | ✅ preinst/postinst | ✅ install.sh 完整检测 |
+| **版本比较** | ✅ 4种场景处理 | ✅ 4种场景处理 | ✅ 4种场景处理 |
+| **降级警告** | 🔴 红色警告对话框 | 🔴 终端红色警告 | 🔴 终端红色警告 |
+| **配置保留** | ✅ AppData目录自动保留 | ✅ ~/.config 自动保留 | ✅ settings.json 自动保留 |
+| **授权延续** | ✅ 无需重新激活 | ✅ 无需重新激活 | ✅ 无需重新激活 |
+| **数据备份** | 卸载时可选删除/保留 | 自动备份到 /tmp | 可选手动备份 |
+| **成功提示** | 弹窗显示版本变更 | 终端输出详细信息 | 终端输出+systemd状态 |
+| **回滚支持** | 重装旧版本安装包 | `dpkg -i old-version.deb` | 恢复备份tar.gz |
+
+### 各平台详细文档
+
+- 📖 **Windows桌面版**: [USER_MANUAL_WINDOWS.md](./USER_MANUAL_WINDOWS.md#23-版本升级覆盖安装)
+- 📖 **Ubuntu桌面版**: [USER_MANUAL_UBUNTU.md](./USER_MANUAL_UBUNTU.md#23-版本升级覆盖安装)
+- 📖 **Web服务端**: [USER_MANUAL_WEB.md](./USER_MANUAL_WEB.md#24-版本升级从旧版本升级) 或本章"更新部署"
+- 📦 **最终用户指南**: [WEB_README.md](./WEB_README.md#16-版本升级从旧版本升级)
 | **Nginx配置** | 基础反向代理 | **🆌 增加超时+路径保护** | 建议更新Nginx配置 |
 | **回滚复杂度** | 低 | **中等(需清理新依赖)** | 建议先备份 |
 

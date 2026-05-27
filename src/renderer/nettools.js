@@ -22,7 +22,6 @@
     { id: "ip-knowledge", title: "IP知识库", group: "快速参考", iconName: "ip-book", tag: "知识库", desc: "IP地址体系、子网划分方法、RFC标准文档三大知识库" },
     { id: "ports", title: "常用端口列表", group: "快速参考", iconName: "list", tag: "参考手册", desc: "36个常用网络端口速查" },
     { id: "http", title: "HTTP状态码", group: "快速参考", iconName: "badge", tag: "参考手册", desc: "HTTP响应状态码完整参考手册" },
-    { id: "regex", title: "正则表达式测试", group: "快速参考", iconName: "regex", tag: "测试工具", desc: "实时匹配测试，内置常用模板" },
     { id: "dns-list", title: "DNS大全", group: "快速参考", iconName: "globe", tag: "网络参考", desc: "全国DNS服务器地址速查表，支持点击复制和平台设置教程" }
   ];
 
@@ -197,17 +196,6 @@
     [511, "Network Authentication Required", "5xx 服务器错误", "需要网络认证。", "酒店或公共Wi-Fi认证门户。"]
   ].map(([code, name, category, desc, example]) => ({ code, name, category, desc, example }));
 
-  const regexTemplates = [
-    ["邮箱地址", String.raw`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$`, "test@example.com"],
-    ["手机号（中国）", String.raw`^1[3-9]\d{9}$`, "13800138000"],
-    ["IP 地址（IPv4）", String.raw`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b`, "192.168.1.1 and 10.0.0.8"],
-    ["URL", String.raw`https?:\/\/[\w.-]+(?:\/[\w\-._~:/?#[\]@!$&'()*+,;=]*)?`, "https://www.example.com/docs"],
-    ["身份证号", String.raw`^\d{17}[\dXx]$`, "11010519491231002X"],
-    ["日期（YYYY-MM-DD）", String.raw`\b\d{4}-(0[1-9]|1[0-2])-([0-2]\d|3[01])\b`, "2026-05-11"],
-    ["中文字符", String.raw`[\u4e00-\u9fa5]+`, "网络工具箱 NetTools"],
-    ["数字", String.raw`-?\d+(?:\.\d+)?`, "latency 10.5ms loss 0"]
-  ].map(([name, pattern, sample]) => ({ name, pattern, sample }));
-
   const state = {
     activeTool: "dashboard",
     globalSearch: "",
@@ -224,7 +212,6 @@
     speedtest: { loading: false, result: null, message: "" },
     ipGeo: { ip: "", result: null, loading: false, message: "" },
     filters: { rfc: "全部", ports: "全部", http: "全部", search: "" },
-    regex: { pattern: "", text: "", flags: "g", error: "", matches: [] },
     smartSpeedtest: { loading: false, result: null, message: "", selectedNode: "auto", nodes: [], phase: "idle" },
     diagnosis: { loading: false, result: null, message: "", targets: [], score: null },
     whois: { domain: "", loading: false, result: null, message: "" },
@@ -271,7 +258,6 @@
     book: `<path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"></path><path d="M8 4v13a3 3 0 0 0 3 3"></path>`,
     list: `<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"></path>`,
     badge: `<path d="M5 5h14v14H5z"></path><path d="M8 9h8M8 13h8M8 17h5"></path>`,
-    regex: `<path d="M4 12h16M8 8v8M16 8v8M7 7l10 10M17 7 7 17"></path>`,
     "smart-gauge": `<circle cx="12" cy="13" r="9" fill="none" stroke-width="2"/><path d="M12 13l5-6" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="13" r="2"/><path d="M3 13a9 9 0 0 1 18 0" fill="none" stroke-opacity="0.15" stroke-width="3"/>`,
     "health-check": `<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9" fill="none"/><path d="M12 3a9 9 0 0 1 9 9"/>`,
     "whois-search": `<circle cx="11" cy="11" r="7"/><path d="m16 16 4.5 4.5"/><path d="M8 11h6M11 8v6"/>`,
@@ -351,7 +337,6 @@
     else if (state.activeTool === "ip-knowledge") content.innerHTML = renderIPKnowledge();
     else if (state.activeTool === "ports") content.innerHTML = renderPorts();
     else if (state.activeTool === "http") content.innerHTML = renderHttp();
-    else if (state.activeTool === "regex") content.innerHTML = renderRegex();
     else if (state.activeTool === "dns-list") content.innerHTML = renderDnsList();
     if (state.activeTool === "monitor") {
       startMonitor();
@@ -1225,39 +1210,6 @@
     `;
   }
 
-  function renderRegex() {
-    const output = regexOutput();
-    return `
-      <div class="nt-container nt-dashboard nt-stack">
-        ${renderHeading("regex")}
-        <div class="nt-regex-grid">
-          <section class="nt-card nt-stack nt-regex-card">
-            <div class="nt-field">
-              <label>正则表达式</label>
-              <div class="nt-regex-expression-row">
-                <span class="nt-regex-slash">/</span>
-                <input id="ntRegexPattern" class="nt-input" value="${attr(state.regex.pattern)}" placeholder="输入正则表达式..." />
-                <input id="ntRegexFlags" class="nt-input nt-regex-flag-input" value="${attr(state.regex.flags)}" />
-              </div>
-            </div>
-            <div class="nt-chip-row nt-regex-flags">${["g", "i", "m", "s", "u"].map((flag) => `<button type="button" class="nt-chip ${state.regex.flags.includes(flag) ? "active" : ""}" data-nt-action="regex-flag" data-flag="${flag}">${flag}</button>`).join("")}</div>
-            <div class="nt-field"><label>测试文本</label><textarea id="ntRegexText" class="nt-textarea" placeholder="测试用例...">${escapeHtml(state.regex.text)}</textarea></div>
-            <div id="ntRegexMessage" class="${state.regex.error ? "nt-error" : "nt-empty"}">${state.regex.error ? escapeHtml(state.regex.error) : `匹配数量：${state.regex.matches.length}`}</div>
-            <div class="nt-regex-output" id="ntRegexOutput">${output}</div>
-          </section>
-          <aside class="nt-side-stack">
-            <section class="nt-card">
-              <h3>常用正则模板</h3>
-              <div class="nt-stack">
-                ${regexTemplates.map((tpl, index) => `<article class="nt-template-card"><h4>${escapeHtml(tpl.name)}</h4><p>${escapeHtml(tpl.pattern)}</p><button type="button" class="nt-btn secondary" data-nt-action="regex-template" data-index="${index}">使用模板</button></article>`).join("")}
-              </div>
-            </section>
-          </aside>
-        </div>
-      </div>
-    `;
-  }
-
   const dnsPublicData = [
     { name: "114 DNS", ipv4: ["114.114.114.114", "114.114.115.115"], ipv6: [], desc: "国内老牌公共DNS，响应速度快，支持DNSSEC", region: "全国", type: "公共" },
     { name: "Google DNS", ipv4: ["8.8.8.8", "8.8.4.4"], ipv6: ["2001:4860:4860::8888", "2001:4860:4860::8844"], desc: "全球最知名公共DNS，稳定性极高", region: "全球", type: "国际" },
@@ -1562,7 +1514,7 @@
           </div>
         </section>
         <div class="v12-stats-grid">
-          ${resultBoxCopy("公网IP", r.localIp || "--", true)}
+          ${resultBoxCopy("公网IP", r.publicIp || r.localIp || "--", true)}
           ${resultBoxCopy("运营商", r.isp || "--")}
           ${resultBoxCopy("延迟", latVal != null ? `${latVal.toFixed(0)} ms` : "--")}
           ${resultBoxCopy("抖动", jitterVal != null ? `${jitterVal.toFixed(1)} ms` : "--")}
@@ -1705,8 +1657,10 @@
             <div class="whois-section whois-status-section">
               <div class="whois-section-title">域名状态</div>
               <div class="whois-tags-row">${statusList.map(s=>{
-                const danger=["clientTransferProhibited","pendingDelete","inactive"].includes(s);
-                return`<span class="whois-status-tag ${danger?'whois-status-danger':'whois-status-ok'}">${escapeHtml(s)}</span>`;
+                const danger=["clientHold","pendingDelete","inactive"].includes(s);
+                const warning=["pendingTransfer","pendingRestore"].includes(s);
+                const cls=danger?"whois-status-danger":warning?"whois-status-warn":"whois-status-ok";
+                return`<span class="whois-status-tag ${cls}">${escapeHtml(s)}</span>`;
               }).join("")}</div>
             </div>`:""}
           </div>
@@ -1772,30 +1726,6 @@
           `}
         </section>
       </div>`;
-  }
-
-  function regexOutput() {
-    if (!state.regex.text) return "等待输入测试文本...";
-    if (state.regex.error || !state.regex.pattern) return escapeHtml(state.regex.text);
-    try {
-      const flags = state.regex.flags.includes("g") ? state.regex.flags : `${state.regex.flags}g`;
-      const re = new RegExp(state.regex.pattern, unique(flags.split("")).join(""));
-      const pieces = [];
-      let lastIndex = 0;
-      let match;
-      let guard = 0;
-      while ((match = re.exec(state.regex.text)) && guard < 1000) {
-        guard += 1;
-        pieces.push(escapeHtml(state.regex.text.slice(lastIndex, match.index)));
-        pieces.push(`<mark>${escapeHtml(match[0])}</mark>`);
-        lastIndex = match.index + match[0].length;
-        if (match[0].length === 0) re.lastIndex += 1;
-      }
-      pieces.push(escapeHtml(state.regex.text.slice(lastIndex)));
-      return pieces.join("");
-    } catch {
-      return escapeHtml(state.regex.text);
-    }
   }
 
   function prefixOptions(selected) {
@@ -2271,25 +2201,6 @@
       await api.openNetToolsLink(target.dataset.url);
       return;
     }
-    if (action === "regex-template") {
-      const template = regexTemplates[Number(target.dataset.index)];
-      state.regex.pattern = template.pattern;
-      state.regex.text = template.sample;
-      if (!state.regex.flags.includes("g")) state.regex.flags = `${state.regex.flags}g`;
-      evaluateRegex();
-      renderContent();
-      return;
-    }
-    if (action === "regex-flag") {
-      state.regex.pattern = root.querySelector("#ntRegexPattern")?.value ?? state.regex.pattern;
-      state.regex.text = root.querySelector("#ntRegexText")?.value ?? state.regex.text;
-      const flag = target.dataset.flag;
-      state.regex.flags = state.regex.flags.includes(flag) ? state.regex.flags.replace(flag, "") : `${state.regex.flags}${flag}`;
-      state.regex.flags = unique(state.regex.flags.split("")).join("");
-      evaluateRegex();
-      renderContent();
-      return;
-    }
     if (action === "smart-speedtest-setnode") {
       state.smartSpeedtest.selectedNode = root.querySelector("#v12SpeedNode")?.value || "auto";
       return;
@@ -2357,45 +2268,6 @@
       state.ipKnowledge.activeTab = target.dataset.tab || "overview";
       renderContent();
       return;
-    }
-  }
-
-  function updateRegex() {
-    const pattern = root.querySelector("#ntRegexPattern")?.value ?? state.regex.pattern;
-    const flags = root.querySelector("#ntRegexFlags")?.value ?? state.regex.flags;
-    const text = root.querySelector("#ntRegexText")?.value ?? state.regex.text;
-    state.regex.pattern = pattern;
-    state.regex.flags = unique(String(flags).replace(/[^gimsu]/g, "").split("")).join("");
-    state.regex.text = text;
-    evaluateRegex();
-  }
-
-  function evaluateRegex() {
-    state.regex.error = "";
-    state.regex.matches = [];
-    if (!state.regex.pattern) return;
-    try {
-      const collectFlags = state.regex.flags.includes("g") ? state.regex.flags : `${state.regex.flags}g`;
-      const re = new RegExp(state.regex.pattern, unique(collectFlags.split("")).join(""));
-      let match;
-      let guard = 0;
-      while ((match = re.exec(state.regex.text)) && guard < 1000) {
-        guard += 1;
-        state.regex.matches.push({ index: match.index, text: match[0] });
-        if (match[0].length === 0) re.lastIndex += 1;
-      }
-    } catch (error) {
-      state.regex.error = error.message;
-    }
-  }
-
-  function updateRegexDom() {
-    const output = root.querySelector("#ntRegexOutput");
-    const message = root.querySelector("#ntRegexMessage");
-    if (output) output.innerHTML = regexOutput();
-    if (message) {
-      message.className = state.regex.error ? "nt-error" : "nt-empty";
-      message.textContent = state.regex.error || `匹配数量：${state.regex.matches.length}`;
     }
   }
 
@@ -2487,10 +2359,6 @@
       state.dnsList[event.target.dataset.dlField] = event.target.value;
       renderContent();
       return;
-    }
-    if (["ntRegexPattern", "ntRegexFlags", "ntRegexText"].includes(event.target.id)) {
-      updateRegex();
-      updateRegexDom();
     }
   });
 

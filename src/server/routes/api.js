@@ -5,6 +5,12 @@ const { spawnSync } = require("node:child_process");
 const multer = require("multer");
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 const { verifyLicenseKey, maskLicenseKey, normalizeLicenseKey } = require("../../shared/license");
 const { decryptFile } = require("../../shared/configDecryptor");
 const { runHelmCommand, resolveExecutable, decodeProcessOutput } = require("../../shared/helmRunner");
@@ -175,7 +181,7 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
     const pingCmd = resolveExecutable("ping");
     checks.push({ name: "Ping", status: pingCmd ? "ok" : "warn", detail: pingCmd || "未安装" });
     // Traceroute
-    const traceCmd = resolveExecutable("traceroute") || resolveExecutable("tracepath");
+    const traceCmd = resolveExecutable("traceroute") || resolveExecutable("tracepath") || (process.platform === "win32" ? resolveExecutable("tracert") : "");
     checks.push({ name: "Traceroute", status: traceCmd ? "ok" : "warn", detail: traceCmd || "未安装" });
     // Nginx
     const nginxCmd = resolveExecutable("nginx");
@@ -392,6 +398,154 @@ function createApiRouter({ dataDir, loadSettings, saveSettings, logsPath, access
     res.json({ ok: false, message: "未找到对应浏览器，请确认已安装。" });
   });
 
+  // --- Route Manager (跨平台) ---
+  router.get("/route/table", async function (req, res) {
+    try {
+      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const result = await routeManager.getRouteTable();
+      res.json({ ok: true, routes: result });
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.get("/route/interfaces", async function (req, res) {
+    try {
+      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const result = await routeManager.getNetworkInterfaces();
+      res.json({ ok: true, interfaces: result });
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.post("/route/trace", async function (req, res) {
+    try {
+      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      const { target } = req.body || {};
+      const result = await routeManager.traceRoute(target);
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.json({ ok: false, message: err.message });
+    }
+  });
+
+  router.get("/route/check-admin", function (req, res) {
+    const netOutput = require("node:child_process").execSync("net session 2>&1", { encoding: "buffer" });
+    const netStr = new TextDecoder(process.platform === "win32" ? "gbk" : "utf-8", { fatal: false }).decode(netOutput);
+    res.json({ ok: true, isAdmin: process.platform !== "win32" || netStr.includes("successfully") || netStr.includes("成功") });
+  });
+
+  router.get("/route/logs", function (req, res) {
+    res.json({ ok: true, logs: [] });
+  });
+
+  // --- Proxy Monitor ---
+  router.get("/proxy/system-status", async function (req, res) {
+    try {
+      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      if (!routeManager.getSystemProxyStatus) return res.json({ success: false, error: "当前平台不支持系统代理检测" });
+      const result = await routeManager.getSystemProxyStatus();
+      res.json(result);
+    } catch (err) {
+      res.json({ success: false, error: err.message });
+    }
+  });
+
+  router.get("/proxy/detect-processes", async function (req, res) {
+    try {
+      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      if (!routeManager.detectProxyProcesses) return res.json({ success: false, error: "当前平台不支持代理进程检测" });
+      const result = await routeManager.detectProxyProcesses();
+      res.json(result);
+    } catch (err) {
+      res.json({ success: false, error: err.message });
+    }
+  });
+
+  router.get("/proxy/detect-ports", async function (req, res) {
+    try {
+      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      if (!routeManager.detectListeningPorts) return res.json({ success: false, error: "当前平台不支持端口监听检测" });
+      const result = await routeManager.detectListeningPorts();
+      res.json(result);
+    } catch (err) {
+      res.json({ success: false, error: err.message });
+    }
+  });
+
+  router.get("/proxy/full-report", async function (req, res) {
+    try {
+      const routeManager = require("../../v1.2/nettools/tools/route-manager");
+      if (!routeManager.getFullProxyReport) return res.json({ success: false, error: "当前平台不支持代理全面检测" });
+      const result = await routeManager.getFullProxyReport();
+      res.json(result);
+    } catch (err) {
+      res.json({ success: false, error: err.message });
+    }
+  });
+
+  router.post("/api-client/send", async function (req, res) {
+    try {
+      const { url: rawUrl, method = "GET", headers = {}, body = null, timeout = 30000 } = req.body || {};
+      if (!rawUrl) { res.json({ success: false, error: "URL不能为空" }); return; }
+      const http = require("node:http");
+      const https = require("node:https");
+      const { URL } = require("node:url");
+      let parsedUrl;
+      try { parsedUrl = new URL(rawUrl); } catch (e) { res.json({ success: false, error: "无效的URL格式: " + e.message }); return; }
+      const isHttps = parsedUrl.protocol === "https:";
+      const transport = isHttps ? https : http;
+      const options = {
+        hostname: parsedUrl.hostname,
+        port: parsedUrl.port || (isHttps ? 443 : 80),
+        path: parsedUrl.pathname + parsedUrl.search,
+        method: method.toUpperCase(),
+        headers: { ...headers, "User-Agent": "AutoWin-Studio-API-Client/1.0", Accept: "*/*" },
+        timeout,
+        rejectUnauthorized: false,
+        agent: isHttps ? new https.Agent({ keepAlive: true }) : new http.Agent({ keepAlive: true })
+      };
+      if (body && ["POST", "PUT", "PATCH"].includes(method.toUpperCase())) {
+        if (typeof body === "string") {
+          options.headers["Content-Length"] = Buffer.byteLength(body);
+        } else {
+          const bodyStr = JSON.stringify(body);
+          options.headers["Content-Type"] = options.headers["Content-Type"] || "application/json";
+          options.headers["Content-Length"] = Buffer.byteLength(bodyStr);
+        }
+      }
+      const result = await new Promise((resolve, reject) => {
+        const req_ = transport.request(options, (res_) => {
+          const chunks = [];
+          res_.on("data", (chunk) => chunks.push(chunk));
+          res_.on("end", () => {
+            const responseBody = Buffer.concat(chunks).toString("utf8");
+            resolve({
+              success: true,
+              status: res_.statusCode,
+              statusText: res_.statusMessage,
+              headers: res_.headers,
+              body: responseBody,
+              size: Buffer.concat(chunks).length,
+              time: 0
+            });
+          });
+        });
+        req_.on("error", reject);
+        req_.on("timeout", function () { this.destroy(); reject(new Error("请求超时")); });
+        if (body) {
+          if (typeof body === "string") { req_.write(body); }
+          else { req_.write(JSON.stringify(body)); }
+        }
+        req_.end();
+      });
+      res.json(result);
+    } catch (err) {
+      res.json({ success: false, error: err.message });
+    }
+  });
+
   return router;
 }
 
@@ -438,8 +592,13 @@ function startPingAsync(sessionId, payload, getMainWindow, log) {
     return;
   }
 
-  const args = ["-c", String(count), "-i", "0.7", target];
-  const child = spawn(pingCommand, args, { env: { ...process.env, LANG: "C", LC_ALL: "C" } });
+  const isWin = process.platform === "win32";
+  let child;
+  if (isWin) {
+    child = spawn(pingCommand, ["-n", String(count), "-w", "2000", target], { env: { ...process.env } });
+  } else {
+    child = spawn(pingCommand, ["-c", String(count), "-i", "0.7", target], { env: { ...process.env, LANG: "C", LC_ALL: "C" } });
+  }
   let stdout = "";
   let sent = 0, received = 0;
   const times = [];
@@ -452,41 +611,91 @@ function startPingAsync(sessionId, payload, getMainWindow, log) {
     send("ping:event", { sessionId, ...eventPayload, stats: { sent, received, lost: Math.max(0, sent - received), lossRate: loss, min, max, avg } });
   };
 
-  child.stdout.on("data", (chunk) => {
-    stdout += chunk.toString("utf8");
-    const lines = stdout.split(/\r?\n/);
-    stdout = lines.pop() || "";
-    for (const line of lines.map((item) => item.trim()).filter(Boolean)) {
-      const seq = Number((line.match(/icmp_seq=(\d+)/i) || [])[1] || 0);
-      const time = Number((line.match(/time[=<]([\d.]+)\s*ms/i) || [])[1] || NaN);
-      const ttl = Number((line.match(/ttl=(\d+)/i) || [])[1] || NaN);
-      const address = (line.match(/from\s+([^\s:]+)/i) || [])[1] || target;
-      if (seq && Number.isFinite(time)) {
-        sent = Math.max(sent, seq);
-        received += 1;
-        times.push(time);
-        sendStats({ type: "reply", seq, address, timeMs: time, ttl: Number.isFinite(ttl) ? ttl : "", line: `来自 ${address} 的回复: 时间=${time}ms${Number.isFinite(ttl) ? ` TTL=${ttl}` : ""}` });
-      } else if (/timeout|unreachable|unknown host/i.test(line)) {
-        sent += 1;
-        sendStats({ type: "timeout", seq: sent, line });
-      } else {
-        send("ping:event", { sessionId, type: "line", line });
-      }
-    }
-  });
-
+  const chunks = [];
+  child.stdout.on("data", (chunk) => { chunks.push(chunk); });
   child.stderr.on("data", (chunk) => {
     const line = chunk.toString("utf8").trim();
     if (line) send("ping:event", { sessionId, type: "line", line });
   });
 
+  let lineBuffer = "";
+  const flushLines = () => {
+    const rawBuf = Buffer.concat(chunks);
+    const encodings = isWin ? ["gbk", "gb18030", "utf-8"] : ["utf-8"];
+    let decoded = "";
+    for (const enc of encodings) {
+      try { decoded = new TextDecoder(enc, { fatal: true }).decode(rawBuf); break; } catch {}
+    }
+    if (!decoded) decoded = rawBuf.toString("utf8");
+    const allLines = (lineBuffer + decoded).split(/\r?\n/);
+    lineBuffer = allLines.pop() || "";
+    return allLines;
+  };
+
+  const parseInterval = setInterval(() => {
+    if (!chunks.length) return;
+    const lines = flushLines();
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) continue;
+      if (isWin) {
+        const timeMatch = line.match(/(?:时间|time)[=<]([\d.]+)\s*ms/i);
+        const time = timeMatch ? Number(timeMatch[1]) : NaN;
+        const ttl = Number((line.match(/TTL=(\d+)/i) || [])[1] || NaN);
+        const seqMatch = line.match(/^\s*来自\s+\S+\s+的回复.*?[:\s]+(\d+)/);
+        if (Number.isFinite(time)) {
+          sent += 1;
+          received += 1;
+          times.push(time);
+          const address = (line.match(/来自\s+([^\s:]+)/) || [])[1] || (line.match(/Reply from\s+([^\s:]+)/i) || [])[1] || target;
+          sendStats({ type: "reply", seq: sent, address, timeMs: time, ttl: Number.isFinite(ttl) ? ttl : "", line: `来自 ${address} 的回复: 时间=${time}ms${Number.isFinite(ttl) ? ` TTL=${ttl}` : ""}` });
+        } else if (/请求超时|Request timed out|无法访问|Destination host unreachable/i.test(line)) {
+          sent += 1;
+          sendStats({ type: "timeout", seq: sent, line });
+        } else {
+          send("ping:event", { sessionId, type: "line", line });
+        }
+      } else {
+        const seq = Number((line.match(/icmp_seq=(\d+)/i) || [])[1] || 0);
+        const time = Number((line.match(/time[=<]([\d.]+)\s*ms/i) || [])[1] || NaN);
+        const ttl = Number((line.match(/ttl=(\d+)/i) || [])[1] || NaN);
+        const address = (line.match(/from\s+([^\s:]+)/i) || [])[1] || target;
+        if (seq && Number.isFinite(time)) {
+          sent = Math.max(sent, seq);
+          received += 1;
+          times.push(time);
+          sendStats({ type: "reply", seq, address, timeMs: time, ttl: Number.isFinite(ttl) ? ttl : "", line: `来自 ${address} 的回复: 时间=${time}ms${Number.isFinite(ttl) ? ` TTL=${ttl}` : ""}` });
+        } else if (/timeout|unreachable|unknown host/i.test(line)) {
+          sent += 1;
+          sendStats({ type: "timeout", seq: sent, line });
+        } else {
+          send("ping:event", { sessionId, type: "line", line });
+        }
+      }
+    }
+  }, 200);
+
   child.on("error", (error) => {
+    clearInterval(parseInterval);
     pingSSEClients.delete(sessionId);
     send("ping:event", { sessionId, type: "error", message: error.message });
   });
 
   child.on("close", (code) => {
-    sent = Math.max(sent, count);
+    clearInterval(parseInterval);
+    if (chunks.length) {
+      const lines = flushLines();
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        send("ping:event", { sessionId, type: "line", line });
+      }
+    }
+    if (isWin) {
+      sent = Math.max(sent, count);
+    } else {
+      sent = Math.max(sent, count);
+    }
     pingSSEClients.delete(sessionId);
     sendStats({ type: "done", code });
   });
@@ -640,6 +849,45 @@ async function traceRouteImpl(payload) {
   const maxHops = Math.min(64, Math.max(1, payload.maxHops || 30));
   if (!target) return { ok: false, hops: [], raw: "", message: "Target is required." };
   const { spawn } = require("node:child_process");
+  const isWin = process.platform === "win32";
+
+  if (isWin) {
+    const tracertCmd = resolveExecutable("tracert");
+    if (!tracertCmd) return { ok: false, hops: [], raw: "", message: "未找到 tracert 命令。" };
+    return new Promise((resolve) => {
+      const child = spawn(tracertCmd, ["-d", "-h", String(maxHops), "-w", "2000", target], isWin ? {} : { env: { ...process.env, LANG: "C", LC_ALL: "C" } });
+      const chunks = [];
+      const timer = setTimeout(() => child.kill(), 65000);
+      child.stdout.on("data", (chunk) => { chunks.push(chunk); });
+      child.stderr.on("data", (chunk) => { chunks.push(chunk); });
+      child.on("error", (err) => { clearTimeout(timer); resolve({ ok: false, target, hops: [], raw: "", message: err.message }); });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        const rawBuf = Buffer.concat(chunks);
+        const encodings = isWin ? ["gbk", "gb18030", "utf-8"] : ["utf-8", "gb18030", "gbk"];
+        let output = "";
+        for (const enc of encodings) {
+          try { output = new TextDecoder(enc, { fatal: true }).decode(rawBuf); break; } catch {}
+        }
+        if (!output) output = rawBuf.toString(isWin ? "gbk" : "utf8");
+        const hops = output.split(/\r?\n/).map(l => l.trimEnd()).filter(Boolean).map(line => {
+          const match = line.match(/^\s*(\d+)\s+/);
+          if (!match) return null;
+          const hop = Number(match[1]);
+          const body = line.replace(/^\s*\d+\s+/, "");
+          const rtts = [...body.matchAll(/<\s*(\d+)\s*(?:ms|毫秒)|\b(\d+)\s*(?:ms|毫秒)/gi)].map(m => Number.parseInt(m[1] || m[2])).filter(n => !isNaN(n));
+          const ips = [...body.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map(m => m[0]);
+          const ip = ips[ips.length - 1] || "";
+          const timeout = body.includes("*") && !ip;
+          let hostText = body.replace(/\s+/g, " ").trim();
+          if (ip && hostText.includes(ip)) { hostText = hostText.substring(0, hostText.indexOf(ip)).trim() || ip; }
+          return { hop, ip: ip || "*", host: timeout ? "Request timed out" : (ip || hostText), rtt: rtts.length ? Math.round(rtts.reduce((s, v) => s + v, 0) / rtts.length) : null, status: timeout ? "timeout" : "ok", raw: line };
+        }).filter(Boolean);
+        resolve({ ok: code === 0 || hops.length > 0, target, hops, raw: output, message: hops.length ? "" : "Traceroute did not return route data." });
+      });
+    });
+  }
+
   const tracerouteCmd = resolveExecutable("traceroute") || resolveExecutable("tracepath");
   if (!tracerouteCmd) return { ok: false, hops: [], raw: "", message: "未找到 traceroute 或 tracepath。" };
   return new Promise((resolve) => {
@@ -688,6 +936,29 @@ function getNetworkStatsImpl() {
       return { ok: true, sampledAt: Date.now(), adapters, devices: [] };
     }
   } catch {}
+  // Try Windows: use wmic or Get-NetAdapterStatistics
+  if (osMod.platform() === "win32") {
+    try {
+      const psResult = spawnSync("powershell", [
+        "-NoProfile", "-NonInteractive", "-Command",
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-NetAdapter | Where-Object {$_.Status -eq \"Up\"} | ForEach-Object { $s = Get-NetAdapterStatistics -Name $_.Name; [PSCustomObject]@{Name=$_.Name;ReceivedBytes=$s.ReceivedBytes;SentBytes=$s.SentBytes;ReceivedPackets=$s.ReceivedUnicastPackets+$s.ReceivedNonUnicastPackets;SentPackets=$s.SentUnicastPackets+$s.SentNonUnicastPackets} } | ConvertTo-Json -Compress"
+      ], { encoding: "utf8", timeout: 8000 });
+      if (psResult.stdout && psResult.stdout.trim()) {
+        let parsed = JSON.parse(psResult.stdout.trim());
+        if (!Array.isArray(parsed)) parsed = [parsed];
+        const adapters = parsed.map(item => ({
+          name: item.Name || "",
+          addresses: addressMap.get(item.Name) || "",
+          receivedBytes: item.ReceivedBytes || 0,
+          receivedPackets: item.ReceivedPackets || 0,
+          sentBytes: item.SentBytes || 0,
+          sentPackets: item.SentPackets || 0,
+          online: true
+        }));
+        return { ok: true, sampledAt: Date.now(), adapters, devices: [] };
+      }
+    } catch {}
+  }
   // Fallback
   const adapters = Object.entries(osMod.networkInterfaces()).map(([name, addresses]) => ({
     name, addresses: (addresses || []).map(item => item.address).join(", "), receivedBytes: 0, sentBytes: 0, online: (addresses || []).some(item => !item.internal)
@@ -719,35 +990,71 @@ async function runSpeedTestImpl() {
     });
   }
 
-  const DOWNLOAD_URLS = ["https://www.speedtest.cn/js/app.js?id=b8f3418ba08a4b65ce4a", "https://www.speedtest.cn/js/vendor.js?id=647f2f9621f73f1ecb7a"];
-  const UPLOAD_URLS = ["https://speed.cloudflare.com/__up", "https://httpbin.org/status/204"];
+  const DOWNLOAD_URLS = [
+    "https://speed.cloudflare.com/__down?bytes=25000000",
+    "https://speed.cloudflare.com/__down?bytes=10000000",
+    "https://proof.ovh.net/files/1Mb.dat",
+    "https://proof.ovh.net/files/10Mb.dat"
+  ];
+  const UPLOAD_URLS = [
+    "https://speed.cloudflare.com/__up"
+  ];
 
   const startedAt = Date.now();
   let localIp = "";
   try { const ifaces = os.networkInterfaces(); for (const addrs of Object.values(ifaces)) { const hit = (addrs || []).find(i => i.family === "IPv4" && !i.internal); if (hit) { localIp = hit.address; break; } } } catch {}
 
-  const downloadResults = await Promise.allSettled(DOWNLOAD_URLS.map((url, i) => httpRequestBytes(`${url}${url.includes("?") ? "&" : "?"}nt=${Date.now()}-${i}`, { timeoutMs: 18000 })));
-  const downloadOk = downloadResults.filter(r => r.status === "fulfilled").map(r => r.value);
-  const downloadBytes = downloadOk.reduce((sum, r) => sum + r.receivedBytes, 0);
-  const downloadMs = downloadOk.length ? Math.max(1, downloadOk.reduce((sum, r) => sum + r.durationMs, 0) / downloadOk.length) : 1;
-  const downloadMBps = downloadBytes / downloadMs / 1000 * 1000 / 1024 / 1024;
-
-  const payload = crypto.randomBytes(2 * 1024 * 1024);
-  let uploadMBps = 0;
-  for (const url of UPLOAD_URLS) {
+  let downloadBytes = 0;
+  let downloadDurationMs = 0;
+  for (const url of DOWNLOAD_URLS) {
     try {
-      const r = await httpRequestBytes(url, { method: "POST", body: payload, timeoutMs: 20000, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(payload.length) } });
-      uploadMBps = r.sentBytes / r.durationMs / 1000 * 1000 / 1024 / 1024;
-      break;
+      const r = await httpRequestBytes(`${url}${url.includes("?") ? "&" : "?"}nt=${Date.now()}`, { timeoutMs: 15000 });
+      if (r.receivedBytes > 0) {
+        downloadBytes += r.receivedBytes;
+        downloadDurationMs += r.durationMs;
+      }
     } catch {}
   }
+  const downloadMBps = downloadDurationMs > 0 ? (downloadBytes / (downloadDurationMs / 1000)) / 1024 / 1024 : 0;
+
+  const uploadPayload = crypto.randomBytes(2 * 1024 * 1024);
+  let uploadMBps = 0;
+  let uploadBytes = 0;
+  let uploadDurationMs = 0;
+  for (const url of UPLOAD_URLS) {
+    try {
+      const r = await httpRequestBytes(url, { method: "POST", body: uploadPayload, timeoutMs: 20000, headers: { "Content-Type": "application/octet-stream", "Content-Length": String(uploadPayload.length) } });
+      if (r.sentBytes > 0) {
+        uploadBytes = r.sentBytes;
+        uploadDurationMs = r.durationMs;
+        uploadMBps = uploadDurationMs > 0 ? (uploadBytes / (uploadDurationMs / 1000)) / 1024 / 1024 : 0;
+        break;
+      }
+    } catch {}
+  }
+  if (uploadMBps === 0 && uploadDurationMs > 0) {
+    uploadMBps = (uploadPayload.length / (uploadDurationMs / 1000)) / 1024 / 1024;
+  }
+
+  let publicIpInfo = { ip: "", isp: "", location: "" };
+  try {
+    const ipProviders = [
+      async () => { const r = await new Promise((resolve, reject) => { httpsMod.get("https://ipapi.co/json/", { timeout: 5000 }, (res) => { let b = ""; res.on("data", c => b += c); res.on("end", () => { try { const d = JSON.parse(b); resolve({ ip: d.ip || "", isp: d.org || "", location: [d.city, d.region, d.country_name].filter(Boolean).join(", ") }); } catch(e) { reject(e); } }); }).on("error", reject); }); return r; },
+      async () => { const r = await new Promise((resolve, reject) => { httpsMod.get("https://ipwho.is/", { timeout: 5000 }, (res) => { let b = ""; res.on("data", c => b += c); res.on("end", () => { try { const d = JSON.parse(b); resolve({ ip: d.ip || "", isp: d.connection?.isp || "", location: [d.city, d.region, d.country].filter(Boolean).join(", ") }); } catch(e) { reject(e); } }); }).on("error", reject); }); return r; },
+      async () => { const r = await new Promise((resolve, reject) => { httpsMod.get("https://api.ipify.org?format=json", { timeout: 5000 }, (res) => { let b = ""; res.on("data", c => b += c); res.on("end", () => { try { const d = JSON.parse(b); resolve({ ip: d.ip || "", isp: "", location: "" }); } catch(e) { reject(e); } }); }).on("error", reject); }); return r; }
+    ];
+    for (const provider of ipProviders) {
+      try { publicIpInfo = await provider(); if (publicIpInfo.ip) break; } catch {}
+    }
+  } catch {}
 
   return {
     ok: downloadBytes > 0 || uploadMBps > 0,
     localIp: localIp || "-",
     lanIp: localIp,
-    isp: "-",
-    location: "",
+    publicIp: publicIpInfo.ip || "-",
+    isp: publicIpInfo.isp || "-",
+    location: publicIpInfo.location || "",
     bandwidthMBps: Math.round(downloadMBps * 100) / 100,
     bandwidthMbps: Math.round(downloadMBps * 8 * 100) / 100,
     downloadMBps: Math.round(downloadMBps * 100) / 100,
@@ -755,7 +1062,7 @@ async function runSpeedTestImpl() {
     uploadMBps: Math.round(uploadMBps * 100) / 100,
     uploadMbps: Math.round(uploadMBps * 8 * 100) / 100,
     durationMs: Date.now() - startedAt,
-    sampledAt: new Date().toISOString(),
+    sampledAt: toLocalISOString(),
     source: "Server-side speed test"
   };
 }
@@ -827,10 +1134,11 @@ async function getWeatherImpl() {
     const forecast = await httpsJson(`https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto`);
     const current = forecast.current || {};
     const weatherMap = { 0: "晴", 1: "晴间多云", 2: "局部多云", 3: "阴", 45: "雾", 51: "小毛毛雨", 61: "小雨", 63: "中雨", 65: "大雨", 71: "小雪", 73: "中雪", 75: "大雪", 80: "阵雨", 95: "雷暴" };
-    return { ok: true, city: location.city || "当前位置", country: location.country_name || "", latitude, longitude, temperature: current.temperature_2m, humidity: current.relative_humidity_2m, windSpeed: current.wind_speed_10m, weatherCode: current.weather_code, summary: weatherMap[current.weather_code] || "实时天气", updatedAt: current.time || new Date().toISOString() };
+    return { ok: true, city: location.city || "当前位置", country: location.country_name || "", latitude, longitude, temperature: current.temperature_2m, humidity: current.relative_humidity_2m, windSpeed: current.wind_speed_10m, weatherCode: current.weather_code, summary: weatherMap[current.weather_code] || "实时天气", updatedAt: current.time || toLocalISOString() };
   } catch (err) {
     return { ok: false, city: "自动定位", summary: "天气不可用", temperature: "", message: err.message };
   }
+}
 
   async function runSmartSpeedTestDirect(payload) {
     const base = await runSpeedTestImpl();
@@ -895,7 +1203,7 @@ async function getWeatherImpl() {
         var avgLatency = validLatencies.reduce(function(s, r) { return s + r.latencyMs; }, 0) / validLatencies.length;
         if (avgLatency > 200) issues.push("平均延迟偏高 (" + avgLatency.toFixed(0) + "ms)，可能存在网络拥堵");
       }
-      return { ok: true, score: score, results: mapped, issues: issues, sampledAt: new Date().toISOString() };
+      return { ok: true, score: score, results: mapped, issues: issues, sampledAt: toLocalISOString() };
     } catch (err) {
       return { ok: false, score: 0, message: err.message };
     }
@@ -938,4 +1246,3 @@ async function getWeatherImpl() {
   }
 
 module.exports = { createApiRouter };
-}

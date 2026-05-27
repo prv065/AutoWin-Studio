@@ -2,6 +2,12 @@ const http = require("node:http");
 const https = require("node:https");
 const { Worker, isMainThread, parentPort, workerData } = require("node:worker_threads");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 class SpeedTestEngine {
   constructor(options = {}) {
     this.options = {
@@ -26,7 +32,7 @@ class SpeedTestEngine {
 
   async runFullTest(progressCallback) {
     const result = {
-      timestamp: new Date().toISOString(),
+      timestamp: toLocalISOString(),
       downloadSpeed: null,
       uploadSpeed: null,
       latency: null,

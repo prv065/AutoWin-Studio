@@ -2,6 +2,8 @@ const os = require("node:os");
 const fs = require("node:fs");
 const { spawnSync } = require("node:child_process");
 
+const isWin = process.platform === "win32";
+
 function readProcStat() {
   try {
     const content = fs.readFileSync("/proc/stat", "utf8");
@@ -17,6 +19,24 @@ function readProcStat() {
 }
 
 async function getCpuUsage() {
+  if (isWin) {
+    try {
+      const result = spawnSync("powershell", [
+        "-NoProfile", "-NonInteractive", "-Command",
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $cpu = Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average; [PSCustomObject]@{Usage=[math]::Round($cpu.Average,2);Cores=$env:NUMBER_OF_PROCESSORS} | ConvertTo-Json -Compress"
+      ], { encoding: "utf8", timeout: 5000 });
+      if (result.stdout && result.stdout.trim()) {
+        const parsed = JSON.parse(result.stdout.trim());
+        return {
+          usage: parsed.Usage || 0,
+          cores: Number(parsed.Cores) || os.cpus().length,
+          model: os.cpus()[0]?.model || "",
+          loadAvg: [0, 0, 0]
+        };
+      }
+    } catch {}
+    return { usage: 0, cores: os.cpus().length, model: os.cpus()[0]?.model || "", loadAvg: [0, 0, 0] };
+  }
   const stat1 = readProcStat();
   if (!stat1) return { usage: 0, cores: os.cpus().length, model: os.cpus()[0]?.model || "", loadAvg: os.loadavg() };
   await new Promise((resolve) => setTimeout(resolve, 200));
@@ -40,15 +60,17 @@ function getMemoryInfo() {
   const free = os.freemem();
   let buffers = 0;
   let cached = 0;
-  try {
-    const meminfo = fs.readFileSync("/proc/meminfo", "utf8");
-    const getValue = (key) => {
-      const match = meminfo.match(new RegExp(`${key}:\\s+(\\d+)`));
-      return match ? Number(match[1]) * 1024 : 0;
-    };
-    buffers = getValue("Buffers");
-    cached = getValue("Cached") + getValue("SReclaimable");
-  } catch {}
+  if (!isWin) {
+    try {
+      const meminfo = fs.readFileSync("/proc/meminfo", "utf8");
+      const getValue = (key) => {
+        const match = meminfo.match(new RegExp(`${key}:\\s+(\\d+)`));
+        return match ? Number(match[1]) * 1024 : 0;
+      };
+      buffers = getValue("Buffers");
+      cached = getValue("Cached") + getValue("SReclaimable");
+    } catch {}
+  }
   const used = total - free - buffers - cached;
   return {
     total,
@@ -61,6 +83,27 @@ function getMemoryInfo() {
 }
 
 function getDiskInfo() {
+  if (isWin) {
+    try {
+      const result = spawnSync("powershell", [
+        "-NoProfile", "-NonInteractive", "-Command",
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { [PSCustomObject]@{Filesystem=$_.DeviceID;Size=[math]::Round($_.Size/1GB,1).ToString()+'G';Used=[math]::Round(($_.Size-$_.FreeSpace)/1GB,1).ToString()+'G';Available=[math]::Round($_.FreeSpace/1GB,1).ToString()+'G';UsePercent=[math]::Round(($_.Size-$_.FreeSpace)/$_.Size*100,1).ToString()+'%';Mount=$_.DeviceID} } | ConvertTo-Json -Compress"
+      ], { encoding: "utf8", timeout: 5000 });
+      if (result.stdout && result.stdout.trim()) {
+        let parsed = JSON.parse(result.stdout.trim());
+        if (!Array.isArray(parsed)) parsed = [parsed];
+        return parsed.map(item => ({
+          filesystem: item.Filesystem || "",
+          size: item.Size || "",
+          used: item.Used || "",
+          available: item.Available || "",
+          usePercent: item.UsePercent || "",
+          mount: item.Mount || ""
+        }));
+      }
+    } catch {}
+    return [];
+  }
   try {
     const result = spawnSync("df", ["-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"], {
       encoding: "utf8",
@@ -85,6 +128,19 @@ function getDiskInfo() {
 }
 
 function getServiceStatus(serviceName) {
+  if (isWin) {
+    try {
+      const result = spawnSync("powershell", [
+        "-NoProfile", "-NonInteractive", "-Command",
+        `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $s = Get-Service -Name '${serviceName}' -ErrorAction SilentlyContinue; if ($s) { $s.Status.ToString() } else { 'notfound' }`
+      ], { encoding: "utf8", timeout: 5000 });
+      const status = (result.stdout || "").trim().toLowerCase();
+      const mapped = { running: "active", stopped: "inactive" };
+      return { name: serviceName, status: mapped[status] || (status === "notfound" ? "unknown" : status) };
+    } catch {
+      return { name: serviceName, status: "unknown" };
+    }
+  }
   try {
     const result = spawnSync("systemctl", ["is-active", serviceName], {
       encoding: "utf8",
@@ -98,6 +154,28 @@ function getServiceStatus(serviceName) {
 }
 
 function getTopProcesses() {
+  if (isWin) {
+    try {
+      const result = spawnSync("powershell", [
+        "-NoProfile", "-NonInteractive", "-Command",
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Process | Sort-Object -Property WorkingSet64 -Descending | Select-Object -First 20 | ForEach-Object { [PSCustomObject]@{User='SYSTEM';PID=$_.Id;CPU=[math]::Round($_.CPU,1);Mem=[math]::Round($_.WorkingSet64/1MB,1);Command=$_.ProcessName} } | ConvertTo-Json -Compress"
+      ], { encoding: "utf8", timeout: 5000 });
+      if (result.stdout && result.stdout.trim()) {
+        let parsed = JSON.parse(result.stdout.trim());
+        if (!Array.isArray(parsed)) parsed = [parsed];
+        return parsed.map(item => ({
+          user: item.User || "",
+          pid: Number(item.PID) || 0,
+          cpu: Number(item.CPU) || 0,
+          mem: Number(item.Mem) || 0,
+          vsz: "",
+          rss: "",
+          command: item.Command || ""
+        }));
+      }
+    } catch {}
+    return [];
+  }
   try {
     const result = spawnSync("ps", ["aux", "--sort=-%mem"], {
       encoding: "utf8",
@@ -157,7 +235,10 @@ function createMonitoringRouter({ log }) {
   });
 
   router.get("/services", function (req, res) {
-    const services = ["nginx", "autowin-server", "sshd", "docker", "containerd"].map(getServiceStatus);
+    const defaultServices = isWin
+      ? ["Winmgmt", "EventLog", "Schedule", "Spooler", "TermService"]
+      : ["nginx", "autowin-server", "sshd", "docker", "containerd"];
+    const services = defaultServices.map(getServiceStatus);
     res.json({ ok: true, services });
   });
 

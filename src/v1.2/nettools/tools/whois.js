@@ -1,6 +1,12 @@
 const net = require("node:net");
 const { EventEmitter } = require("node:events");
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 class WHOISEngine extends EventEmitter {
   constructor(options = {}) {
     super();
@@ -67,7 +73,7 @@ class WHOISEngine extends EventEmitter {
           domain: normalizedDomain,
           rawWhoisText: rawResult,
           ...parsedData,
-          queryTime: new Date().toISOString(),
+          queryTime: toLocalISOString(),
           serverUsed: server,
           redirectsFollowed: redirectCount
         };

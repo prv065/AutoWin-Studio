@@ -4,6 +4,12 @@ const path = require("path");
 const { promisify } = require("util");
 const execAsync = promisify(exec);
 
+function toLocalISOString(date) {
+  const d = date || new Date();
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
 class LogAnalyzer {
   constructor() {
     this.isAnalyzing = false;
@@ -484,7 +490,7 @@ ${logPreview}
 
       const finalResult = {
         id: Date.now(),
-        timestamp: new Date().toISOString(),
+        timestamp: toLocalISOString(),
         filePath: filePath,
         fileName: path.basename(filePath),
         userProblem: userProblem,
