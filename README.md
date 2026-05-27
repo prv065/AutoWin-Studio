@@ -92,7 +92,9 @@ AutoWin Studio 是一款**跨平台一体化工具平台**，将桌面自动化�
 | ├─ 端口扫描 | ✅ | ✅ | ✅ |
 | ├─ Traceroute | ✅ | ✅ | ✅ |
 | ├─ 网络监控 | ✅ | ✅ | ✅ |
-| ├─ 测网速 | ✅ | ✅ | ✅ |
+| ├─ 测网速 (v1.2增强引擎) | ✅ | ✅ | ✅ |
+| ├─ 网络诊断 (v1.2新增) | ✅ | ✅ | ✅ |
+| ├─ WHOIS 域名查询 (v1.2新增) | ✅ | ✅ | ✅ |
 | ├─ IP/MAC/子网工具 | ✅ | ✅ | ✅ |
 | ├─ RFC/端口/HTTP参考 | ✅ | ✅ | ✅ |
 | └─ 正则表达式测试 | ✅ | ✅ | ✅ |
@@ -193,19 +195,19 @@ AUTOWIN-STUDIO-PRO-2026
 
 | 文档 | 内容 | 适用人群 |
 |------|------|----------|
-| [USER_MANUAL_WINDOWS.md](docs/docs1.1/USER_MANUAL_WINDOWS.md) | Windows 桌面版完整手册 | Windows 用户 |
-| [USER_MANUAL_UBUNTU.md](docs/docs1.1/USER_MANUAL_UBUNTU.md) | Ubuntu 桌面版完整手册 | Linux 桌面用户 |
-| [USER_MANUAL_WEB.md](docs/docs1.1/USER_MANUAL_WEB.md) | Web 服务端版完整手册 | 运维部署人员 |
+| [USER_MANUAL_WINDOWS.md](docs/docs1.2/USER_MANUAL_WINDOWS.md) | Windows 桌面版完整手册 | Windows 用户 |
+| [USER_MANUAL_UBUNTU.md](docs/docs1.2/USER_MANUAL_UBUNTU.md) | Ubuntu 桌面版完整手册 | Linux 桌面用户 |
+| [USER_MANUAL_WEB.md](docs/docs1.2/WEB_README.md) | Web 服务端版完整手册 | 运维部署人员 |
 
 ### 参考文档
 
 | 文档 | 内容 |
 |------|------|
-| [FEATURES.md](docs/docs1.1/FEATURES.md) | 完整功能清单与技术细节 |
-| [SERVER_DEPLOYMENT.md](docs/docs1.1/SERVER_DEPLOYMENT.md) | Web 服务端详细部署指南 |
-| [PACKAGING_GUIDE.md](docs/docs1.1/PACKAGING_GUIDE.md) | 打包工具使用指南（含环境检测） |
-| [RELEASE_NOTES.md](docs/docs1.1/RELEASE_NOTES.md) | 版本迭代记录与关键变更 |
-| [RELEASE_PACKAGE.md](docs/docs1.1/RELEASE_PACKAGE.md) | 发布交付清单与核验项 |
+| [FEATURES.md](docs/docs1.2/FEATURES.md) | 完整功能清单与技术细节 |
+| [SERVER_DEPLOYMENT.md](docs/docs1.2/SERVER_DEPLOYMENT.md) | Web 服务端详细部署指南 |
+| [PACKAGING_GUIDE.md](docs/docs1.2/PACKAGING_GUIDE.md) | 打包工具使用指南（含环境检测） |
+| [RELEASE_NOTES.md](docs/docs1.2/RELEASE_NOTES.md) | 版本迭代记录与关键变更 |
+| [RELEASE_PACKAGE.md](docs/docs1.2/RELEASE_PACKAGE.md) | 发布交付清单与核验项 |
 
 > 💡 **快速选择**：首次使用请查看对应平台的用户手册；打包发布请查看 PACKAGING_GUIDE.md。
 
@@ -213,7 +215,39 @@ AUTOWIN-STUDIO-PRO-2026
 
 ## 📜 版本历史
 
-### v1.1.1 (当前版本) — 2026-05-14
+### v1.2.1 (当前版本) — 2026-05-27
+
+**🔴 关键 Bug 修复**
+- ✅ 修复 Windows Traceroute/Ping 中文乱码（"毫秒"显示为◆）— Windows 命令输出优先 GBK 解码
+- ✅ 修复日志时间比正常少8小时（UTC与本地时间偏差）— 新增 `toLocalISOString()` 统一本地时间
+- ✅ 修复 Web 端升级后配置和授权信息丢失 — 环境变量名修正 + 多路径配置备份恢复
+- ✅ 移除路由管理中重复的路径追踪功能（与 Traceroute 冗余）
+- ✅ 修复 Linux Web 端 Traceroute 启动失败（自动安装 traceroute 等系统依赖）
+- ✅ 修复 Windows 便携包打包被杀毒软件锁定卡住（自动清理旧产物）
+
+**📦 交付产物**
+- Windows: `setup.exe` + `portable.exe`
+- Ubuntu: `.AppImage` + `.deb`
+- Web: `autowin-studio-server-1.2.1-linux-x64.tar.gz`
+
+---
+
+### v1.2.0 — 2026-05-18
+
+**🆕 新功能**
+- ✨ 测速引擎重写（多节点并行测速，准确度提升至误差<15%）
+- ✨ 网络诊断功能（8站批量检测 + 0-100分健康评分系统）
+- ✨ SVG 仪表盘可视化（精美弧形动画仪表盘，实时显示测速结果）
+- ✨ WHOIS 域名查询（查询域名注册信息、隐私保护状态等）
+
+**🔧 重要改进**
+- 🔧 双版本架构支持（v1.1 稳定版 / v1.2 增强版并行维护）
+- 🔧 VersionManager 版本管理系统（versions/ 配置驱动）
+- 🔧 v2 可视化打包 GUI（版本选择、分支切换、环境检测一体化）
+
+---
+
+### v1.1.1 — 2026-05-14
 
 **🆕 新功能**
 - ✨ 可视化打包工具环境自动检测与一键修复
@@ -279,7 +313,7 @@ v1.0.0 (2026-04-28)
       ├── NetTools / Opstools 工具集
       └─ 单机授权模式
 
-v1.1.1 (2026-05-14) ← 当前版本
+v1.1.1 (2026-05-14)
   ├─ 多平台扩展
   │   ├── 新增 Ubuntu 桌面版
   │   └─ 新增 Web 服务端版
@@ -291,6 +325,27 @@ v1.1.1 (2026-05-14) ← 当前版本
       ├── 全局国际化完善
       ├── 安装脚本优化
       └─ Bug 修复（10+ 项）
+
+v1.2.0 (2026-05-18)
+  ├─ 网络工具增强
+  │   ├── 测速引擎重写（多节点并行）
+  │   ├── 网络诊断功能（健康评分）
+  │   ├── WHOIS 域名查询
+  │   └─ SVG 仪表盘可视化
+  └─ 架构升级
+      ├── 双版本架构（v1.1/v1.2 并行维护）
+      ├── VersionManager 版本管理系统
+      └─ v2 打包 GUI（分支切换+版本选择）
+
+v1.2.1 (2026-05-27) ← 当前版本
+  ├─ 关键 Bug 修复（6项）
+  │   ├── Windows 中文乱码修复（GBK编码）
+  │   ├── 日志时间偏差8小时修复
+  │   ├── Web升级配置保留增强
+  │   ├── 路径追踪去重清理
+  │   ├── Linux Traceroute依赖自动安装
+  │   └─ 便携包杀毒软件锁定修复
+  └─ 编码与时区统一处理
 
 未来规划 (Roadmap)
   ├── macOS 桌面版（评估中）
@@ -309,9 +364,13 @@ v1.1.1 (2026-05-14) ← 当前版本
 ```
 autowin-studio/
 ├── src/
-│   ├── main/               # Electron 主进程
+│   ├── main/               # Electron 主进程（当前活跃开发）
 │   │   ├── main.js         # 主入口、窗口管理、IPC
-│   │   └── nettools.js     # NetTools 后端实现
+│   │   ├── nettools.js     # NetTools 后端实现（Ping/DNS/Traceroute等）
+│   │   ├── route-manager.js    # 路由管理
+│   │   ├── proxy-server.js     # 代理服务器
+│   │   ├── log-analyzer.js     # 日志分析
+│   │   └── ca-manager.js       # 证书管理
 │   ├── renderer/           # 前端渲染进程
 │   │   ├── index.html      # 主界面
 │   │   ├── renderer.js     # 业务逻辑
@@ -320,21 +379,44 @@ autowin-studio/
 │   ├── server/             # Web 服务端（仅 Web 版使用）
 │   │   ├── server.js       # Express 主入口
 │   │   ├── web-bridge.js   # API 兼容层
-│   │   └── routes/         # API 路由
-│   └── shared/             # 共享模块
-│       ├── license.js      # 许可证验证
-│       ├── configDecryptor.js  # 配置解密
-│       └── helmRunner.js   # Helm 执行器
+│   │   └── routes/         # API 路由（auth/api/monitor/packager）
+│   ├── shared/             # 共享模块
+│   │   ├── license.js      # 许可证验证
+│   │   ├── configDecryptor.js  # 配置解密
+│   │   └── helmRunner.js   # Helm 执行器
+│   ├── common/             # 公共代码（数据/工具）
+│   │   ├── data/           # 静态数据（oui-db、端口表等）
+│   │   └── utils/          # 公共工具函数
+│   ├── overlay/            # 覆盖层（元素拾取器）
+│   ├── v1.1/               # v1.1 稳定版快照（main.js + preload.js）
+│   └── v1.2/               # v1.2 增量代码
+│       ├── main.js         # v1.2主入口覆盖
+│       ├── preload.js      # v1.2预加载覆盖
+│       └── nettools/tools/ # v1.2新增工具模块
+│           ├── speedtest-engine.js  # 测速引擎
+│           ├── diagnosis.js         # 网络诊断
+│           ├── whois.js             # WHOIS查询
+│           ├── route-manager.js     # 路由管理(Linux)
+│           └── ...
+├── versions/               # 版本配置（VersionManager驱动）
+│   ├── v1.1.json           # v1.1版本定义
+│   ├── v1.2.json           # v1.2版本定义
+│   └── current-version.json
 ├── scripts/                # 开发辅助脚本
 │   └── dev-web.js          # Web 开发模式启动脚本
 ├── build/                  # 构建脚本
-│   └── packager-gui.*      # 可视化打包工具
+│   ├── packager-gui.*      # 可视化打包工具（v1）
+│   ├── packager-gui-v2.html # 打包工具v2界面
+│   ├── VersionManager.js   # 版本管理器
+│   ├── AutoWinPackager.js  # 自动化打包核心
+│   └── package-*.js        # 平台打包脚本
 ├── deploy/                 # 部署脚本
-│   ├── install.sh          # Linux 安装脚本
+│   ├── install.sh          # Linux 安装/升级脚本
 │   └── uninstall.sh        # 卸载脚本
 ├── docs/                   # 文档
 │   ├── docs1.0/            # v1.0.0 版本文档
-│   └── docs1.1/            # v1.1.1 版本文档（当前）
+│   ├── docs1.1/            # v1.1.1 版本文档
+│   └── docs1.2/            # v1.2.x 版本文档（当前）
 ├── release/                # 打包产物输出目录
 ├── package.json
 ├── requirements.txt        # Python 依赖
@@ -413,8 +495,9 @@ rm -rf .dev-data/
 | **支持平台** | 3 个（Windows/Ubuntu/Web） |
 | **文档数量** | 15+ 份（用户手册 + 参考文档） |
 | **支持语言** | 中文 / 英文 |
-| **当前版本** | v1.1.1 (Stable) |
+| **当前版本** | v1.2.1 (Stable) |
 | **首个版本** | v1.0.0 (2026-04-28) |
+| **最新稳定版** | v1.2.1 (2026-05-27) |
 
 ---
 
@@ -456,7 +539,7 @@ rm -rf .dev-data/
 
 - **问题反馈**: 请提交 GitHub Issue
 - **功能建议**: 欢迎 Discussion 讨论
-- **技术支持**: 查看 [用户手册](docs/docs1.1/USER_MANUAL.md) 或 [FAQ](docs/docs1.1/USER_MANUAL_WEB.md#十-常见问题)
+- **技术支持**: 查看 [用户手册](docs/docs1.2/USER_MANUAL_WINDOWS.md) 或 [FAQ](docs/docs1.2/WEB_README.md#十-常见问题)
 
 ---
 
@@ -464,6 +547,6 @@ rm -rf .dev-data/
 
 **AutoWin Studio** — 让自动化更简单，让运维更高效 ⚡
 
-*当前版本: v1.1.1 | 最后更新: 2026-05-14*
+*当前版本: v1.2.1 | 最后更新: 2026-05-27*
 
 </div>
