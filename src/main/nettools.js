@@ -89,7 +89,8 @@ function resolveCommand(command) {
 
 function startPing(_event, payload = {}, getMainWindow) {
   const target = normalizeHostTarget(payload.target);
-  const count = clampNumber(payload.count, 1, 100, 4);
+  const isContinuous = payload.count === 0;
+  const count = isContinuous ? 999999 : clampNumber(payload.count, 1, 100, 4);
   if (!target) return { ok: false, message: "Target is required." };
   if (process.platform !== "win32") return startPingCli(target, count, getMainWindow);
 
@@ -1345,6 +1346,408 @@ function registerNetToolsHandlers({ ipcMain, shell, getMainWindow }) {
       return { ok: true, sampledAt: Date.now(), adapters, devices: _deviceCache };
     } catch (error) {
       return { ok: false, sampledAt: Date.now(), adapters: [], message: error.message };
+    }
+  });
+
+  let _staticSystemInfo = null;
+  let _staticLoading = false;
+  let _staticLoadPromise = null;
+  let _instantCache = null;
+
+  function _getAllDisksSync() {
+    if (process.platform !== "win32") {
+      try {
+        const stat = fs.statfsSync("/");
+        const totalBytes = Number(stat.blocks || 0) * Number(stat.bsize || 0);
+        const freeBytes = Number(stat.bavail || stat.bfree || 0) * Number(stat.bsize || 0);
+        if (totalBytes > 0) {
+          const totalGB = Math.round(totalBytes / 1073741824 * 10) / 10;
+          const freeGB = Math.round(freeBytes / 1073741824 * 10) / 10;
+          return [{ drive: "/", totalGB, freeGB, usedGB: Math.max(0, Math.round((totalGB - freeGB) * 10) / 10), pct: totalGB > 0 ? Math.round(((totalGB - freeGB) / totalGB) * 1000) / 10 : 0 }];
+        }
+      } catch {}
+      return [];
+    }
+    const disks = [];
+    for (let code = 65; code <= 90; code++) {
+      const letter = String.fromCharCode(code);
+      const root = letter + ":\\";
+      try {
+        const stat = fs.statfsSync(root);
+        const totalBytes = Number(stat.blocks || 0) * Number(stat.bsize || 0);
+        const freeBytes = Number(stat.bavail || stat.bfree || 0) * Number(stat.bsize || 0);
+        if (totalBytes <= 0) continue;
+        const totalGB = Math.round(totalBytes / 1073741824 * 10) / 10;
+        const freeGB = Math.round(freeBytes / 1073741824 * 10) / 10;
+        const usedGB = Math.max(0, Math.round((totalGB - freeGB) * 10) / 10);
+        const pct = totalGB > 0 ? Math.round((usedGB / totalGB) * 1000) / 10 : 0;
+        disks.push({ drive: letter + ":", totalGB, freeGB, usedGB, pct });
+      } catch {}
+    }
+    return disks;
+  }
+
+  function _parseIpconfigAdapters(raw) {
+    if (!raw) return [];
+    const adapters = [];
+    const blocks = raw.split(/\r?\n\r?\n/);
+    for (const block of blocks) {
+      const lines = block.split(/\r?\n/);
+      const headerLine = lines[0] || "";
+      const nameMatch = headerLine.match(/(?:适配器|Adapter)\s+(.+)/);
+      if (!nameMatch) continue;
+      const name = nameMatch[1].trim().replace(/:$/, "");
+      const adapter = { name, status: "connected", ipv4: [], ipv6: [], mac: "", gateway: "", subnet: "" };
+      let hasMediaDisconnected = false;
+      for (const line of lines.slice(1)) {
+        const trimmed = line.trim();
+        if (/媒体已断开|Media disconnected|断开连接/i.test(trimmed)) { adapter.status = "disconnected"; hasMediaDisconnected = true; }
+        const gwMatch = trimmed.match(/(?:Default Gateway|默认网关)[\s.:]+([\d.]*)/i);
+        if (gwMatch && gwMatch[1] && gwMatch[1] !== "0.0.0.0") adapter.gateway = gwMatch[1];
+        const ip4Match = trimmed.match(/(?:IPv4 地址|IPv4 Address|IP Address)[\s.:]+([\d.]+)/i);
+        if (ip4Match && !adapter.ipv4.includes(ip4Match[1])) adapter.ipv4.push(ip4Match[1]);
+        const ip6Match = trimmed.match(/(?:IPv6 地址|IPv6 Address|IPv6 Link-local|本地链接 IPv6 地址)[\s.:]+([a-fA-F0-9:%]+)/i);
+        if (ip6Match && !adapter.ipv6.includes(ip6Match[1])) adapter.ipv6.push(ip6Match[1]);
+        const macMatch = trimmed.match(/(?:物理地址|Physical Address|MAC)[\s.:]+([a-fA-F0-9:-]+)/i);
+        if (macMatch) adapter.mac = macMatch[1];
+        const subMatch = trimmed.match(/(?:子网掩码|Subnet Mask)[\s.:]+([\d.]+)/i);
+        if (subMatch) adapter.subnet = subMatch[1];
+      }
+      if (!hasMediaDisconnected && (adapter.ipv4.length > 0 || adapter.ipv6.length > 0)) adapters.push(adapter);
+    }
+    return adapters;
+  }
+
+  function _buildInstantCache() {
+    try {
+      const interfaces = os.networkInterfaces();
+      const allIps = [];
+      const allIpv6s = [];
+      let mac = "";
+      const adapters = [];
+      for (const [name, addresses] of Object.entries(interfaces)) {
+        const adapter = { name, ipv4: [], ipv6: [], mac: "", status: "connected" };
+        let hasNonInternal = false;
+        for (const item of (addresses || [])) {
+          if (!item.internal) hasNonInternal = true;
+          if (item.internal) continue;
+          if (item.family === "IPv4" && item.address) {
+            adapter.ipv4.push(item.address);
+            if (!allIps.includes(item.address)) allIps.push(item.address);
+          }
+          if (item.family === "IPv6" && item.address) {
+            adapter.ipv6.push(item.address);
+            if (!item.address.startsWith("fe80") && !allIpv6s.includes(item.address)) allIpv6s.push(item.address);
+          }
+          if (!adapter.mac && item.mac && item.mac !== "00:00:00:00:00:00") adapter.mac = item.mac;
+          if (!mac && item.mac && item.mac !== "00:00:00:00:00:00") mac = item.mac;
+        }
+        if (!hasNonInternal) adapter.status = "disconnected";
+        if (adapter.ipv4.length > 0 || adapter.ipv6.length > 0) adapters.push(adapter);
+      }
+      const ip = allIps[0] || "";
+      const ipv6 = allIpv6s[0] || "";
+      let gateway = "";
+      try {
+        const { execSync } = require("child_process");
+        const routeRaw = execSync("route print -4", { encoding: "utf8", windowsHide: true, timeout: 3000 });
+        const gwMap = {};
+        const lines = routeRaw.split(/\r?\n/);
+        for (const l of lines) {
+          if (/0\.0\.0\.0\s+0\.0\.0\.0/.test(l)) {
+            const parts = l.trim().split(/\s+/);
+            const gw = parts[2] || "";
+            const ifaceIp = parts[3] || parts[4] || "";
+            if (gw && /\d+\.\d+\.\d+\.\d+/.test(gw) && gw !== "0.0.0.0" && ifaceIp) {
+              gwMap[ifaceIp] = gw;
+              if (!gateway) gateway = gw;
+            }
+          }
+        }
+        for (const a of adapters) {
+          for (const ip4 of (a.ipv4 || [])) {
+            if (gwMap[ip4]) { a.gateway = gwMap[ip4]; break; }
+          }
+        }
+      } catch (_) {}
+      const totalMem = os.totalmem();
+      const freeMem = os.freemem();
+      const memUsedGB = Math.round((totalMem - freeMem) / 1073741824 * 10) / 10;
+      const memTotalGB = Math.round(totalMem / 1073741824 * 10) / 10;
+      const memoryUsage = Math.round(((totalMem - freeMem) / totalMem) * 1000) / 10;
+      let battery = null;
+      try { const { getBatteryInfo } = require("electron"); battery = getBatteryInfo?.() || null; } catch (_) {}
+      _instantCache = {
+        ip, ipv6, mac,
+        allIps, allIpv6s, gateway,
+        adapters,
+        hostname: os.hostname() || "--",
+        os: `${os.type()} ${os.release()}`,
+        cpuName: os.cpus()[0]?.model || "Unknown",
+        battery,
+        memoryUsage,
+        memUsedGB,
+        memTotalGB,
+        uptime: os.uptime(),
+        disks: _getAllDisksSync()
+      };
+    } catch (_) {
+      _instantCache = { ip: "--", ipv6: "--", mac: "--", allIps: [], allIpv6s: [], gateway: "--", adapters: [], hostname: "--", os: "--", cpuName: "--", battery: null, memoryUsage: 0, memUsedGB: 0, memTotalGB: 0, uptime: 0, disks: [] };
+    }
+  }
+
+  _buildInstantCache();
+
+  ipcMain.handle("nettools:systemInfoInstant", () => {
+    if (!_instantCache) _buildInstantCache();
+    return _instantCache;
+  });
+
+  function _execFileAsync(cmd, args, timeoutMs) {
+    return new Promise((resolve) => {
+      const child = spawn(cmd, args, { windowsHide: true });
+      let stdout = "";
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) { settled = true; try { child.kill(); } catch (_) {} resolve(null); }
+      }, timeoutMs);
+      child.stdout.on("data", (d) => { stdout += d.toString(); });
+      child.stderr.on("data", () => {});
+      child.on("error", () => { if (!settled) { settled = true; clearTimeout(timer); resolve(null); } });
+      child.on("close", (code) => { if (!settled) { settled = true; clearTimeout(timer); resolve(code === 0 ? stdout : null); } });
+    });
+  }
+
+  function getHomeDiskInfoFast() {
+    const roots = new Set();
+    const addRoot = (value) => {
+      const match = String(value || "").match(/^[A-Za-z]:/);
+      if (match) roots.add(`${match[0].toUpperCase()}\\`);
+    };
+
+    if (process.platform === "win32") {
+      addRoot(process.env.SystemDrive);
+      addRoot(process.env.HOMEDRIVE);
+      addRoot(process.env.SystemRoot);
+      addRoot(process.cwd());
+    } else {
+      roots.add("/");
+    }
+
+    const disks = [];
+    for (const root of roots) {
+      try {
+        const stat = fs.statfsSync(root);
+        const totalBytes = Number(stat.blocks || 0) * Number(stat.bsize || 0);
+        const freeBytes = Number(stat.bavail || stat.bfree || 0) * Number(stat.bsize || 0);
+        if (totalBytes <= 0) continue;
+        const totalGB = Math.round((totalBytes / 1073741824) * 10) / 10;
+        const freeGB = Math.round((freeBytes / 1073741824) * 10) / 10;
+        const usedGB = Math.max(0, Math.round((totalGB - freeGB) * 10) / 10);
+        const pct = totalGB > 0 ? Math.round((usedGB / totalGB) * 1000) / 10 : 0;
+        disks.push({ drive: process.platform === "win32" ? root.slice(0, 2) : root, totalGB, freeGB, usedGB, pct });
+      } catch {
+        // Skip inaccessible drives; static home data must stay non-blocking.
+      }
+    }
+    return disks;
+  }
+
+  async function _loadStaticSystemInfo() {
+    const interfaces = os.networkInterfaces();
+    const allIps = [];
+    const allIpv6s = [];
+    let mac = "";
+    for (const [name, addresses] of Object.entries(interfaces)) {
+      for (const item of (addresses || [])) {
+        if (item.internal) continue;
+        if (item.family === "IPv4" && item.address && !allIps.includes(item.address)) {
+          allIps.push(item.address);
+        }
+        if (item.family === "IPv6" && item.address && !item.address.startsWith("fe80") && !allIpv6s.includes(item.address)) {
+          allIpv6s.push(item.address);
+        }
+        if (!mac && item.mac && item.mac !== "00:00:00:00:00:00") mac = item.mac;
+      }
+    }
+    const ip = allIps[0] || "";
+    const ipv6 = allIpv6s[0] || "";
+
+    const osName = `${os.type()} ${os.release()}`;
+    const cpuName = os.cpus()[0]?.model || "Unknown";
+    const hostname = os.hostname() || "Unknown";
+    let battery = null;
+    try { const { getBatteryInfo } = require("electron"); battery = getBatteryInfo?.() || null; } catch (_) {}
+
+    let gateway = "";
+    let disks = [];
+
+    const gwTask = process.platform === "win32"
+      ? _execFileAsync("route", ["print", "-4"], 5000).then((raw) => {
+          if (!raw) return "";
+          const gateways = [];
+          const lines = raw.split(/\r?\n/);
+          for (const l of lines) {
+            if (/0\.0\.0\.0\s+0\.0\.0\.0/.test(l)) {
+              const parts = l.trim().split(/\s+/);
+              const gw = parts[2] || parts[3] || "";
+              if (gw && /\d+\.\d+\.\d+\.\d+/.test(gw) && gw !== "0.0.0.0" && !gateways.includes(gw)) gateways.push(gw);
+            }
+          }
+          return gateways.join(", ");
+        })
+      : _execFileAsync("ip", ["route", "show", "default"], 3000).then((raw) => {
+          if (!raw) return "";
+          const gateways = [];
+          const lines = raw.trim().split("\n");
+          for (const line of lines) {
+            const m = line.match(/via\s+(\S+)/);
+            if (m && m[1] && !gateways.includes(m[1])) gateways.push(m[1]);
+          }
+          return gateways.join(", ");
+        });
+
+    const diskTask = Promise.resolve(_getAllDisksSync());
+
+    const timeout = new Promise((resolve) => setTimeout(() => resolve({ gateway: "", disks: [] }), 5000));
+    const race = Promise.all([gwTask, diskTask]);
+
+    const [gwResult, diskResult] = await Promise.race([race, timeout]).then(([gw, dk]) => {
+      return [gw || "", Array.isArray(dk) ? dk : []];
+    });
+
+    gateway = gwResult;
+    disks = diskResult;
+    return { ip, ipv6, mac, allIps, allIpv6s, gateway, hostname, os: osName, cpuName, battery, disks };
+  }
+
+  ipcMain.handle("nettools:networkAdapters", async () => {
+    try {
+      const interfaces = os.networkInterfaces();
+      const adapters = [];
+      for (const [name, addresses] of Object.entries(interfaces)) {
+        const adapter = { name, status: "connected", ipv4: [], ipv6: [], mac: "", gateway: "", subnet: "" };
+        let hasNonInternal = false;
+        for (const item of (addresses || [])) {
+          if (!item.internal) hasNonInternal = true;
+          if (item.internal) continue;
+          if (item.family === "IPv4" && item.address) adapter.ipv4.push(item.address);
+          if (item.family === "IPv6" && item.address) adapter.ipv6.push(item.address);
+          if (!adapter.mac && item.mac && item.mac !== "00:00:00:00:00:00") adapter.mac = item.mac;
+        }
+        if (!hasNonInternal) adapter.status = "disconnected";
+        if (adapter.ipv4.length > 0 || adapter.ipv6.length > 0) adapters.push(adapter);
+      }
+      if (process.platform === "win32") {
+        try {
+          const routeRaw = await _execFileAsync("route", ["print", "-4"], 3000);
+          if (routeRaw) {
+            const gwMap = {};
+            const lines = routeRaw.split(/\r?\n/);
+            for (const l of lines) {
+              if (/0\.0\.0\.0\s+0\.0\.0\.0/.test(l)) {
+                const parts = l.trim().split(/\s+/);
+                const gw = parts[2] || "";
+                const ifaceIp = parts[3] || parts[4] || "";
+                if (gw && /\d+\.\d+\.\d+\.\d+/.test(gw) && gw !== "0.0.0.0" && ifaceIp) gwMap[ifaceIp] = gw;
+              }
+            }
+            for (const a of adapters) {
+              for (const ip4 of (a.ipv4 || [])) {
+                if (gwMap[ip4]) { a.gateway = gwMap[ip4]; break; }
+              }
+            }
+          }
+        } catch (_) {}
+      } else {
+        try {
+          const gwRaw = await _execFileAsync("ip", ["route", "show", "default"], 3000);
+          if (gwRaw) {
+            const gwMatch = gwRaw.match(/via\s+(\S+)/);
+            if (gwMatch && adapters[0]) adapters[0].gateway = gwMatch[1];
+          }
+        } catch (_) {}
+      }
+      return adapters;
+    } catch (_) { return []; }
+  });
+
+  ipcMain.handle("nettools:systemInfo", async () => {
+    try {
+      if (_staticSystemInfo) return _staticSystemInfo;
+      if (_staticLoadPromise) return _staticSystemInfo || null;
+      _staticLoadPromise = _loadStaticSystemInfo();
+      try {
+        _staticSystemInfo = await _staticLoadPromise;
+      } finally {
+        _staticLoadPromise = null;
+      }
+      return _staticSystemInfo;
+    } catch (error) {
+      _staticLoadPromise = null;
+      return { ip: "--", ipv6: "--", mac: "--", gateway: "--", hostname: os.hostname() || "--", os: os.type(), cpuName: "Unknown", battery: null, disks: [] };
+    }
+  });
+
+  ipcMain.handle("nettools:dynamicInfo", async () => {
+    try {
+      let cpuUsage = 0;
+      let memoryUsage = 0;
+      let memUsedGB = 0, memTotalGB = 0;
+      let uptime = "";
+      if (process.platform === "win32") {
+        const cpus1 = os.cpus();
+        const idle1 = cpus1.reduce((s, c) => s + c.times.idle, 0);
+        const total1 = cpus1.reduce((s, c) => s + Object.values(c.times).reduce((a, b) => a + b, 0), 0);
+        await new Promise(r => setTimeout(r, 100));
+        const cpus2 = os.cpus();
+        const idle2 = cpus2.reduce((s, c) => s + c.times.idle, 0);
+        const total2 = cpus2.reduce((s, c) => s + Object.values(c.times).reduce((a, b) => a + b, 0), 0);
+        const idleDiff = idle2 - idle1;
+        const totalDiff = total2 - total1;
+        cpuUsage = totalDiff > 0 ? Math.round(((totalDiff - idleDiff) / totalDiff) * 1000) / 10 : 0;
+        const totalMem = os.totalmem();
+        const freeMem = os.freemem();
+        memUsedGB = Math.round((totalMem - freeMem) / 1073741824 * 10) / 10;
+        memTotalGB = Math.round(totalMem / 1073741824 * 10) / 10;
+        memoryUsage = Math.round(((totalMem - freeMem) / totalMem) * 1000) / 10;
+      } else {
+        const load = os.loadavg()[0] || 0;
+        const cpus = os.cpus().length || 1;
+        cpuUsage = Math.min(100, Math.round((load / cpus) * 100 * 10) / 10);
+        const totalMem = os.totalmem();
+        const freeMem = os.freemem();
+        memUsedGB = Math.round((totalMem - freeMem) / 1073741824 * 10) / 10;
+        memTotalGB = Math.round(totalMem / 1073741824 * 10) / 10;
+        memoryUsage = Math.round(((totalMem - freeMem) / totalMem) * 1000) / 10;
+      }
+      const uptimeSec = Math.floor(os.uptime());
+      const days = Math.floor(uptimeSec / 86400);
+      const hours = Math.floor((uptimeSec % 86400) / 3600);
+      const mins = Math.floor((uptimeSec % 3600) / 60);
+      uptime = days > 0 ? `${days}天 ${String(hours).padStart(2,"0")}时${String(mins).padStart(2,"0")}分钟` : hours > 0 ? `${hours}时${mins}分` : `${mins}分`;
+      return { cpuUsage, memoryUsage, memUsedGB, memTotalGB, uptime };
+    } catch (error) {
+      return { cpuUsage: 0, memoryUsage: 0, memUsedGB: 0, memTotalGB: 0, uptime: "--" };
+    }
+  });
+
+  ipcMain.handle("nettools:gateway", async () => {
+    try {
+      let gateway = "";
+      if (process.platform === "win32") {
+        const gwResult = spawnSync("powershell.exe", ["-NoProfile", "-Command",
+          "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | Select-Object -First 1).NextHop"
+        ], { encoding: "utf8", windowsHide: true, timeout: 3000 });
+        if (gwResult.status === 0 && gwResult.stdout.trim()) gateway = gwResult.stdout.trim();
+      } else {
+        const gwResult = spawnSync("ip", ["route", "show", "default"], { encoding: "utf8", timeout: 3000 });
+        const gwMatch = (gwResult.stdout || "").match(/via\s+(\S+)/);
+        if (gwMatch) gateway = gwMatch[1];
+      }
+      return { gateway: gateway || null };
+    } catch (error) {
+      return { gateway: null };
     }
   });
   ipcMain.handle("nettools:speedtest", async () => {

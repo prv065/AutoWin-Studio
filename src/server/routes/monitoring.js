@@ -21,19 +21,27 @@ function readProcStat() {
 async function getCpuUsage() {
   if (isWin) {
     try {
-      const result = spawnSync("powershell", [
-        "-NoProfile", "-NonInteractive", "-Command",
-        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $cpu = Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average; [PSCustomObject]@{Usage=[math]::Round($cpu.Average,2);Cores=$env:NUMBER_OF_PROCESSORS} | ConvertTo-Json -Compress"
-      ], { encoding: "utf8", timeout: 5000 });
-      if (result.stdout && result.stdout.trim()) {
-        const parsed = JSON.parse(result.stdout.trim());
-        return {
-          usage: parsed.Usage || 0,
-          cores: Number(parsed.Cores) || os.cpus().length,
-          model: os.cpus()[0]?.model || "",
-          loadAvg: [0, 0, 0]
-        };
+      const cpus = os.cpus();
+      const startMeasure = cpus.map((cpu) => Object.values(cpu.times).reduce((a, b) => a + b, 0));
+      const startIdle = cpus.map((cpu) => cpu.times.idle);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const endCpus = os.cpus();
+      const endMeasure = endCpus.map((cpu) => Object.values(cpu.times).reduce((a, b) => a + b, 0));
+      const endIdle = endCpus.map((cpu) => cpu.times.idle);
+      let totalUsage = 0;
+      for (let i = 0; i < cpus.length; i += 1) {
+        const idleDiff = endIdle[i] - startIdle[i];
+        const totalDiff = endMeasure[i] - startMeasure[i];
+        if (totalDiff > 0) {
+          totalUsage += ((totalDiff - idleDiff) / totalDiff) * 100;
+        }
       }
+      return {
+        usage: cpus.length > 0 ? Math.round((totalUsage / cpus.length) * 100) / 100 : 0,
+        cores: cpus.length,
+        model: cpus[0]?.model || "",
+        loadAvg: [0, 0, 0]
+      };
     } catch {}
     return { usage: 0, cores: os.cpus().length, model: os.cpus()[0]?.model || "", loadAvg: [0, 0, 0] };
   }
@@ -82,27 +90,56 @@ function getMemoryInfo() {
   };
 }
 
+function formatBytes(bytes) {
+  if (!bytes || bytes <= 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+}
+
+function getFastDiskInfo() {
+  const roots = new Set();
+  const addRoot = (value) => {
+    const match = String(value || "").match(/^[A-Za-z]:/);
+    if (match) roots.add(`${match[0].toUpperCase()}\\`);
+  };
+
+  if (isWin) {
+    addRoot(process.env.SystemDrive);
+    addRoot(process.env.HOMEDRIVE);
+    addRoot(process.env.SystemRoot);
+    addRoot(process.cwd());
+  } else {
+    roots.add("/");
+  }
+
+  const disks = [];
+  for (const root of roots) {
+    try {
+      const stat = fs.statfsSync(root);
+      const total = Number(stat.blocks || 0) * Number(stat.bsize || 0);
+      const free = Number(stat.bavail || stat.bfree || 0) * Number(stat.bsize || 0);
+      if (total <= 0) continue;
+      const used = Math.max(0, total - free);
+      disks.push({
+        filesystem: isWin ? "Local Disk" : root,
+        size: formatBytes(total),
+        used: formatBytes(used),
+        available: formatBytes(free),
+        usePercent: Math.round((used / total) * 1000) / 10,
+        mount: isWin ? root.slice(0, 2) : root
+      });
+    } catch {
+      // Skip inaccessible drives; monitoring must return quickly.
+    }
+  }
+  return disks;
+}
+
 function getDiskInfo() {
   if (isWin) {
-    try {
-      const result = spawnSync("powershell", [
-        "-NoProfile", "-NonInteractive", "-Command",
-        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object { [PSCustomObject]@{Filesystem=$_.DeviceID;Size=[math]::Round($_.Size/1GB,1).ToString()+'G';Used=[math]::Round(($_.Size-$_.FreeSpace)/1GB,1).ToString()+'G';Available=[math]::Round($_.FreeSpace/1GB,1).ToString()+'G';UsePercent=[math]::Round(($_.Size-$_.FreeSpace)/$_.Size*100,1).ToString()+'%';Mount=$_.DeviceID} } | ConvertTo-Json -Compress"
-      ], { encoding: "utf8", timeout: 5000 });
-      if (result.stdout && result.stdout.trim()) {
-        let parsed = JSON.parse(result.stdout.trim());
-        if (!Array.isArray(parsed)) parsed = [parsed];
-        return parsed.map(item => ({
-          filesystem: item.Filesystem || "",
-          size: item.Size || "",
-          used: item.Used || "",
-          available: item.Available || "",
-          usePercent: item.UsePercent || "",
-          mount: item.Mount || ""
-        }));
-      }
-    } catch {}
-    return [];
+    return getFastDiskInfo();
   }
   try {
     const result = spawnSync("df", ["-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"], {
@@ -129,17 +166,7 @@ function getDiskInfo() {
 
 function getServiceStatus(serviceName) {
   if (isWin) {
-    try {
-      const result = spawnSync("powershell", [
-        "-NoProfile", "-NonInteractive", "-Command",
-        `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $s = Get-Service -Name '${serviceName}' -ErrorAction SilentlyContinue; if ($s) { $s.Status.ToString() } else { 'notfound' }`
-      ], { encoding: "utf8", timeout: 5000 });
-      const status = (result.stdout || "").trim().toLowerCase();
-      const mapped = { running: "active", stopped: "inactive" };
-      return { name: serviceName, status: mapped[status] || (status === "notfound" ? "unknown" : status) };
-    } catch {
-      return { name: serviceName, status: "unknown" };
-    }
+    return { name: serviceName, status: "unknown" };
   }
   try {
     const result = spawnSync("systemctl", ["is-active", serviceName], {
@@ -153,26 +180,56 @@ function getServiceStatus(serviceName) {
   }
 }
 
+function parseCsvLine(line) {
+  const cells = [];
+  let current = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (char === '"' && line[i + 1] === '"') {
+      current += '"';
+      i += 1;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (char === "," && !quoted) {
+      cells.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current);
+  return cells;
+}
+
 function getTopProcesses() {
   if (isWin) {
     try {
-      const result = spawnSync("powershell", [
-        "-NoProfile", "-NonInteractive", "-Command",
-        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Process | Sort-Object -Property WorkingSet64 -Descending | Select-Object -First 20 | ForEach-Object { [PSCustomObject]@{User='SYSTEM';PID=$_.Id;CPU=[math]::Round($_.CPU,1);Mem=[math]::Round($_.WorkingSet64/1MB,1);Command=$_.ProcessName} } | ConvertTo-Json -Compress"
-      ], { encoding: "utf8", timeout: 5000 });
-      if (result.stdout && result.stdout.trim()) {
-        let parsed = JSON.parse(result.stdout.trim());
-        if (!Array.isArray(parsed)) parsed = [parsed];
-        return parsed.map(item => ({
-          user: item.User || "",
-          pid: Number(item.PID) || 0,
-          cpu: Number(item.CPU) || 0,
-          mem: Number(item.Mem) || 0,
-          vsz: "",
-          rss: "",
-          command: item.Command || ""
-        }));
-      }
+      const result = spawnSync("tasklist", ["/FO", "CSV", "/NH"], {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 2500
+      });
+      if (result.status !== 0 || !result.stdout) return [];
+      return result.stdout.split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map(parseCsvLine)
+        .map((parts) => {
+          const memKB = Number(String(parts[4] || "").replace(/[^\d]/g, "")) || 0;
+          return {
+            user: "",
+            pid: Number(parts[1]) || 0,
+            cpu: 0,
+            mem: Math.round((memKB / 1024) * 100) / 100,
+            vsz: "",
+            rss: memKB ? formatBytes(memKB * 1024) : "",
+            command: parts[0] || ""
+          };
+        })
+        .filter((item) => item.pid)
+        .sort((a, b) => b.mem - a.mem)
+        .slice(0, 20);
     } catch {}
     return [];
   }
@@ -210,24 +267,108 @@ function getSystemInfo() {
   };
 }
 
+let systemCache = { full: null, fullTs: 0, lite: null, liteTs: 0, fullPromise: null, litePromise: null };
+let servicesCache = { value: null, ts: 0 };
+const MONITORING_CACHE_TTL = 5000;
+
+async function buildMonitoringSystem(lite) {
+  const [cpu, disk, processes] = await Promise.all([
+    getCpuUsage(),
+    Promise.resolve(getDiskInfo()),
+    lite ? Promise.resolve([]) : Promise.resolve(getTopProcesses())
+  ]);
+  return {
+    ok: true,
+    lite: Boolean(lite),
+    system: getSystemInfo(),
+    cpu,
+    memory: getMemoryInfo(),
+    disk,
+    processes
+  };
+}
+
+async function getMonitoringSystem(lite) {
+  const valueKey = lite ? "lite" : "full";
+  const tsKey = lite ? "liteTs" : "fullTs";
+  const promiseKey = lite ? "litePromise" : "fullPromise";
+  const now = Date.now();
+  if (systemCache[valueKey] && (now - systemCache[tsKey]) < MONITORING_CACHE_TTL) {
+    return systemCache[valueKey];
+  }
+  if (!systemCache[promiseKey]) {
+    systemCache[promiseKey] = buildMonitoringSystem(lite)
+      .then((result) => {
+        systemCache[valueKey] = result;
+        systemCache[tsKey] = Date.now();
+        return result;
+      })
+      .finally(() => { systemCache[promiseKey] = null; });
+  }
+  return systemCache[promiseKey];
+}
+
+function getPrimaryLanIp() {
+  try {
+    const interfaces = os.networkInterfaces();
+    for (const addresses of Object.values(interfaces)) {
+      const hit = (addresses || []).find((iface) => !iface.internal && iface.family === "IPv4");
+      if (hit) return hit.address;
+    }
+  } catch {}
+  return "";
+}
+
+function getWindowsLocalServices() {
+  let runningNames = new Set();
+  try {
+    const result = spawnSync("tasklist", ["/FO", "CSV", "/NH"], {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 2500
+    });
+    runningNames = new Set((result.stdout || "")
+      .split(/\r?\n/)
+      .map((line) => parseCsvLine(line)[0])
+      .filter(Boolean)
+      .map((name) => name.toLowerCase()));
+  } catch {}
+
+  const services = [
+    { name: "Python", processName: "python.exe" },
+    { name: "Node.js", processName: "node.exe" },
+    { name: "Electron", processName: "autowin studio.exe" },
+    { name: "Chrome", processName: "chrome.exe" }
+  ].map((item) => ({
+    name: item.name,
+    status: runningNames.has(item.processName) ? "active" : "inactive"
+  }));
+
+  const localIp = getPrimaryLanIp();
+  services.push({ name: "网络连接", status: localIp ? "active" : "inactive", note: localIp || "未检测到网络" });
+  return services;
+}
+
+function getMonitoringServices() {
+  const now = Date.now();
+  if (servicesCache.value && (now - servicesCache.ts) < MONITORING_CACHE_TTL) {
+    return servicesCache.value;
+  }
+  const services = isWin
+    ? getWindowsLocalServices()
+    : ["nginx", "autowin-server", "sshd", "docker", "containerd"].map(getServiceStatus);
+  const result = { ok: true, services };
+  servicesCache = { value: result, ts: now };
+  return result;
+}
+
 function createMonitoringRouter({ log }) {
   const router = require("express").Router();
 
   router.get("/system", async function (req, res) {
     try {
-      const [cpu, disk, processes] = await Promise.all([
-        getCpuUsage(),
-        Promise.resolve(getDiskInfo()),
-        Promise.resolve(getTopProcesses())
-      ]);
-      res.json({
-        ok: true,
-        system: getSystemInfo(),
-        cpu,
-        memory: getMemoryInfo(),
-        disk,
-        processes
-      });
+      res.set("Cache-Control", "private, max-age=2");
+      res.json(await getMonitoringSystem(req.query.lite === "1" || req.query.lite === "true"));
     } catch (err) {
       log("ERROR", "Monitoring system error: " + err.message);
       res.json({ ok: false, message: err.message });
@@ -235,11 +376,8 @@ function createMonitoringRouter({ log }) {
   });
 
   router.get("/services", function (req, res) {
-    const defaultServices = isWin
-      ? ["Winmgmt", "EventLog", "Schedule", "Spooler", "TermService"]
-      : ["nginx", "autowin-server", "sshd", "docker", "containerd"];
-    const services = defaultServices.map(getServiceStatus);
-    res.json({ ok: true, services });
+    res.set("Cache-Control", "private, max-age=2");
+    res.json(getMonitoringServices());
   });
 
   router.get("/processes", function (req, res) {

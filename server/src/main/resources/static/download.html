@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoWin Studio - 客户端下载</title>
+<style>
+:root {
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-light: #eef2ff;
+  --success: #059669;
+  --success-light: #ecfdf5;
+  --gray-50: #f9fafb;
+  --gray-100: #f3f4f6;
+  --gray-200: #e5e7eb;
+  --gray-300: #d1d5db;
+  --gray-400: #9ca3af;
+  --gray-500: #6b7280;
+  --gray-600: #4b5563;
+  --gray-700: #374151;
+  --gray-800: #1f2937;
+  --gray-900: #111827;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+  --shadow-md: 0 4px 6px rgba(0,0,0,.07), 0 2px 4px rgba(0,0,0,.06);
+  --shadow-lg: 0 10px 15px rgba(0,0,0,.1), 0 4px 6px rgba(0,0,0,.05);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; background: var(--gray-50); color: var(--gray-800); line-height: 1.6; }
+
+.hero {
+  background: linear-gradient(135deg, var(--primary) 0%, #7c3aed 100%);
+  color: #fff; padding: 80px 24px; text-align: center;
+}
+.hero h1 { font-size: 36px; font-weight: 700; margin-bottom: 12px; }
+.hero p { font-size: 18px; opacity: .9; max-width: 600px; margin: 0 auto; }
+.hero .version-badge { display: inline-block; background: rgba(255,255,255,.2); padding: 4px 12px; border-radius: 20px; font-size: 14px; margin-top: 12px; }
+
+.container { max-width: 960px; margin: -40px auto 40px; padding: 0 24px; position: relative; z-index: 1; }
+
+.platform-tabs { display: flex; gap: 8px; margin-bottom: 24px; justify-content: center; }
+.platform-tab {
+  padding: 10px 24px; border-radius: 8px; border: 2px solid var(--gray-200);
+  background: #fff; cursor: pointer; font-size: 15px; font-weight: 500;
+  transition: all .2s; display: flex; align-items: center; gap: 8px;
+}
+.platform-tab:hover { border-color: var(--primary); color: var(--primary); }
+.platform-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.platform-tab .icon { font-size: 20px; }
+
+.download-card {
+  background: #fff; border-radius: var(--radius); box-shadow: var(--shadow-lg);
+  padding: 32px; margin-bottom: 20px; transition: transform .2s;
+}
+.download-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+
+.download-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.download-header h2 { font-size: 20px; font-weight: 600; }
+.download-header .arch { font-size: 13px; color: var(--gray-500); }
+
+.download-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.info-item { text-align: center; padding: 12px; background: var(--gray-50); border-radius: 8px; }
+.info-item .value { font-size: 18px; font-weight: 600; color: var(--primary); }
+.info-item .label { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+
+.download-btn {
+  display: block; width: 100%; padding: 14px; border: none; border-radius: 8px;
+  background: var(--primary); color: #fff; font-size: 16px; font-weight: 600;
+  cursor: pointer; transition: all .2s; text-align: center;
+}
+.download-btn:hover { background: var(--primary-hover); transform: translateY(-1px); }
+.download-btn .btn-icon { margin-right: 8px; }
+
+.changelog { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--gray-100); }
+.changelog h3 { font-size: 15px; font-weight: 600; margin-bottom: 12px; color: var(--gray-700); }
+.changelog ul { list-style: none; padding: 0; }
+.changelog li { padding: 4px 0; font-size: 14px; color: var(--gray-600); display: flex; align-items: flex-start; gap: 8px; }
+.changelog li::before { content: "✓"; color: var(--success); font-weight: 600; flex-shrink: 0; }
+
+.system-reqs { margin-top: 40px; }
+.system-reqs h2 { font-size: 20px; font-weight: 600; margin-bottom: 16px; text-align: center; }
+.req-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.req-card { background: #fff; border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow); }
+.req-card h3 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+.req-card ul { list-style: none; padding: 0; }
+.req-card li { font-size: 13px; color: var(--gray-600); padding: 3px 0; }
+
+.footer { text-align: center; padding: 40px 24px; color: var(--gray-400); font-size: 13px; }
+.footer a { color: var(--primary); text-decoration: none; }
+
+.loading { display: flex; align-items: center; justify-content: center; padding: 60px; }
+.spinner { width: 40px; height: 40px; border: 3px solid var(--gray-200); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.no-versions { text-align: center; padding: 60px; color: var(--gray-400); }
+.no-versions .icon { font-size: 48px; margin-bottom: 12px; }
+
+@media (max-width: 640px) {
+  .hero { padding: 48px 16px; }
+  .hero h1 { font-size: 24px; }
+  .hero p { font-size: 15px; }
+  .container { margin-top: -24px; }
+  .download-card { padding: 20px; }
+  .req-grid { grid-template-columns: 1fr; }
+  .platform-tabs { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <h1>AutoWin Studio</h1>
+  <p>企业级网络工具与设备管理平台</p>
+  <div class="version-badge" id="latestVersion">加载中...</div>
+</div>
+
+<div class="container">
+  <div class="platform-tabs" id="platformTabs">
+    <button class="platform-tab active" data-platform="win-x64" onclick="switchPlatform('win-x64')">
+      <span class="icon">🪟</span> Windows x64
+    </button>
+    <button class="platform-tab" data-platform="win-arm64" onclick="switchPlatform('win-arm64')">
+      <span class="icon">🪟</span> Windows ARM64
+    </button>
+    <button class="platform-tab" data-platform="mac-arm64" onclick="switchPlatform('mac-arm64')">
+      <span class="icon">🍎</span> macOS ARM
+    </button>
+    <button class="platform-tab" data-platform="mac-x64" onclick="switchPlatform('mac-x64')">
+      <span class="icon">🍎</span> macOS x64
+    </button>
+    <button class="platform-tab" data-platform="linux-x64" onclick="switchPlatform('linux-x64')">
+      <span class="icon">🐧</span> Linux x64
+    </button>
+  </div>
+
+  <div id="downloadArea">
+    <div class="loading"><div class="spinner"></div></div>
+  </div>
+
+  <div class="system-reqs">
+    <h2>系统要求</h2>
+    <div class="req-grid">
+      <div class="req-card">
+        <h3>🪟 Windows</h3>
+        <ul>
+          <li>Windows 10 1809+ / Windows 11</li>
+          <li>内存: 4 GB 以上</li>
+          <li>磁盘: 500 MB 可用空间</li>
+          <li>网络: 需要互联网连接（CS模式）</li>
+        </ul>
+      </div>
+      <div class="req-card">
+        <h3>🍎 macOS</h3>
+        <ul>
+          <li>macOS 12 Monterey+</li>
+          <li>内存: 4 GB 以上</li>
+          <li>磁盘: 500 MB 可用空间</li>
+          <li>支持 Apple Silicon 和 Intel</li>
+        </ul>
+      </div>
+      <div class="req-card">
+        <h3>🐧 Linux</h3>
+        <ul>
+          <li>Ubuntu 20.04+ / CentOS 8+</li>
+          <li>内存: 4 GB 以上</li>
+          <li>磁盘: 500 MB 可用空间</li>
+          <li>需要 libX11、libGTK3 依赖</li>
+        </ul>
+      </div>
+      <div class="req-card">
+        <h3>🌐 CS 模式要求</h3>
+        <ul>
+          <li>服务端版本 ≥ v1.3.0</li>
+          <li>有效的用户账号</li>
+          <li>服务端地址与端口可达</li>
+          <li>WebSocket 连接支持</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer">
+  <p>AutoWin Studio v1.3.0 &copy; 2024 | <a href="/admin/">管理后台</a></p>
+</div>
+
+<script>
+const API_BASE = '/api';
+let currentPlatform = 'win-x64';
+let allVersions = [];
+
+function formatSize(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B','KB','MB','GB'];
+  let i = 0;
+  while (bytes >= 1024 && i < units.length - 1) { bytes /= 1024; i++; }
+  return bytes.toFixed(i > 0 ? 1 : 0) + ' ' + units[i];
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '-';
+  return new Date(dateStr).toLocaleDateString('zh-CN');
+}
+
+function parseChangelog(text) {
+  if (!text) return [];
+  return text.split('\n').filter(l => l.trim()).map(l => l.replace(/^[-*]\s*/, '').trim());
+}
+
+async function loadVersions() {
+  try {
+    const res = await fetch(API_BASE + '/admin/versions?pageSize=50&status=published');
+    const data = await res.json();
+    if (data.code === 200 || data.code === 0) {
+      allVersions = data.data?.list || data.data || [];
+    }
+  } catch(e) {
+    console.error('Failed to load versions:', e);
+  }
+  renderDownloads();
+}
+
+function switchPlatform(platform) {
+  currentPlatform = platform;
+  document.querySelectorAll('.platform-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.platform === platform);
+  });
+  renderDownloads();
+}
+
+function renderDownloads() {
+  const area = document.getElementById('downloadArea');
+  const platformVersions = allVersions.filter(v => v.platform === currentPlatform && v.status === 'published');
+
+  if (platformVersions.length === 0) {
+    area.innerHTML = '<div class="no-versions"><div class="icon">📦</div><p>暂无此平台的可用版本</p></div>';
+    document.getElementById('latestVersion').textContent = '暂无可用版本';
+    return;
+  }
+
+  const latest = platformVersions[0];
+  document.getElementById('latestVersion').textContent = '最新版本 v' + latest.version;
+
+  let html = '';
+  platformVersions.forEach((v, idx) => {
+    const changes = parseChangelog(v.changelog);
+    html += `
+      <div class="download-card">
+        <div class="download-header">
+          <h2>${idx === 0 ? '🚀 最新版本' : '📦 历史版本'}: v${v.version}</h2>
+          <span class="arch">${v.platform}</span>
+        </div>
+        <div class="download-info">
+          <div class="info-item"><div class="value">${formatSize(v.fileSize)}</div><div class="label">文件大小</div></div>
+          <div class="info-item"><div class="value">${v.downloadCount || 0}</div><div class="label">下载次数</div></div>
+          <div class="info-item"><div class="value">${formatDate(v.publishedAt)}</div><div class="label">发布日期</div></div>
+          <div class="info-item"><div class="value">${v.isForce === 1 ? '是' : '否'}</div><div class="label">强制更新</div></div>
+        </div>
+        <button class="download-btn" onclick="downloadVersion(${v.id}, '${v.fileUrl}')">
+          <span class="btn-icon">⬇</span>下载 v${v.version}
+        </button>
+        ${changes.length > 0 ? `
+          <div class="changelog">
+            <h3>更新日志</h3>
+            <ul>${changes.map(c => `<li>${c}</li>`).join('')}</ul>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  });
+
+  area.innerHTML = html;
+}
+
+async function downloadVersion(id, url) {
+  try {
+    await fetch(API_BASE + '/download/' + id + '/track', { method: 'POST' });
+  } catch(e) {}
+  window.open(url, '_blank');
+}
+
+loadVersions();
+</script>
+</body>
+</html>

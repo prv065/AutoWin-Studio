@@ -199,14 +199,14 @@
   const state = {
     activeTool: "dashboard",
     globalSearch: "",
-    ping: { running: false, sessionId: "", lines: [], stats: null },
+    ping: { running: false, sessionId: "", lines: [], stats: null, target: "www.example.com", count: 3, continuous: false, timeout: 3000, interval: 1000, packetSize: 32, advancedOpen: false, chipTarget: "" },
     ipCalc: { ip: "192.168.1.1", prefix: 24, result: null, error: "" },
     publicPrivateIp: { ip: "", result: null, loading: false, message: "", expanded: { concept: false, privateRange: false, specialRange: false } },
     subnet: { ip: "192.168.1.0", prefix: 24, bits: 2, rows: [], error: "" },
     mac: { value: "00:50:56:00:00:01", result: null, error: "" },
     dns: { domain: "www.example.com", type: "A", customServer: "", rows: [], message: "", resolverServer: "", resolverServers: [], loading: false },
     ports: { host: "127.0.0.1", portText: "", result: null, loading: false },
-    traceroute: { target: "www.example.com", result: null, loading: false },
+    traceroute: { target: "www.example.com", result: null, loading: false, advancedOpen: false, chipTarget: "", maxHops: 30, timeout: 5000 },
     config: { vendor: "Huawei", device: "router", type: "basic", hostname: "Router-01", vlanId: "10", vlanName: "OFFICE", iface: "GigabitEthernet0/0", ip: "192.168.1.1", mask: "255.255.255.0", area: "0", output: "" },
     monitor: { timer: null, samples: [], previous: null, latest: null },
     speedtest: { loading: false, result: null, message: "" },
@@ -216,8 +216,56 @@
     diagnosis: { loading: false, result: null, message: "", targets: [], score: null },
     whois: { domain: "", loading: false, result: null, message: "" },
     ipKnowledge: { activeTab: "overview", search: "" },
-    dnsList: { activeTab: "public", ispSearch: "", tutorialOpen: false, tutorialPlatform: "windows" }
+    dnsList: { activeTab: "public", ispSearch: "", tutorialOpen: false, tutorialPlatform: "windows" },
+    dashboard: {
+      staticInfo: null,
+      dynamicInfo: null,
+      staticLoaded: false,
+      clockTimer: null,
+      dynamicTimer: null
+    }
   };
+
+  const pingChips = [
+    { label: "百度", value: "www.baidu.com" },
+    { label: "QQ", value: "www.qq.com" },
+    { label: "Google DNS", value: "8.8.8.8" },
+    { label: "阿里 DNS", value: "223.5.5.5" },
+    { label: "114 DNS", value: "114.114.114.114" },
+    { label: "网关", value: "__gateway__" }
+  ];
+
+  const traceChips = [
+    { label: "Google DNS", value: "8.8.8.8", tip: "测试到公共DNS的路由路径" },
+    { label: "114 DNS", value: "114.114.114.114", tip: "判断运营商是否绕路" },
+    { label: "阿里 DNS", value: "223.5.5.5", tip: "测试到国内DNS的路由跳数" },
+    { label: "百度", value: "www.baidu.com", tip: "测试到国内主流站点的路由跳数" },
+    { label: "QQ", value: "www.qq.com", tip: "测试到国内站点的路由路径" },
+    { label: "网关", value: "__gateway__", tip: "追踪到本地网关的路径" }
+  ];
+
+  let cachedGateway = null;
+
+  async function detectGateway() {
+    if (cachedGateway) return cachedGateway;
+    try {
+      const result = await api.getNetToolsGateway();
+      if (result && result.gateway) {
+        cachedGateway = result.gateway;
+        return cachedGateway;
+      }
+    } catch (e) { /* ignore */ }
+    return null;
+  }
+
+  function resolveChipValue(chipValue) {
+    if (chipValue !== "__gateway__") return chipValue;
+    return cachedGateway || "未检测到网关";
+  }
+
+  function renderChips(chips, activeChip, onChipClick) {
+    return `<div class="nt-chip-row">${chips.map((chip) => `<button class="nt-chip ${activeChip === chip.value ? "active" : ""}" data-nt-chip="${attr(chip.value)}" ${chip.tip ? `title="${attr(chip.tip)}"` : ""}>${escapeHtml(chip.label)}</button>`).join("")}</div>`;
+  }
 
   const inputRenderTimers = new Map();
 
@@ -315,9 +363,16 @@
     updateActiveNav();
   }
 
+  let _renderPending = false;
+  let _renderRafId = null;
+
   function renderContent() {
-    const content = root.querySelector("#ntContent");
-    if (!content) return;
+    if (_renderPending) return;
+    _renderPending = true;
+    _renderRafId = requestAnimationFrame(() => {
+      _renderPending = false;
+      const content = root.querySelector("#ntContent");
+      if (!content) return;
     if (state.activeTool === "dashboard") content.innerHTML = renderDashboard();
     else if (state.activeTool === "ip-calc") content.innerHTML = renderIpCalc();
     else if (state.activeTool === "public-private-ip") content.innerHTML = renderPublicPrivateIp();
@@ -338,12 +393,44 @@
     else if (state.activeTool === "ports") content.innerHTML = renderPorts();
     else if (state.activeTool === "http") content.innerHTML = renderHttp();
     else if (state.activeTool === "dns-list") content.innerHTML = renderDnsList();
-    if (state.activeTool === "monitor") {
-      startMonitor();
-      updateMonitorDom();
-    } else {
-      stopMonitor();
-    }
+      if (state.activeTool === "monitor") {
+        startMonitor();
+        updateMonitorDom();
+      } else {
+        stopMonitor();
+      }
+    });
+  }
+
+  function forceRenderContent() {
+    if (_renderRafId) cancelAnimationFrame(_renderRafId);
+    _renderPending = false;
+    _renderRafId = requestAnimationFrame(() => {
+      _renderPending = false;
+      const content = root.querySelector("#ntContent");
+      if (!content) return;
+      if (state.activeTool === "dashboard") content.innerHTML = renderDashboard();
+      else if (state.activeTool === "ip-calc") content.innerHTML = renderIpCalc();
+      else if (state.activeTool === "public-private-ip") content.innerHTML = renderPublicPrivateIp();
+      else if (state.activeTool === "subnet") content.innerHTML = renderSubnet();
+      else if (state.activeTool === "mac") content.innerHTML = renderMac();
+      else if (state.activeTool === "ping") content.innerHTML = renderPing();
+      else if (state.activeTool === "dns") content.innerHTML = renderDns();
+      else if (state.activeTool === "port-scan") content.innerHTML = renderPortScan();
+      else if (state.activeTool === "traceroute") content.innerHTML = renderTraceroute();
+      else if (state.activeTool === "config") content.innerHTML = renderConfig();
+      else if (state.activeTool === "monitor") { content.innerHTML = renderMonitor(); startMonitor(); updateMonitorDom(); }
+      else if (state.activeTool === "smart-speedtest") content.innerHTML = renderSmartSpeedTest();
+      else if (state.activeTool === "network-diagnosis") content.innerHTML = renderDiagnosis();
+      else if (state.activeTool === "whois-query") content.innerHTML = renderWhoisQuery();
+      else if (state.activeTool === "ip-geo") content.innerHTML = renderIpGeo();
+      else if (state.activeTool === "ip-tools") content.innerHTML = renderIpTools();
+      else if (state.activeTool === "ip-knowledge") content.innerHTML = renderIPKnowledge();
+      else if (state.activeTool === "ports") content.innerHTML = renderPorts();
+      else if (state.activeTool === "http") content.innerHTML = renderHttp();
+      else if (state.activeTool === "dns-list") content.innerHTML = renderDnsList();
+      else { stopMonitor(); }
+    });
   }
 
   function renderHeading(toolId) {
@@ -583,15 +670,28 @@
   }
 
   function renderPing() {
+    const p = state.ping;
     return `
       <div class="nt-container nt-stack">
         ${renderHeading("ping")}
-        <section class="nt-card">
-          <div class="nt-form">
-            <div class="nt-field nt-col-7"><label>目标主机</label><input id="ntPingTarget" class="nt-input" value="${attr(state.ping.target || "www.example.com")}" /></div>
-            <div class="nt-field nt-col-2"><label>次数</label><input id="ntPingCount" class="nt-input" type="number" min="1" max="100" value="${attr(state.ping.count || 10)}" /></div>
-            <button class="nt-btn nt-col-3" data-nt-action="${state.ping.running ? "ping-stop" : "ping-start"}">${state.ping.running ? "停止" : "开始"}</button>
+        <section class="nt-card nt-ping-input-card">
+          <div class="nt-ping-row1">
+            <input id="ntPingTarget" class="nt-input nt-ping-target-input" value="${attr(p.target || "www.example.com")}" placeholder="输入目标主机或IP地址" />
+            <button class="nt-btn-icon" data-nt-action="ping-toggle-advanced" title="高级设置">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="nt-svg-icon"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
           </div>
+          ${renderChips(pingChips, p.chipTarget)}
+          <div class="nt-ping-advanced ${p.advancedOpen ? "open" : ""}">
+            <div class="nt-ping-advanced-grid">
+              <label class="nt-field"><span>超时时间(ms)</span><input id="ntPingTimeout" class="nt-input" type="number" min="100" max="30000" value="${p.timeout}" /></label>
+              <label class="nt-field"><span>间隔时间(ms)</span><input id="ntPingInterval" class="nt-input" type="number" min="100" max="10000" value="${p.interval}" /></label>
+              <label class="nt-field"><span>数据包大小(B)</span><input id="ntPingPacketSize" class="nt-input" type="number" min="1" max="65500" value="${p.packetSize}" /></label>
+              <label class="nt-field"><span>发送次数</span><input id="ntPingCount" class="nt-input" type="number" min="1" max="100" value="${p.count}" ${p.continuous ? "disabled" : ""} /></label>
+              <label class="nt-toggle-row"><input type="checkbox" id="ntPingContinuous" ${p.continuous ? "checked" : ""} /><span>持续 Ping</span></label>
+            </div>
+          </div>
+          <button class="nt-btn nt-ping-action-btn" data-nt-action="${p.running ? "ping-stop" : "ping-start"}">${p.running ? "停止 Ping" : "开始 Ping"}</button>
         </section>
         <div class="nt-stat-grid" id="ntPingStats">${renderPingStats()}</div>
         <section class="nt-terminal">
@@ -604,13 +704,17 @@
 
   function renderPingStats() {
     const stats = state.ping.stats || { sent: 0, received: 0, lost: 0, lossRate: 0, min: "-", max: "-", avg: "-" };
+    const lossRate = Number(stats.lossRate) || 0;
+    const lossClass = lossRate === 0 ? "nt-health-ok" : lossRate < 10 ? "nt-health-warn" : "nt-health-danger";
+    const avgLatency = Number(stats.avg) || 0;
+    const latencyClass = avgLatency === 0 ? "" : avgLatency < 50 ? "nt-health-ok" : avgLatency < 200 ? "nt-health-warn" : "nt-health-danger";
     return `
       <div class="nt-stat-card"><span>已发送</span><strong>${stats.sent ?? 0}</strong></div>
       <div class="nt-stat-card"><span>已接收</span><strong>${stats.received ?? 0}</strong></div>
       <div class="nt-stat-card"><span>丢包数</span><strong>${stats.lost ?? 0}</strong></div>
-      <div class="nt-stat-card"><span>丢包率</span><strong>${stats.lossRate ?? 0}%</strong></div>
+      <div class="nt-stat-card ${lossClass}"><span>丢包率</span><strong>${stats.lossRate ?? 0}%</strong></div>
       <div class="nt-stat-card"><span>最小延迟</span><strong>${stats.min ?? "-"} ms</strong></div>
-      <div class="nt-stat-card"><span>平均延迟</span><strong>${stats.avg ?? "-"} ms</strong></div>
+      <div class="nt-stat-card ${latencyClass}"><span>平均延迟</span><strong>${stats.avg ?? "-"} ms</strong></div>
       <div class="nt-stat-card"><span>最大延迟</span><strong>${stats.max ?? "-"} ms</strong></div>
     `;
   }
@@ -710,14 +814,25 @@
 
   function renderTraceroute() {
     const result = state.traceroute.result;
+    const t = state.traceroute;
     return `
       <div class="nt-container nt-stack">
         ${renderHeading("traceroute")}
-        <section class="nt-card">
-          <div class="nt-form">
-            <div class="nt-field nt-col-9"><label>目标主机</label><input id="ntTraceTarget" class="nt-input" value="${attr(state.traceroute.target)}" /></div>
-            <button class="nt-btn nt-col-3" data-nt-action="traceroute">${state.traceroute.loading ? "追踪中..." : "开始追踪"}</button>
+        <section class="nt-card nt-ping-input-card">
+          <div class="nt-ping-row1">
+            <input id="ntTraceTarget" class="nt-input nt-ping-target-input" value="${attr(t.target)}" placeholder="输入目标主机或IP地址" />
+            <button class="nt-btn-icon" data-nt-action="trace-toggle-advanced" title="高级设置">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="nt-svg-icon"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
           </div>
+          ${renderChips(traceChips, t.chipTarget)}
+          <div class="nt-ping-advanced ${t.advancedOpen ? "open" : ""}">
+            <div class="nt-ping-advanced-grid">
+              <label class="nt-field"><span>最大跳数</span><input id="ntTraceMaxHops" class="nt-input" type="number" min="1" max="64" value="${t.maxHops}" /></label>
+              <label class="nt-field"><span>超时时间(ms)</span><input id="ntTraceTimeout" class="nt-input" type="number" min="100" max="30000" value="${t.timeout}" /></label>
+            </div>
+          </div>
+          <button class="nt-btn nt-ping-action-btn" data-nt-action="${t.loading ? "trace-stop" : "traceroute"}">${t.loading ? "追踪中..." : "开始追踪"}</button>
         </section>
         ${result?.message ? `<div class="nt-error">${escapeHtml(result.message)}</div>` : ""}
         <section class="nt-table-card">
@@ -1868,9 +1983,153 @@
       inputRenderTimers.forEach((timer) => clearTimeout(timer));
       inputRenderTimers.clear();
     }
+    if (state.activeTool === "dashboard") stopDashboardTimers();
     state.activeTool = nextTool;
     updateActiveNav();
-    renderContent();
+    forceRenderContent();
+    if (nextTool === "dashboard") startDashboardTimers();
+  }
+
+  async function loadStaticInfo() {
+    if (state.dashboard.staticLoaded) return;
+    try {
+      const info = await api.getNetToolsSystemInfo();
+      state.dashboard.staticInfo = info;
+      state.dashboard.staticLoaded = true;
+      if (state.activeTool === "dashboard") renderContent();
+    } catch (e) { /* ignore */ }
+  }
+
+  async function loadDynamicInfo() {
+    try {
+      const info = await api.getNetToolsDynamicInfo();
+      state.dashboard.dynamicInfo = info;
+      updateDashboardDynamicDom();
+    } catch (e) { /* ignore */ }
+  }
+
+  function startDashboardTimers() {
+    loadStaticInfo();
+    loadDynamicInfo();
+    state.dashboard.dynamicTimer = setInterval(loadDynamicInfo, 5000);
+    state.dashboard.clockTimer = setInterval(updateDashboardClock, 1000);
+  }
+
+  function stopDashboardTimers() {
+    if (state.dashboard.dynamicTimer) { clearInterval(state.dashboard.dynamicTimer); state.dashboard.dynamicTimer = null; }
+    if (state.dashboard.clockTimer) { clearInterval(state.dashboard.clockTimer); state.dashboard.clockTimer = null; }
+  }
+
+  function updateDashboardClock() {
+    const clockEl = root.querySelector("#ntDashClock");
+    const dateEl = root.querySelector("#ntDashDate");
+    if (clockEl) clockEl.textContent = new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    if (dateEl) dateEl.textContent = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" });
+  }
+
+  function updateDashboardDynamicDom() {
+    const info = state.dashboard.dynamicInfo;
+    if (!info) return;
+    const cpuEl = root.querySelector("#ntDashCpu");
+    const memEl = root.querySelector("#ntDashMem");
+    const uptimeEl = root.querySelector("#ntDashUptime");
+    if (cpuEl) { cpuEl.textContent = (info.cpuUsage ?? "--") + "%"; cpuEl.className = "nt-info-value " + healthClass(Number(info.cpuUsage), 50, 80); }
+    if (memEl) { memEl.textContent = (info.memoryUsage ?? "--") + "%"; memEl.className = "nt-info-value " + healthClass(Number(info.memoryUsage), 60, 85); }
+    if (uptimeEl) uptimeEl.textContent = info.uptime || "--";
+  }
+
+  function healthClass(value, warnThreshold, dangerThreshold) {
+    if (value === 0 || isNaN(value)) return "";
+    if (value >= dangerThreshold) return "health-danger";
+    if (value >= warnThreshold) return "health-warn";
+    return "health-ok";
+  }
+
+  function diskHealthClass(pct) {
+    if (pct >= 90) return "health-danger";
+    if (pct >= 80) return "health-warn";
+    return "health-ok";
+  }
+
+  function batteryHealthClass(pct) {
+    if (pct < 30) return "health-danger";
+    if (pct < 60) return "health-warn";
+    return "health-ok";
+  }
+
+  function renderSystemInfoPanel() {
+    const si = state.dashboard.staticInfo || { ip: "--", ipv6: "--", mac: "--", gateway: "--", hostname: "--", os: "--", cpuName: "--", battery: null, disks: [] };
+    const di = state.dashboard.dynamicInfo || { cpuUsage: 0, memoryUsage: 0, memUsedGB: 0, memTotalGB: 0, uptime: "--" };
+    const cpuUsage = di?.cpuUsage ?? 0;
+    const memUsage = di?.memoryUsage ?? 0;
+    const now = new Date();
+    const lastUpdate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}:${String(now.getSeconds()).padStart(2,"0")}`;
+    const batteryPct = si.battery != null ? Math.round((si.battery.level || 0) * 100) : null;
+
+    return `
+      <div class="v12-health-grid">
+        <section class="v12-health-panel">
+          <div class="v12-panel-header"><span class="v12-panel-icon">🌐</span><h3>网络信息</h3></div>
+          <div class="v12-panel-body">
+            <div class="v12-info-row"><span class="v12-info-label">🌐 IPv4 地址</span><span class="v12-info-value">${escapeHtml(si?.ip || "--")}</span></div>
+            <div class="v12-info-row"><span class="v12-info-label">🔗 IPv6 地址</span><span class="v12-info-value v12-ipv6">${escapeHtml(si?.ipv6 || "--")}</span></div>
+            <div class="v12-info-row"><span class="v12-info-label">🔶 MAC 地址</span><span class="v12-info-value">${escapeHtml(si?.mac || "--")}</span></div>
+            <div class="v12-info-row"><span class="v12-info-label">📡 网关地址</span><span class="v12-info-value">${escapeHtml(si?.gateway || "--")}</span></div>
+            <div class="v12-info-row"><span class="v12-info-label">🌍 外网连接</span><span class="v12-info-value v12-connected"><span class="v12-status-dot"></span>已连接</span></div>
+          </div>
+        </section>
+        <section class="v12-health-panel">
+          <div class="v12-panel-header"><span class="v12-panel-icon">💻</span><h3>系统信息</h3></div>
+          <div class="v12-panel-body">
+            <div class="v12-info-row"><span class="v12-info-label">💻 操作系统</span><span class="v12-info-value">${escapeHtml(si?.os || "--")}</span></div>
+            <div class="v12-info-row"><span class="v12-info-label">🖥️ 计算机名</span><span class="v12-info-value">${escapeHtml(si?.hostname || "--")}</span></div>
+            <div class="v12-info-row"><span class="v12-info-label">⚡ 处理器</span><span class="v12-info-value v12-cpu-name">${escapeHtml(si?.cpuName || "--")}<br><small>CPU @ ${(si?.cpuName?.match(/[\d.]+GHz/)?.[0] || "--")}</small></span></div>
+            <div class="v12-info-row"><span class="v12-info-label">🔋 电池电量</span><span class="v12-info-value">
+              ${batteryPct != null ? `<div class="v12-battery-wrap"><div class="v12-battery-bar" style="--pct:${batteryPct}"><div class="v12-battery-fill ${batteryHealthClass(batteryPct)}"></div></div><strong class="${batteryHealthClass(batteryPct)}">${batteryPct}%</strong></div>` : "<span>--</span>"}
+            </span></div>
+            <div class="v12-info-row"><span class="v12-info-label">🕐 最后更新</span><span id="ntDashDate" class="v12-info-value v12-muted">${lastUpdate}</span></div>
+          </div>
+        </section>
+        <section class="v12-health-panel">
+          <div class="v12-panel-header"><span class="v12-panel-icon">⚡</span><h3>性能监控</h3></div>
+          <div class="v12-panel-body">
+            <div class="v12-info-row"><span class="v12-info-label">⚡ CPU 占用</span><span class="v12-info-value"><span id="ntDashCpu" class="${healthClass(cpuUsage, 50, 80)}">${cpuUsage > 0 ? cpuUsage + "%" : "--"}</span></span></div>
+            <div class="v12-info-row v12-mem-row"><span class="v12-info-label">💜 内存占用</span><span class="v12-info-value"><span id="ntDashMem" class="${healthClass(memUsage, 60, 85)}">${memUsage > 0 ? memUsage + "%" : "--"}</span>${di?.memUsedGB && di?.memTotalGB ? `<span class="v12-mem-detail">已用 ${di.memUsedGB}G / 总计 ${di.memTotalGB}G</span>` : ""}<div class="v12-progress-bar"><div class="v12-progress-fill ${healthClass(memUsage, 60, 85)}" style="width:${Math.min(100, memUsage)}%"></div></div></span></div>
+            <div class="v12-info-row"><span class="v12-info-label">⏱ 运行时间</span><span id="ntDashUptime" class="v12-info-value">${escapeHtml(di?.uptime || "--")}</span></div>
+          </div>
+        </section>
+        <section class="v12-health-panel">
+          <div class="v12-panel-header"><span class="v12-panel-icon">💾</span><h3>磁盘占用</h3></div>
+          <div class="v12-panel-body">
+            ${(si?.disks || []).length > 0 ? si.disks.map(d => `
+              <div class="v12-info-row v12-disk-row"><span class="v12-info-label">${d.drive}/</span><span class="v12-info-value"><span>${d.freeGB}G / ${d.totalGB}G 剩余 ${d.freeGB}G</span><span class="v12-pct ${diskHealthClass(d.pct)}">${Math.round(d.pct)}%</span><div class="v12-progress-bar"><div class="v12-progress-fill ${diskHealthClass(d.pct)}" style="width:${Math.min(100, d.pct)}%"></div></div></span></div>
+            `).join("") : '<div class="v12-info-row"><span class="v12-info-label">--</span><span class="v12-info-value">无磁盘数据</span></div>'}
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function ntValidateTarget(target) {
+    if (!target || !target.trim()) return "\u8BF7\u8F93\u5165\u76EE\u6807\u4E3B\u673A\u6216 IP \u5730\u5740";
+    const t = target.trim();
+    const ipv4 = /^(\d{1,3}\.){3}\d{1,3}$/;
+    const ipv6 = /^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}$/;
+    const hostname = /^[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?)*$/;
+    if (!ipv4.test(t) && !ipv6.test(t) && !hostname.test(t)) return "\u76EE\u6807\u683C\u5F0F\u4E0D\u6B63\u786E\uFF0C\u8BF7\u8F93\u5165\u6709\u6548\u7684 IP \u6216\u57DF\u540D";
+    return null;
+  }
+
+  function ntShowFieldError(fieldId, message) {
+    const el = document.getElementById(fieldId);
+    if (el) {
+      el.classList.add("nt-field-error");
+      el.focus();
+      setTimeout(() => el.classList.remove("nt-field-error"), 3000);
+    }
+    if (typeof csShowToast === "function") {
+      csShowToast(message, "error", 3000);
+    }
   }
 
   function showNetTools(toolId = "dashboard") {
@@ -2066,15 +2325,28 @@
     }
     if (action === "ping-start") {
       state.ping.target = root.querySelector("#ntPingTarget")?.value || "www.example.com";
-      state.ping.count = Number(root.querySelector("#ntPingCount")?.value || 10);
-      state.ping.lines = [{ type: "line", text: `正在 ping ${state.ping.target} ...` }];
+      state.ping.count = Number(root.querySelector("#ntPingCount")?.value || 3);
+      state.ping.continuous = root.querySelector("#ntPingContinuous")?.checked || false;
+      state.ping.timeout = Number(root.querySelector("#ntPingTimeout")?.value || 3000);
+      state.ping.interval = Number(root.querySelector("#ntPingInterval")?.value || 1000);
+      state.ping.packetSize = Number(root.querySelector("#ntPingPacketSize")?.value || 32);
+
+      const targetErr = ntValidateTarget(state.ping.target);
+      if (targetErr) { ntShowFieldError("ntPingTarget", targetErr); return; }
+      if (!state.ping.continuous && (state.ping.count < 1 || state.ping.count > 100)) { ntShowFieldError("ntPingCount", "\u53D1\u9001\u6B21\u6570\u5FC5\u987B\u5728 1-100 \u4E4B\u95F4"); return; }
+      if (state.ping.timeout < 100 || state.ping.timeout > 30000) { ntShowFieldError("ntPingTimeout", "\u8D85\u65F6\u65F6\u95F4\u5FC5\u987B\u5728 100-30000ms \u4E4B\u95F4"); return; }
+      if (state.ping.interval < 100 || state.ping.interval > 10000) { ntShowFieldError("ntPingInterval", "\u95F4\u9694\u65F6\u95F4\u5FC5\u987B\u5728 100-10000ms \u4E4B\u95F4"); return; }
+      if (state.ping.packetSize < 1 || state.ping.packetSize > 65500) { ntShowFieldError("ntPingPacketSize", "\u6570\u636E\u5305\u5927\u5C0F\u5FC5\u987B\u5728 1-65500B \u4E4B\u95F4"); return; }
+
+      state.ping.lines = [{ type: "line", text: `\u6B63\u5728 ping ${state.ping.target} ...` }];
       state.ping.stats = null;
       state.ping.running = true;
       renderContent();
-      const result = await api.startNetToolsPing({ target: state.ping.target, count: state.ping.count });
+      const pingCount = state.ping.continuous ? 0 : state.ping.count;
+      const result = await api.startNetToolsPing({ target: state.ping.target, count: pingCount, timeout: state.ping.timeout, interval: state.ping.interval, packetSize: state.ping.packetSize });
       if (!result.ok) {
         state.ping.running = false;
-        state.ping.lines.push({ type: "error", text: result.message || "Ping启动失败" });
+        state.ping.lines.push({ type: "error", text: result.message || "Ping\u542F\u52A8\u5931\u8D25" });
         updatePingDom();
       } else {
         state.ping.sessionId = result.sessionId;
@@ -2085,6 +2357,16 @@
       await api.stopNetToolsPing(state.ping.sessionId);
       state.ping.running = false;
       state.ping.lines.push({ type: "done", text: "已停止 Ping。" });
+      renderContent();
+      return;
+    }
+    if (action === "ping-toggle-advanced") {
+      state.ping.advancedOpen = !state.ping.advancedOpen;
+      renderContent();
+      return;
+    }
+    if (action === "trace-toggle-advanced") {
+      state.traceroute.advancedOpen = !state.traceroute.advancedOpen;
       renderContent();
       return;
     }
@@ -2114,9 +2396,18 @@
       return;
     }
     if (action === "traceroute") {
+      state.traceroute.target = root.querySelector("#ntTraceTarget")?.value || "www.example.com";
+      state.traceroute.maxHops = Number(root.querySelector("#ntTraceMaxHops")?.value || 30);
+      state.traceroute.timeout = Number(root.querySelector("#ntTraceTimeout")?.value || 5000);
+
+      const traceTargetErr = ntValidateTarget(state.traceroute.target);
+      if (traceTargetErr) { ntShowFieldError("ntTraceTarget", traceTargetErr); return; }
+      if (state.traceroute.maxHops < 1 || state.traceroute.maxHops > 64) { ntShowFieldError("ntTraceMaxHops", "\u6700\u5927\u8DF3\u6570\u5FC5\u987B\u5728 1-64 \u4E4B\u95F4"); return; }
+      if (state.traceroute.timeout < 100 || state.traceroute.timeout > 30000) { ntShowFieldError("ntTraceTimeout", "\u8D85\u65F6\u65F6\u95F4\u5FC5\u987B\u5728 100-30000ms \u4E4B\u95F4"); return; }
+
       state.traceroute.loading = true;
       renderContent();
-      state.traceroute.result = await api.traceNetToolsRoute({ target: state.traceroute.target });
+      state.traceroute.result = await api.traceNetToolsRoute({ target: state.traceroute.target, maxHops: state.traceroute.maxHops, timeout: state.traceroute.timeout });
       state.traceroute.loading = false;
       renderContent();
       return;
@@ -2293,6 +2584,39 @@
   }
 
   root.addEventListener("click", async (event) => {
+    const chipButton = event.target.closest("[data-nt-chip]");
+    if (chipButton) {
+      const chipValue = chipButton.dataset.ntChip;
+      const resolvedValue = resolveChipValue(chipValue);
+      if (state.activeTool === "ping") {
+        state.ping.chipTarget = chipValue;
+        state.ping.target = resolvedValue;
+        renderContent();
+        const input = root.querySelector("#ntPingTarget");
+        if (input) input.value = resolvedValue;
+      } else if (state.activeTool === "traceroute") {
+        state.traceroute.chipTarget = chipValue;
+        state.traceroute.target = resolvedValue;
+        renderContent();
+        const input = root.querySelector("#ntTraceTarget");
+        if (input) input.value = resolvedValue;
+      }
+      if (chipValue === "__gateway__" && !cachedGateway) {
+        const gw = await detectGateway();
+        if (gw) {
+          if (state.activeTool === "ping") {
+            state.ping.target = gw;
+            const input = root.querySelector("#ntPingTarget");
+            if (input) input.value = gw;
+          } else if (state.activeTool === "traceroute") {
+            state.traceroute.target = gw;
+            const input = root.querySelector("#ntTraceTarget");
+            if (input) input.value = gw;
+          }
+        }
+      }
+      return;
+    }
     const toolButton = event.target.closest("[data-nt-tool]");
     if (toolButton) {
       setTool(toolButton.dataset.ntTool);
@@ -2411,7 +2735,7 @@
       state.ping.running = false;
       state.ping.lines.push({ type: "done", text: "Ping 结束。" });
       const button = root.querySelector("[data-nt-action='ping-stop']");
-      if (button) button.outerHTML = `<button class="nt-btn nt-col-3" data-nt-action="ping-start">开始</button>`;
+      if (button) button.outerHTML = `<button class="nt-btn nt-ping-action-btn" data-nt-action="ping-start">开始 Ping</button>`;
     }
     updatePingDom();
   });

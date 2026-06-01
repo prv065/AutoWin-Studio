@@ -1,0 +1,45 @@
+replicaCount: 2
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: autowin-staging.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: autowin-staging-tls
+      hosts:
+        - autowin-staging.example.com
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+persistence:
+  enabled: true
+  size: 1Gi
+  storageClass: standard
+
+database:
+  host: "autowin-mysql.autowin-staging.svc.cluster.local"
+
+redis:
+  host: "autowin-redis.autowin-staging.svc.cluster.local"
+
+rabbitmq:
+  host: "autowin-rabbitmq.autowin-staging.svc.cluster.local"
+
+minio:
+  endpoint: "http://autowin-minio.autowin-staging.svc.cluster.local:9000"

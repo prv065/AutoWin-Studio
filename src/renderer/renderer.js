@@ -817,6 +817,8 @@ const state = {
   theme: "system",
   sidebarCollapsed: false,
   appInfo: null,
+  appMode: { mode: "portable", isCS: false, label: "Portable", features: {} },
+  updateState: { checking: false, downloading: false, downloadProgress: 0, updateAvailable: false, latestVersion: null, downloaded: false, verified: false, forceUpdate: false, changelog: "", error: null },
   windows: [],
   target: null,
   elements: [],
@@ -831,6 +833,7 @@ const state = {
   configDecrypt: { path: "", text: "", algorithm: "", size: 0 },
   browser: { url: "https://example.com", engine: "chromium" },
   homeWeather: { loading: false, data: null },
+  homeDashboard: { staticInfo: null, dynamicInfo: null, staticLoaded: false, staticLoading: false, dynamicLoading: false, dynamicTimer: null, clockTimer: null, adapters: [] },
   testTools: {
     active: "dashboard",
     search: "",
@@ -2775,7 +2778,395 @@ async function loadHomeWeather() {
   }
 }
 
+function createHomeStaticFallback(overrides = {}) {
+  return {
+    ip: "--",
+    ipv6: "--",
+    mac: "--",
+    gateway: "--",
+    hostname: "--",
+    os: "--",
+    cpuName: "--",
+    battery: null,
+    disks: [],
+    allIps: [],
+    allIpv6s: [],
+    ...overrides
+  };
+}
+
+function ensureHomeDashboardBaseline() {
+  if (!state.homeDashboard.staticInfo) {
+    state.homeDashboard.staticInfo = createHomeStaticFallback();
+  }
+}
+
+function formatHomeUptime(seconds) {
+  const uptimeSec = Math.max(0, Math.floor(Number(seconds) || 0));
+  const days = Math.floor(uptimeSec / 86400);
+  const hours = Math.floor((uptimeSec % 86400) / 3600);
+  const mins = Math.floor((uptimeSec % 3600) / 60);
+  if (days > 0) return `${days}天 ${String(hours).padStart(2, "0")}时${String(mins).padStart(2, "0")}分钟`;
+  if (hours > 0) return `${hours}时${mins}分`;
+  return `${mins}分`;
+}
+
+function parseHomeSizeGB(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return Math.round(value / 107374182.4) / 10;
+  const text = String(value || "").trim();
+  if (!text) return 0;
+  const match = text.match(/^([\d.]+)\s*([KMGT]?B?|[KMGT])?$/i);
+  if (!match) return Number.parseFloat(text) || 0;
+  const number = Number.parseFloat(match[1]) || 0;
+  const unit = (match[2] || "GB").toUpperCase();
+  if (unit.startsWith("T")) return Math.round(number * 1024 * 10) / 10;
+  if (unit.startsWith("M")) return Math.round(number / 1024 * 10) / 10;
+  if (unit.startsWith("K")) return Math.round(number / 1024 / 1024 * 10) / 10;
+  if (unit === "B") return Math.round(number / 107374182.4) / 10;
+  return Math.round(number * 10) / 10;
+}
+
+function normalizeHomeDiskInfo(disk) {
+  const totalGB = disk.totalGB != null ? Number(disk.totalGB) : parseHomeSizeGB(disk.size ?? disk.total);
+  const freeGB = disk.freeGB != null ? Number(disk.freeGB) : parseHomeSizeGB(disk.available ?? disk.free);
+  const usedGB = disk.usedGB != null ? Number(disk.usedGB) : Math.max(0, Math.round((totalGB - freeGB) * 10) / 10);
+  const pct = disk.pct != null ? Number(disk.pct) : (disk.usePercent != null ? Number.parseFloat(disk.usePercent) : (totalGB > 0 ? Math.round((usedGB / totalGB) * 1000) / 10 : 0));
+  return {
+    drive: disk.drive || disk.mount || disk.filesystem || "--",
+    totalGB,
+    freeGB,
+    usedGB,
+    pct: Number.isFinite(pct) ? pct : 0
+  };
+}
+
+function applyHomeMonitoringSnapshot(result) {
+  if (!result || !result.ok) return false;
+  const sys = result.system || {};
+  const cpu = result.cpu || {};
+  const memory = result.memory || {};
+  const existing = state.homeDashboard.staticInfo || createHomeStaticFallback();
+  const monitorDisks = Array.isArray(result.disk) ? result.disk.map(normalizeHomeDiskInfo).filter((disk) => disk.totalGB > 0) : [];
+  const bestDisks = (existing.disks && existing.disks.length >= (monitorDisks.length || 0)) ? existing.disks : monitorDisks;
+  state.homeDashboard.staticInfo = createHomeStaticFallback({
+    ...existing,
+    hostname: existing.hostname && existing.hostname !== "--" ? existing.hostname : (sys.hostname || "--"),
+    os: existing.os && existing.os !== "--" ? existing.os : [sys.platform, sys.release, sys.arch].filter(Boolean).join(" ") || "--",
+    cpuName: existing.cpuName && existing.cpuName !== "--" ? existing.cpuName : (cpu.model || "--"),
+    disks: bestDisks
+  });
+  const memUsedGB = Math.round(((memory.used || 0) / 1073741824) * 10) / 10;
+  const memTotalGB = Math.round(((memory.total || 0) / 1073741824) * 10) / 10;
+  state.homeDashboard.dynamicInfo = {
+    cpuUsage: Math.round((Number(cpu.usage) || 0) * 10) / 10,
+    memoryUsage: Math.round((Number(memory.usagePercent) || 0) * 10) / 10,
+    memUsedGB,
+    memTotalGB,
+    uptime: formatHomeUptime(sys.uptime)
+  };
+  renderHomeDashboard();
+  return true;
+}
+
+function renderHomeDashboard() {
+  const container = document.querySelector("#homeDashboard");
+  if (!container) return;
+  try {
+    const si = state.homeDashboard.staticInfo || createHomeStaticFallback();
+    const di = state.homeDashboard.dynamicInfo || { cpuUsage: 0, memoryUsage: 0, memUsedGB: 0, memTotalGB: 0, uptime: "--" };
+  const cpuUsage = di?.cpuUsage ?? 0;
+  const memUsage = di?.memoryUsage ?? 0;
+  const now = new Date();
+  const lastUpdate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}:${String(now.getSeconds()).padStart(2,"0")}`;
+  const batteryPct = si?.battery != null ? Math.round((si.battery.level || 0) * 100) : null;
+
+  function _healthClass(value, warn, danger) {
+    if (value === 0 || isNaN(value)) return "";
+    return value >= danger ? "health-danger" : value >= warn ? "health-warn" : "health-ok";
+  }
+  function _batteryHealth(pct) {
+    if (pct == null) return "";
+    return pct <= 20 ? "health-danger" : pct <= 50 ? "health-warn" : "health-ok";
+  }
+  function _diskHealth(pct) {
+    if (pct >= 90) return "health-danger";
+    if (pct >= 75) return "health-warn";
+    return "health-ok";
+  }
+  function _esc(t) { const d = document.createElement("div"); d.textContent = String(t); return d.innerHTML; }
+
+  const adapters = state.homeDashboard.adapters || [];
+  const hasAdapters = Array.isArray(adapters) && adapters.length > 0;
+
+  let networkHtml = "";
+  if (hasAdapters) {
+    networkHtml = adapters.map(a => {
+      const statusIcon = a.status === "connected" ? "🟢" : "🔴";
+      const statusText = a.status === "connected" ? "已连接" : "已断开";
+      const ip4List = (a.ipv4 || []).map(ip => `<div class="v12-info-value">${_esc(ip)}</div>`).join("") || '<span class="v12-info-value">--</span>';
+      const ip6List = (a.ipv6 || []).filter(ip => !ip.startsWith("fe80")).map(ip => `<div class="v12-info-value v12-ipv6">${_esc(ip)}</div>`).join("") || '<span class="v12-info-value v12-ipv6">--</span>';
+      return `
+        <div class="v12-adapter-card">
+          <div class="v12-adapter-header"><span class="v12-adapter-name">${_esc(a.name || "--")}</span><span class="v12-adapter-status ${a.status}">${statusIcon} ${statusText}</span></div>
+          ${a.ipv4.length > 0 ? `<div class="v12-info-row"><span class="v12-info-label">🌐 IPv4</span>${ip4List}</div>` : ""}
+          ${a.ipv6.filter(ip => !ip.startsWith("fe80")).length > 0 ? `<div class="v12-info-row"><span class="v12-info-label">🔗 IPv6</span>${ip6List}</div>` : ""}
+          ${a.mac ? `<div class="v12-info-row"><span class="v12-info-label">🔶 MAC</span><span class="v12-info-value">${_esc(a.mac)}</span></div>` : ""}
+          ${a.gateway ? `<div class="v12-info-row"><span class="v12-info-label">📡 网关</span><span class="v12-info-value v12-gw">${_esc(a.gateway)}</span></div>` : ""}
+        </div>`;
+    }).join("");
+    networkHtml += `<div class="v12-info-row"><span class="v12-info-label">🌍 外网连接</span><span class="v12-info-value v12-connected"><span class="v12-status-dot"></span>已连接</span></div>`;
+  } else {
+    const allIps = (si?.allIps && si.allIps.length > 0) ? si.allIps : (si?.ip && si.ip !== "--" ? [si.ip] : []);
+    const allIpv6s = (si?.allIpv6s && si.allIpv6s.length > 0) ? si.allIpv6s : (si?.ipv6 && si.ipv6 !== "--" ? [si.ipv6] : []);
+    const ipv4Display = allIps.length > 0 ? allIps.map(ip => `<div class="v12-info-value">${_esc(ip)}</div>`).join("") : '<span class="v12-info-value">--</span>';
+    const ipv6Display = allIpv6s.length > 0 ? allIpv6s.map(ip => `<div class="v12-info-value v12-ipv6">${_esc(ip)}</div>`).join("") : '<span class="v12-info-value v12-ipv6">--</span>';
+    networkHtml = `
+      <div class="v12-info-row"><span class="v12-info-label">🌐 IPv4 地址</span>${ipv4Display}</div>
+      <div class="v12-info-row"><span class="v12-info-label">🔗 IPv6 地址</span>${ipv6Display}</div>
+      <div class="v12-info-row"><span class="v12-info-label">🔶 MAC 地址</span><span class="v12-info-value">${_esc(si?.mac || "--")}</span></div>
+      <div class="v12-info-row"><span class="v12-info-label">📡 网关地址</span><span class="v12-info-value">${_esc(si?.gateway || "--")}</span></div>
+      <div class="v12-info-row"><span class="v12-info-label">🌍 外网连接</span><span class="v12-info-value v12-connected"><span class="v12-status-dot"></span>已连接</span></div>`;
+  }
+
+  container.innerHTML = `
+    <div class="v12-health-grid">
+      <section class="v12-health-panel">
+        <div class="v12-panel-header"><span class="v12-panel-icon">🌐</span><h3>网络信息</h3></div>
+        <div class="v12-panel-body">${networkHtml}</div>
+      </section>
+      <section class="v12-health-panel">
+        <div class="v12-panel-header"><span class="v12-panel-icon">💻</span><h3>系统信息</h3></div>
+        <div class="v12-panel-body">
+          <div class="v12-info-row"><span class="v12-info-label">💻 操作系统</span><span class="v12-info-value">${_esc(si?.os || "--")}</span></div>
+          <div class="v12-info-row"><span class="v12-info-label">🖥️ 计算机名</span><span class="v12-info-value">${_esc(si?.hostname || "--")}</span></div>
+          <div class="v12-info-row"><span class="v12-info-label">⚡ 处理器</span><span class="v12-info-value v12-cpu-name">${_esc(si?.cpuName || "--")}<br><small>CPU @ ${(si?.cpuName?.match(/[\d.]+GHz/)?.[0] || "--")}</small></span></div>
+          <div class="v12-info-row"><span class="v12-info-label">🔋 电池电量</span><span class="v12-info-value">
+            ${batteryPct != null ? `<div class="v12-battery-wrap"><div class="v12-battery-bar" style="--pct:${batteryPct}"><div class="v12-battery-fill ${_batteryHealth(batteryPct)}"></div></div><strong class="${_batteryHealth(batteryPct)}">${batteryPct}%</strong></div>` : "<span>--</span>"}
+          </span></div>
+          <div class="v12-info-row"><span class="v12-info-label">🕐 最后更新</span><span id="homeDashDate" class="v12-info-value v12-muted">${lastUpdate}</span></div>
+        </div>
+      </section>
+      <section class="v12-health-panel">
+        <div class="v12-panel-header"><span class="v12-panel-icon">⚡</span><h3>性能监控</h3></div>
+        <div class="v12-panel-body">
+          <div class="v12-info-row"><span class="v12-info-label">⚡ CPU 占用</span><span class="v12-info-value"><span id="homeDashCpu" class="${_healthClass(cpuUsage, 50, 80)}">${cpuUsage > 0 ? cpuUsage + "%" : "--"}</span></span></div>
+          <div class="v12-info-row v12-mem-row"><span class="v12-info-label">💜 内存占用</span><span class="v12-info-value"><span id="homeDashMem" class="${_healthClass(memUsage, 60, 85)}">${memUsage > 0 ? memUsage + "%" : "--"}</span>${di?.memUsedGB && di?.memTotalGB ? `<span class="v12-mem-detail">已用 ${di.memUsedGB}G / 总计 ${di.memTotalGB}G</span>` : ""}<div class="v12-progress-bar"><div class="v12-progress-fill ${_healthClass(memUsage, 60, 85)}" style="width:${Math.min(100, memUsage)}%"></div></div></span></div>
+          <div class="v12-info-row"><span class="v12-info-label">⏱ 运行时间</span><span id="homeDashUptime" class="v12-info-value">${_esc(di?.uptime || "--")}</span></div>
+        </div>
+      </section>
+      <section class="v12-health-panel">
+        <div class="v12-panel-header"><span class="v12-panel-icon">💾</span><h3>磁盘占用</h3></div>
+        <div class="v12-panel-body">
+          ${(si?.disks || []).length > 0 ? si.disks.map(d => `
+            <div class="v12-info-row v12-disk-row"><span class="v12-info-label">${_esc(d.drive)}/</span><span class="v12-info-value"><span>已用 ${_esc(d.usedGB)}G / 总计 ${_esc(d.totalGB)}G</span><span class="v12-pct ${_diskHealth(d.pct)}">${Math.round(d.pct)}%</span><div class="v12-progress-bar"><div class="v12-progress-fill ${_diskHealth(d.pct)}" style="width:${Math.min(100, d.pct)}%"></div></div></span></div>
+          `).join("") : '<div class="v12-info-row"><span class="v12-info-label">--</span><span class="v12-info-value">无磁盘数据</span></div>'}
+        </div>
+      </section>
+    </div>
+  `;
+  } catch (e) {
+    container.innerHTML = '<div class="v12-health-grid"><section class="v12-health-panel"><div class="v12-panel-body" style="padding:20px;text-align:center;color:var(--muted)">系统信息加载中...</div></section></div>';
+  }
+}
+
+async function loadHomeDashboardInstant() {
+  let dataFetched = false;
+  if (api.getNetToolsSystemInfoInstant) {
+    try {
+      const instant = await Promise.race([
+        api.getNetToolsSystemInfoInstant(),
+        new Promise((resolve) => setTimeout(() => resolve(null), 3000))
+      ]);
+      if (instant && (instant.hostname || instant.cpuName || instant.ip)) {
+        state.homeDashboard.staticInfo = createHomeStaticFallback({
+          ip: instant.ip || "--",
+          ipv6: instant.ipv6 || "--",
+          mac: instant.mac || "--",
+          gateway: instant.gateway || "--",
+          hostname: instant.hostname || "--",
+          os: instant.os || "--",
+          cpuName: instant.cpuName || "--",
+          battery: instant.battery != null ? instant.battery : null,
+          disks: Array.isArray(instant.disks) ? instant.disks : [],
+          allIps: Array.isArray(instant.allIps) ? instant.allIps : (instant.ip ? [instant.ip] : []),
+          allIpv6s: Array.isArray(instant.allIpv6s) ? instant.allIpv6s : (instant.ipv6 ? [instant.ipv6] : [])
+        });
+        state.homeDashboard.adapters = Array.isArray(instant.adapters) && instant.adapters.length > 0 ? instant.adapters : [];
+        state.homeDashboard.dynamicInfo = {
+          cpuUsage: 0,
+          memoryUsage: instant.memoryUsage || 0,
+          memUsedGB: instant.memUsedGB || 0,
+          memTotalGB: instant.memTotalGB || 0,
+          uptime: formatHomeUptime(instant.uptime || 0)
+        };
+        state.homeDashboard.staticLoaded = false;
+        renderHomeDashboard();
+        dataFetched = true;
+      }
+    } catch (ipcErr) { console.warn("[home] systemInfoInstant IPC failed:", ipcErr); }
+  }
+  if (!dataFetched && api.getNetToolsSystemInfo) {
+    try {
+      const result = await Promise.race([
+        api.getNetToolsSystemInfo(),
+        new Promise((resolve) => setTimeout(() => resolve(null), 5000))
+      ]);
+      if (result && (result.hostname || result.cpuName || result.ip)) {
+        state.homeDashboard.staticInfo = createHomeStaticFallback({
+          ip: result.ip || "--",
+          ipv6: result.ipv6 || "--",
+          mac: result.mac || "--",
+          gateway: result.gateway || "--",
+          hostname: result.hostname || "--",
+          os: result.os || "--",
+          cpuName: result.cpuName || "--",
+          battery: result.battery != null ? result.battery : null,
+          disks: Array.isArray(result.disks) ? result.disks : [],
+          allIps: Array.isArray(result.allIps) ? result.allIps : (result.ip ? [result.ip] : []),
+          allIpv6s: Array.isArray(result.allIpv6s) ? result.allIpv6s : (result.ipv6 ? [result.ipv6] : [])
+        });
+        state.homeDashboard.staticLoaded = true;
+        renderHomeDashboard();
+        dataFetched = true;
+      }
+    } catch (ipcErr) { console.warn("[home] systemInfo IPC failed:", ipcErr); }
+  }
+  if (!dataFetched) {
+    ensureHomeDashboardBaseline();
+    renderHomeDashboard();
+  }
+}
+
+async function loadHomeDashboardAdapters() {
+  if (!api.getNetToolsNetworkAdapters) return;
+  try {
+    const adapters = await Promise.race([
+      api.getNetToolsNetworkAdapters(),
+      new Promise((resolve) => setTimeout(() => resolve(null), 5000))
+    ]);
+    if (Array.isArray(adapters) && adapters.length > 0) {
+      state.homeDashboard.adapters = adapters;
+      renderHomeDashboard();
+    }
+  } catch (_) {}
+}
+
+async function loadHomeDashboardStatic() {
+  if (state.homeDashboard.staticLoaded || state.homeDashboard.staticLoading || !api.getNetToolsSystemInfo) return;
+  state.homeDashboard.staticLoading = true;
+  ensureHomeDashboardBaseline();
+  const request = api.getNetToolsSystemInfo();
+  const timedOut = Symbol("homeStaticTimeout");
+  let keepLoadingInBackground = false;
+
+  const applyResult = (result) => {
+    if (result) {
+      state.homeDashboard.staticInfo = createHomeStaticFallback({
+        ...state.homeDashboard.staticInfo,
+        ...result,
+        disks: Array.isArray(result.disks) ? result.disks : (state.homeDashboard.staticInfo?.disks || [])
+      });
+    }
+    state.homeDashboard.staticLoaded = true;
+    renderHomeDashboard();
+  };
+
+  try {
+    const result = await Promise.race([
+      request,
+      new Promise((resolve) => setTimeout(() => resolve(timedOut), 2500))
+    ]);
+    if (result === timedOut) {
+      keepLoadingInBackground = true;
+      request
+        .then(applyResult)
+        .catch(() => applyResult(null))
+        .finally(() => { state.homeDashboard.staticLoading = false; });
+      return;
+    }
+    applyResult(result);
+  } catch (e) {
+    applyResult(null);
+  } finally {
+    if (!keepLoadingInBackground && state.homeDashboard.staticLoading) state.homeDashboard.staticLoading = false;
+  }
+}
+
+async function loadHomeDashboardDynamic() {
+  if (state.homeDashboard.dynamicLoading) return;
+  if (!api.getMonitoringSystem && !api.getNetToolsDynamicInfo) return;
+  state.homeDashboard.dynamicLoading = true;
+  try {
+    if (api.getMonitoringSystem) {
+      const monitorResult = await Promise.race([
+        api.getMonitoringSystem({ lite: true }),
+        new Promise((resolve) => setTimeout(() => resolve(null), 4000))
+      ]);
+      if (applyHomeMonitoringSnapshot(monitorResult)) return;
+    }
+    if (api.getNetToolsDynamicInfo) {
+      const result = await Promise.race([
+        api.getNetToolsDynamicInfo(),
+        new Promise((resolve) => setTimeout(() => resolve(null), 3000))
+      ]);
+      if (result) {
+        state.homeDashboard.dynamicInfo = result;
+        updateHomeDashboardDynamicDom();
+        if (!state.homeDashboard.staticLoaded) renderHomeDashboard();
+      }
+    }
+  } catch (e) { /* ignore */ }
+  finally {
+    state.homeDashboard.dynamicLoading = false;
+  }
+}
+
+function updateHomeDashboardDynamicDom() {
+  const info = state.homeDashboard.dynamicInfo;
+  if (!info) return;
+  const cpuEl = document.querySelector("#homeDashCpu");
+  const memEl = document.querySelector("#homeDashMem");
+  const uptimeEl = document.querySelector("#homeDashUptime");
+  function _hc(v, w, d) { if (v === 0 || isNaN(v)) return ""; return v >= d ? "health-danger" : v >= w ? "health-warn" : "health-ok"; }
+  if (cpuEl) { cpuEl.textContent = (info.cpuUsage ?? "--") + "%"; cpuEl.className = _hc(Number(info.cpuUsage), 50, 80); }
+  if (memEl) { memEl.textContent = (info.memoryUsage ?? "--") + "%"; memEl.className = _hc(Number(info.memoryUsage), 60, 85); }
+  if (uptimeEl) uptimeEl.textContent = info.uptime || "--";
+}
+
+function updateHomeDashboardClock() {
+  const dateEl = document.querySelector("#homeDashDate");
+  if (dateEl) dateEl.textContent = new Date().toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", weekday: "short" });
+}
+
+function startHomeDashboardTimers() {
+  if (state.homeDashboard.dynamicTimer) clearInterval(state.homeDashboard.dynamicTimer);
+  if (state.homeDashboard.clockTimer) clearInterval(state.homeDashboard.clockTimer);
+  if (!state.homeDashboard.dynamicTimer) {
+    state.homeDashboard.dynamicTimer = setInterval(loadHomeDashboardDynamic, 5000);
+  }
+  if (!state.homeDashboard.clockTimer) {
+    state.homeDashboard.clockTimer = setInterval(updateHomeDashboardClock, 1000);
+  }
+}
+
+function stopHomeDashboardTimers() {
+  if (state.homeDashboard.dynamicTimer) { clearInterval(state.homeDashboard.dynamicTimer); state.homeDashboard.dynamicTimer = null; }
+  if (state.homeDashboard.clockTimer) { clearInterval(state.homeDashboard.clockTimer); state.homeDashboard.clockTimer = null; }
+}
+
+let _ttRafId = null;
+let _otRafId = null;
+
 function renderTestTools() {
+  if (!els.testtoolsApp) return;
+  if (_ttRafId) cancelAnimationFrame(_ttRafId);
+  _ttRafId = requestAnimationFrame(() => {
+    _ttRafId = null;
+    _renderTestToolsImpl();
+  });
+}
+
+function _renderTestToolsImpl() {
   if (!els.testtoolsApp) return;
   const active = state.testTools.active || "dashboard";
   const query = state.testTools.search.trim().toLowerCase();
@@ -2809,7 +3200,7 @@ function renderTestTools() {
         <div><strong>TestTools</strong><span>自动化测试工具箱</span></div>
       </div>
       <nav class="suite-nav">
-        <button class="suite-nav-btn ${dashboardActive ? "active" : ""}" data-test-tool="dashboard">${suiteIcon("dashboard")} 首页</button>
+        <button class="suite-nav-btn ${dashboardActive ? "active" : ""}" data-test-tool="dashboard"><span class="suite-nav-icon">${suiteIcon("dashboard")}</span> 首页</button>
         ${(() => {
           const ttGroups = {};
           for (const tool of tools) {
@@ -2820,11 +3211,11 @@ function renderTestTools() {
           const sortedGroups = Object.keys(ttGroups).sort((a, b) => ttGroupOrder.indexOf(a) - ttGroupOrder.indexOf(b));
           return sortedGroups.map((groupName) => `
             <div class="suite-nav-title">${escapeHtml(groupName)}</div>
-            ${ttGroups[groupName].map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""} ${tool.disabled ? "disabled" : ""}" ${testToolButtonAttr(tool)}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+            ${ttGroups[groupName].map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""} ${tool.disabled ? "disabled" : ""}" ${testToolButtonAttr(tool)}><span class="suite-nav-icon">${suiteIcon(tool.icon)}</span> ${escapeHtml(tool.title)}</button>`).join("")}
           `).join("");
         })()}
       </nav>
-      <div class="suite-status"><strong>测试套件</strong><span>${isLinuxPlatform() ? "浏览器 / Agent / JSON / SQL" : "自动化 / JSON / SQL / 安全"}</span></div>
+      <div class="suite-status"><div class="suite-status-dot">TT</div><div><strong>测试套件</strong><span>${isLinuxPlatform() ? "浏览器 / Agent / JSON / SQL" : "自动化 / JSON / SQL / 安全"}</span></div></div>
     </aside>
     <main class="suite-main">
       <header class="suite-topbar">
@@ -3094,27 +3485,45 @@ function renderSqlFormatter() {
 
 function renderPasswordGenerator() {
   const pwd = state.testTools.password;
+  const strength = calculatePasswordStrength(pwd);
+  const strongCount = pwd.output.filter((p) => calculateSinglePasswordStrength(p).score >= 5).length;
   return `
     <div class="suite-heading">
       <div class="suite-tool-icon">${suiteIcon("password")}</div>
       <div><h2>密码生成器</h2><p>使用浏览器安全随机数生成密码，支持自定义长度、数量和字符规则。</p></div>
     </div>
     <section class="suite-panel suite-stack">
-      <div class="tool-form-grid">
-        <label class="tool-field compact"><span>长度</span><input type="number" min="4" max="128" data-password-field="length" value="${Number(pwd.length) || 16}" /></label>
-        <label class="tool-field compact"><span>数量</span><input type="number" min="1" max="50" data-password-field="count" value="${Number(pwd.count) || 5}" /></label>
-        <label class="tool-toggle"><input type="checkbox" data-password-field="lower" ${pwd.lower ? "checked" : ""}> 小写字母</label>
-        <label class="tool-toggle"><input type="checkbox" data-password-field="upper" ${pwd.upper ? "checked" : ""}> 大写字母</label>
-        <label class="tool-toggle"><input type="checkbox" data-password-field="numbers" ${pwd.numbers ? "checked" : ""}> 数字</label>
-        <label class="tool-toggle"><input type="checkbox" data-password-field="symbols" ${pwd.symbols ? "checked" : ""}> 特殊符号</label>
-        <label class="tool-toggle"><input type="checkbox" data-password-field="excludeSimilar" ${pwd.excludeSimilar ? "checked" : ""}> 排除相似字符</label>
+      <div class="pwd-card">
+        <div class="pwd-param-row">
+          <label class="pwd-field"><span>密码长度</span><input type="number" min="4" max="128" data-password-field="length" value="${Number(pwd.length) || 16}" /></label>
+          <label class="pwd-field"><span>生成数量</span><input type="number" min="1" max="200" data-password-field="count" value="${Number(pwd.count) || 5}" /></label>
+        </div>
+        <div class="pwd-tag-row">
+          <label class="pwd-tag ${pwd.lower ? "active" : ""}"><input type="checkbox" data-password-field="lower" ${pwd.lower ? "checked" : ""}><span>小写 a-z</span></label>
+          <label class="pwd-tag ${pwd.upper ? "active" : ""}"><input type="checkbox" data-password-field="upper" ${pwd.upper ? "checked" : ""}><span>大写 A-Z</span></label>
+          <label class="pwd-tag ${pwd.numbers ? "active" : ""}"><input type="checkbox" data-password-field="numbers" ${pwd.numbers ? "checked" : ""}><span>数字 0-9</span></label>
+          <label class="pwd-tag ${pwd.symbols ? "active" : ""}"><input type="checkbox" data-password-field="symbols" ${pwd.symbols ? "checked" : ""}><span>符号 !@#</span></label>
+          <label class="pwd-tag ${pwd.excludeSimilar ? "active" : ""}"><input type="checkbox" data-password-field="excludeSimilar" ${pwd.excludeSimilar ? "checked" : ""}><span>排除相似</span></label>
+        </div>
+      </div>
+      <div class="pwd-strength-bar">
+        <div class="pwd-strength-track"><div class="pwd-strength-fill" style="width:${strength.pct}%;background:${strength.color}"></div></div>
+        <span class="pwd-strength-label" style="color:${strength.color}">${strength.label}</span>
       </div>
       <div class="tool-action-row">
         <button class="primary" data-password-action="generate">生成密码</button>
+        <button class="secondary compact" data-password-action="add-one">追加 1 个</button>
         <button class="secondary compact" data-password-action="copy">复制全部</button>
+        <button class="secondary compact" data-password-action="export-txt">导出 TXT</button>
       </div>
-      <div class="password-list">
-        ${pwd.output.length ? pwd.output.map((item) => `<code>${escapeHtml(item)}</code>`).join("") : `<div class="suite-empty">点击“生成密码”创建结果。</div>`}
+      <div class="pwd-list-scroll">
+        ${pwd.output.length ? pwd.output.map((item, idx) => `
+          <div class="pwd-item" data-password-copy="${idx}" title="点击复制">
+            <code>${escapeHtml(item)}</code>
+            <span class="pwd-item-strength" style="color:${calculateSinglePasswordStrength(item).color}">${calculateSinglePasswordStrength(item).short}</span>
+            <svg class="pwd-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </div>
+        `).join("") : ""}
       </div>
     </section>
   `;
@@ -5095,6 +5504,42 @@ function formatSql(text, uppercase) {
   return sql.trim();
 }
 
+function calculatePasswordStrength(pwd) {
+  let score = 0;
+  const length = Number(pwd.length) || 16;
+  if (length >= 8) score++;
+  if (length >= 12) score++;
+  if (length >= 16) score++;
+  if (length >= 24) score++;
+  if (pwd.lower) score++;
+  if (pwd.upper) score++;
+  if (pwd.numbers) score++;
+  if (pwd.symbols) score++;
+  if (pwd.excludeSimilar) score++;
+  return scoreToStrength(score);
+}
+
+function calculateSinglePasswordStrength(password) {
+  let score = 0;
+  if (password.length >= 8) score++;
+  if (password.length >= 12) score++;
+  if (password.length >= 16) score++;
+  if (password.length >= 24) score++;
+  if (/[a-z]/.test(password)) score++;
+  if (/[A-Z]/.test(password)) score++;
+  if (/[0-9]/.test(password)) score++;
+  if (/[^a-zA-Z0-9]/.test(password)) score++;
+  return scoreToStrength(score);
+}
+
+function scoreToStrength(score) {
+  if (score <= 2) return { score, pct: 15, color: "#ef4444", label: "\u6781\u5F31 \u2014 \u4E0D\u63A8\u8350\u4F7F\u7528", short: "\u5F31" };
+  if (score <= 4) return { score, pct: 35, color: "#f59e0b", label: "\u8F83\u5F31 \u2014 \u5EFA\u8BAE\u589E\u52A0\u590D\u6742\u5EA6", short: "\u8F83\u5F31" };
+  if (score <= 6) return { score, pct: 60, color: "#eab308", label: "\u4E2D\u7B49 \u2014 \u53EF\u63A5\u53D7", short: "\u4E2D" };
+  if (score <= 7) return { score, pct: 80, color: "#22c55e", label: "\u5F3A \u2014 \u63A8\u8350\u4F7F\u7528", short: "\u5F3A" };
+  return { score, pct: 100, color: "#15803d", label: "\u6781\u5F3A \u2014 \u6700\u4F73\u5B89\u5168", short: "\u6781\u5F3A" };
+}
+
 function generatePasswords() {
   const pwd = state.testTools.password;
   const similar = new Set("Il1O0o");
@@ -5111,9 +5556,38 @@ function generatePasswords() {
     return;
   }
   const length = Math.min(128, Math.max(4, Number(pwd.length) || 16));
-  const count = Math.min(50, Math.max(1, Number(pwd.count) || 5));
+  const count = Math.min(200, Math.max(1, Number(pwd.count) || 5));
   pwd.output = Array.from({ length: count }, () => randomPassword(length, pools, all));
   renderTestTools();
+}
+
+function addOnePassword() {
+  const pwd = state.testTools.password;
+  const similar = new Set("Il1O0o");
+  const pools = [
+    pwd.lower ? "abcdefghijklmnopqrstuvwxyz" : "",
+    pwd.upper ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : "",
+    pwd.numbers ? "0123456789" : "",
+    pwd.symbols ? "!@#$%^&*()-_=+[]{};:,.?/|" : ""
+  ].map((pool) => pwd.excludeSimilar ? [...pool].filter((char) => !similar.has(char)).join("") : pool).filter(Boolean);
+  const all = pools.join("");
+  if (!all) return;
+  const length = Math.min(128, Math.max(4, Number(pwd.length) || 16));
+  pwd.output.push(randomPassword(length, pools, all));
+  renderTestTools();
+}
+
+function exportPasswordsTxt() {
+  const pwd = state.testTools.password;
+  if (!pwd.output.length) return;
+  const text = pwd.output.join("\n");
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `passwords_${new Date().toISOString().slice(0, 10)}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function randomPassword(length, pools, all) {
@@ -5490,6 +5964,15 @@ function rmGenerateCode(flowId, lang) {
 
 function renderOpsTools() {
   if (!els.opstoolsApp) return;
+  if (_otRafId) cancelAnimationFrame(_otRafId);
+  _otRafId = requestAnimationFrame(() => {
+    _otRafId = null;
+    _renderOpsToolsImpl();
+  });
+}
+
+function _renderOpsToolsImpl() {
+  if (!els.opstoolsApp) return;
   const active = state.opsTools.active || "dashboard";
   const tools = opsTools.map((tool) => {
     if (isLinuxPlatform() && tool.id === "sandboxLogs") {
@@ -5507,10 +5990,10 @@ function renderOpsTools() {
         <div><strong>OpstTools</strong><span>运维排障工具箱</span></div>
       </div>
       <nav class="suite-nav">
-        <button class="suite-nav-btn ${active === "dashboard" ? "active" : ""}" data-ops-tool="dashboard">${suiteIcon("dashboard")} 首页</button>
-        ${tools.map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""} ${tool.disabled ? "disabled" : ""}" ${tool.disabled ? "disabled" : `data-ops-tool="${tool.id}"`}>${suiteIcon(tool.icon)} ${escapeHtml(tool.title)}</button>`).join("")}
+        <button class="suite-nav-btn ${active === "dashboard" ? "active" : ""}" data-ops-tool="dashboard"><span class="suite-nav-icon">${suiteIcon("dashboard")}</span> 首页</button>
+        ${tools.map((tool) => `<button class="suite-nav-btn ${active === tool.id ? "active" : ""} ${tool.disabled ? "disabled" : ""}" ${tool.disabled ? "disabled" : `data-ops-tool="${tool.id}"`}><span class="suite-nav-icon">${suiteIcon(tool.icon)}</span> ${escapeHtml(tool.title)}</button>`).join("")}
       </nav>
-      <div class="suite-status"><strong>运维套件</strong><span>日志 / 解密 / Linux / Helm</span></div>
+      <div class="suite-status"><div class="suite-status-dot">OT</div><div><strong>运维套件</strong><span>日志 / 解密 / Linux / Helm</span></div></div>
     </aside>
     <main class="suite-main">
       <header class="suite-topbar">
@@ -6800,6 +7283,10 @@ function getLicenseDaysRemaining() {
 
 function renderLicense() {
   if (!els.licenseStatusBadge) return;
+  const csMode = state.appMode.isCS;
+  const licenseSection = document.getElementById("licenseSection");
+  if (licenseSection) licenseSection.style.display = csMode ? "none" : "";
+  if (csMode) return;
   const activated = Boolean(state.license?.activated);
   const expired = Boolean(state.license?.expired);
   const permanent = Boolean(state.license?.permanent);
@@ -6830,6 +7317,20 @@ function renderLicense() {
 function applyLicenseGate() {
   if (isPackagerGuiMode()) {
     document.body.classList.remove("license-locked");
+    return;
+  }
+  if (state.appMode.isCS) {
+    document.body.classList.remove("license-locked");
+    document.querySelectorAll(".nav-item").forEach((item) => {
+      item.classList.remove("license-nav-locked");
+      item.style.opacity = "";
+      item.style.cursor = "";
+    });
+    document.querySelectorAll("[data-home-view], [data-home-nettools]").forEach((item) => {
+      item.classList.remove("license-nav-locked");
+      item.style.opacity = "";
+      item.style.cursor = "";
+    });
     return;
   }
   const activated = Boolean(state.license?.activated);
@@ -7226,8 +7727,7 @@ function updatePackagerTargetsByPlatform() {
 async function initPackager() {
   if (!els.packagerTabElectron) return;
   renderPackagerUi();
-  await loadPackagerDefaults();
-  await loadPackagerBranches();
+  await Promise.all([loadPackagerDefaults(), loadPackagerBranches()]);
   renderPackagerIconPreview();
   updatePackagerTargetsByPlatform();
   setPackagerBuilding(false);
@@ -7646,6 +8146,11 @@ function renderAbout() {
   if (!state.appInfo || !els.aboutVersion) return;
   els.aboutVersion.textContent = state.appInfo.version || "-";
   els.aboutAppId.textContent = state.appInfo.appId || "-";
+  const modeEl = document.getElementById("aboutAppMode");
+  if (modeEl) {
+    const mode = state.appMode;
+    modeEl.textContent = mode.isCS ? `C/S \u67B6\u6784 (${mode.label})` : `\u4FBF\u643A\u6A21\u5F0F (${mode.label})`;
+  }
 }
 
 async function toggleRecording() {
@@ -8278,6 +8783,7 @@ function closeAboutDialog() {
 }
 
 function openLicenseDialog(message = "") {
+  if (state.appMode.isCS) return;
   renderLicense();
   els.licenseMessage.textContent = message || "";
   els.licenseOverlay.classList.add("active");
@@ -8400,6 +8906,33 @@ function escapeHtml(value) {
 
 function escapeAttr(value) {
   return escapeHtml(value).replaceAll("'", "&#39;");
+}
+
+function csShowToast(message, type = "error", duration = 4000) {
+  const existing = document.querySelector(".cs-toast");
+  if (existing) existing.remove();
+  const toast = document.createElement("div");
+  toast.className = `cs-toast cs-toast-${type}`;
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateX(40px)";
+    toast.style.transition = "all 0.3s ease-in";
+    setTimeout(() => toast.remove(), 300);
+  }, duration);
+}
+
+function csHandleNetworkStatus() {
+  const updateStatus = () => {
+    if (!navigator.onLine) {
+      csShowToast("\u7F51\u7EDC\u8FDE\u63A5\u5DF2\u65AD\u5F00\uFF0C\u90E8\u5206\u529F\u80FD\u53EF\u80FD\u4E0D\u53EF\u7528", "warning", 6000);
+    } else {
+      csShowToast("\u7F51\u7EDC\u5DF2\u6062\u590D", "success", 3000);
+    }
+  };
+  window.addEventListener("online", () => updateStatus());
+  window.addEventListener("offline", () => updateStatus());
 }
 
 function downloadText(filename, text) {
@@ -8633,7 +9166,24 @@ els.testtoolsApp?.addEventListener("click", async (event) => {
   if (passwordAction) {
     const action = passwordAction.dataset.passwordAction;
     if (action === "generate") generatePasswords();
+    if (action === "add-one") addOnePassword();
     if (action === "copy") navigator.clipboard.writeText(state.testTools.password.output.join("\n"));
+    if (action === "export-txt") exportPasswordsTxt();
+    return;
+  }
+  const passwordCopyItem = event.target.closest("[data-password-copy]");
+  if (passwordCopyItem) {
+    const idx = Number(passwordCopyItem.dataset.passwordCopy);
+    const pwd = state.testTools.password.output[idx];
+    if (pwd) navigator.clipboard.writeText(pwd);
+    return;
+  }
+  const updateAction = event.target.closest("[data-update-action]");
+  if (updateAction) {
+    const action = updateAction.dataset.updateAction;
+    if (action === "install") await api.csUpdateInstall();
+    if (action === "download") await api.csUpdateDownload();
+    if (action === "dismiss") { await api.csUpdateDismiss(); renderUpdateBanner(); }
     return;
   }
   const cryptoAction = event.target.closest("[data-crypto-action]");
@@ -8890,6 +9440,7 @@ els.testtoolsApp?.addEventListener("input", (event) => {
   if (passwordField) {
     const field = passwordField.dataset.passwordField;
     state.testTools.password[field] = passwordField.type === "checkbox" ? passwordField.checked : Number(passwordField.value);
+    renderTestTools();
     return;
   }
   const cryptoField = event.target?.closest("[data-crypto-field]");
@@ -8981,6 +9532,7 @@ els.testtoolsApp?.addEventListener("change", (event) => {
   if (passwordField) {
     const field = passwordField.dataset.passwordField;
     state.testTools.password[field] = passwordField.type === "checkbox" ? passwordField.checked : Number(passwordField.value);
+    renderTestTools();
     return;
   }
   const cryptoField = event.target?.closest("[data-crypto-field]");
@@ -9919,13 +10471,482 @@ function resourceBar(label, percent, color, detail, extra) {
   return `<div style="padding:16px;border-radius:8px;background:var(--card);"><div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span style="font-size:13px;font-weight:600;">${escapeHtml(label)}</span><span style="font-size:12px;color:var(--text-secondary);">${escapeHtml(extra || "")}</span></div><div style="height:8px;border-radius:4px;background:var(--border);overflow:hidden;"><div style="height:100%;border-radius:4px;background:${color};width:${pct}%;transition:width 0.3s;"></div></div><div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">${escapeHtml(detail)}</div></div>`;
 }
 
+// --- C/S Architecture: Login / Policy / WebSocket ---
+let _csInitialized = false;
+let _csEditingServerId = null;
+
+async function csInit() {
+  if (_csInitialized) return;
+  _csInitialized = true;
+
+  const loginForm = document.getElementById("loginForm");
+  const loginServerManage = document.getElementById("loginServerManage");
+  const closeServerConfig = document.getElementById("closeServerConfig");
+  const saveServerBtn = document.getElementById("saveServerBtn");
+  const testServerBtn = document.getElementById("testServerBtn");
+  const cancelServerBtn = document.getElementById("cancelServerBtn");
+  const noPolicyLogout = document.getElementById("noPolicyLogout");
+
+  loginForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    csDoLogin();
+  });
+
+  const forgotLink = document.getElementById("loginForgotPassword");
+  if (forgotLink) {
+    forgotLink.addEventListener("click", async () => {
+      try {
+        const lastId = await api.csServersGetLastId();
+        if (lastId) {
+          const server = await api.csServersGet(lastId);
+          if (server && server.host) {
+            const protocol = server.protocol || "https";
+            const port = server.port || 8681;
+            const url = `${protocol}://${server.host}:${port}/admin/reset-password`;
+            await api.openExternalBrowser(url);
+            return;
+          }
+        }
+      } catch {}
+      await api.openExternalBrowser("https://autowin.studio/reset-password");
+    });
+  }
+
+  loginServerManage.addEventListener("click", () => csOpenServerConfig());
+  closeServerConfig.addEventListener("click", () => csCloseServerConfig());
+  saveServerBtn.addEventListener("click", () => csSaveServer());
+  testServerBtn.addEventListener("click", () => csTestServer());
+  cancelServerBtn.addEventListener("click", () => csCancelServerEdit());
+  noPolicyLogout.addEventListener("click", async () => {
+    await api.csAuthLogout();
+    csShowLogin();
+  });
+
+  api.onCsPolicyUpdated((policy) => {
+    csApplyPolicyToUI(policy);
+  });
+
+  api.onCsForceLogout((payload) => {
+    alert(payload.reason || "您已被管理员强制下线");
+    csShowLogin();
+  });
+
+  api.onCsDeviceKicked((payload) => {
+    alert(payload.reason || "您的设备已在其他地方登录");
+    csShowLogin();
+  });
+
+  api.onCsWsStatusChanged((status) => {
+    const el = document.getElementById("loginWsStatus");
+    if (el) {
+      if (status.connected) el.textContent = "● 已连接";
+      else if (status.reconnecting) el.textContent = "○ 重连中...";
+      else el.textContent = "○ 未连接";
+    }
+    const banner = document.getElementById("csOfflineBanner");
+    if (banner) {
+      if (!status.connected && state.appMode.isCS) {
+        banner.style.display = "flex";
+      } else {
+        banner.style.display = "none";
+      }
+    }
+  });
+
+  const offlineDismiss = document.getElementById("csOfflineDismiss");
+  if (offlineDismiss) {
+    offlineDismiss.addEventListener("click", () => {
+      const banner = document.getElementById("csOfflineBanner");
+      if (banner) banner.style.display = "none";
+    });
+  }
+
+  api.onCsNotification((payload) => {
+    csHandleIncomingNotification(payload);
+  });
+
+  api.onCsNotificationReceived((notification) => {
+    csHandleIncomingNotification(notification);
+  });
+
+  document.getElementById("csNotificationBtn").addEventListener("click", () => csToggleNotificationPanel());
+  document.getElementById("csNotifMarkAllRead").addEventListener("click", async () => {
+    await api.csNotificationMarkAllRead();
+    csRefreshNotificationList();
+  });
+  document.getElementById("csNotifClearAll").addEventListener("click", async () => {
+    await api.csNotificationClearAll();
+    csRefreshNotificationList();
+  });
+  document.getElementById("csNotifClose").addEventListener("click", () => {
+    document.getElementById("csNotificationPanel").style.display = "none";
+  });
+}
+
+async function csCheckAuthAndBoot() {
+  if (!state.appMode.isCS) {
+    csShowMainApp();
+    return;
+  }
+
+  await csInit();
+
+  const [isAuthenticated, shouldAuto] = await Promise.all([
+    api.csAuthIsAuthenticated(),
+    api.csAuthShouldAutoLogin()
+  ]);
+
+  if (isAuthenticated) {
+    const hasPolicy = await api.csPolicyHasPolicy();
+    if (hasPolicy) {
+      csShowMainApp();
+      const policy = await api.csPolicyGetCurrent();
+      csApplyPolicyToUI(policy);
+    } else {
+      csShowNoPolicy();
+    }
+    return;
+  }
+
+  if (shouldAuto) {
+    const result = await api.csAuthTryAutoLogin();
+    if (result.success) {
+      const hasPolicy = await api.csPolicyHasPolicy();
+      if (hasPolicy) {
+        csShowMainApp();
+        const policy = await api.csPolicyGetCurrent();
+        csApplyPolicyToUI(policy);
+      } else {
+        csShowNoPolicy();
+      }
+      return;
+    }
+  }
+
+  csShowLogin();
+}
+
+function csShowLogin() {
+  document.getElementById("loginView").style.display = "";
+  document.getElementById("appMenuBar").style.display = "none";
+  document.querySelector(".app-shell").style.display = "none";
+  document.getElementById("noPolicyView").style.display = "none";
+  csLoadServers();
+  csLoadRemembered();
+}
+
+function csShowMainApp() {
+  document.getElementById("loginView").style.display = "none";
+  document.getElementById("appMenuBar").style.display = "";
+  document.querySelector(".app-shell").style.display = "";
+  document.getElementById("noPolicyView").style.display = "none";
+  csShowCSStatusBar();
+}
+
+function csShowNoPolicy() {
+  document.getElementById("loginView").style.display = "none";
+  document.getElementById("appMenuBar").style.display = "none";
+  document.querySelector(".app-shell").style.display = "none";
+  document.getElementById("noPolicyView").style.display = "";
+}
+
+async function csLoadServers() {
+  const servers = await api.csServersList();
+  const select = document.getElementById("loginServer");
+  select.innerHTML = "";
+  if (!servers || servers.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "请先配置服务器";
+    select.appendChild(opt);
+    return;
+  }
+  const lastId = await api.csServersGetLastId();
+  for (const s of servers) {
+    const opt = document.createElement("option");
+    opt.value = s.id;
+    opt.textContent = `${s.name} (${s.host}:${s.port})`;
+    if (s.id === lastId) opt.selected = true;
+    select.appendChild(opt);
+  }
+}
+
+async function csLoadRemembered() {
+  const remembered = await api.csAuthGetRemembered();
+  if (remembered) {
+    document.getElementById("loginUsername").value = remembered.username || "";
+    document.getElementById("loginPassword").value = remembered.password || "";
+    document.getElementById("loginRemember").checked = true;
+    document.getElementById("loginAutoLogin").checked = !!remembered.autoLogin;
+    if (remembered.serverId) {
+      document.getElementById("loginServer").value = remembered.serverId;
+    }
+  } else {
+    const lastUsername = await api.csServersGetLastUsername();
+    if (lastUsername) {
+      document.getElementById("loginUsername").value = lastUsername;
+    }
+  }
+}
+
+async function csDoLogin() {
+  const serverId = document.getElementById("loginServer").value;
+  const username = document.getElementById("loginUsername").value.trim();
+  const password = document.getElementById("loginPassword").value;
+  const remember = document.getElementById("loginRemember").checked;
+  const autoLogin = document.getElementById("loginAutoLogin").checked;
+  const errorEl = document.getElementById("loginError");
+  const submitBtn = document.getElementById("loginSubmit");
+
+  const validation = csValidateLoginForm(serverId, username, password);
+  if (!validation.valid) {
+    errorEl.textContent = validation.errors[0].error;
+    errorEl.style.display = "";
+    csHighlightField(validation.errors[0].field);
+    return;
+  }
+
+  errorEl.style.display = "none";
+  submitBtn.disabled = true;
+  submitBtn.textContent = "\u767B\u5F55\u4E2D...";
+
+  try {
+    const result = await api.csAuthLogin(username, password, serverId, remember, autoLogin);
+    if (result.success) {
+      const hasPolicy = await api.csPolicyHasPolicy();
+      if (hasPolicy) {
+        csShowMainApp();
+        const policy = await api.csPolicyGetCurrent();
+        csApplyPolicyToUI(policy);
+        if (!state.appInfo) {
+          state.appInfo = await api.getAppInfo();
+        }
+      } else {
+        csShowNoPolicy();
+      }
+    } else {
+      const errMsg = csMapErrorMessage(result);
+      errorEl.textContent = errMsg;
+      errorEl.style.display = "";
+    }
+  } catch (err) {
+    const errMsg = csMapNetworkError(err);
+    errorEl.textContent = errMsg;
+    errorEl.style.display = "";
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "\u767B \u5F55";
+  }
+}
+
+function csValidateLoginForm(serverId, username, password) {
+  const errors = [];
+  if (!serverId) errors.push({ field: "loginServer", error: "\u8BF7\u9009\u62E9\u670D\u52A1\u5668" });
+  if (!username) errors.push({ field: "loginUsername", error: "\u8BF7\u8F93\u5165\u7528\u6237\u540D" });
+  else if (username.length < 2) errors.push({ field: "loginUsername", error: "\u7528\u6237\u540D\u81F3\u5C11\u9700\u8981 2 \u4E2A\u5B57\u7B26" });
+  if (!password) errors.push({ field: "loginPassword", error: "\u8BF7\u8F93\u5165\u5BC6\u7801" });
+  else if (password.length < 6) errors.push({ field: "loginPassword", error: "\u5BC6\u7801\u81F3\u5C11\u9700\u8981 6 \u4E2A\u5B57\u7B26" });
+  return { valid: errors.length === 0, errors };
+}
+
+function csHighlightField(fieldId) {
+  const el = document.getElementById(fieldId);
+  if (!el) return;
+  el.classList.add("cs-field-error");
+  el.focus();
+  setTimeout(() => el.classList.remove("cs-field-error"), 3000);
+}
+
+function csMapErrorMessage(result) {
+  const code = result.code || result.errorCode;
+  const ERROR_MAP = {
+    AUTH_001: "\u7528\u6237\u540D\u6216\u5BC6\u7801\u9519\u8BEF",
+    AUTH_002: "\u8D26\u6237\u5DF2\u88AB\u9501\u5B9A\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458",
+    AUTH_003: "\u767B\u5F55\u5DF2\u8FC7\u671F\uFF0C\u8BF7\u91CD\u65B0\u767B\u5F55",
+    AUTH_004: "\u60A8\u6CA1\u6709\u6743\u9650\u8BBF\u95EE",
+    AUTH_005: "\u8BBE\u5907\u672A\u6388\u6743\uFF0C\u8BF7\u8054\u7CFB\u7BA1\u7406\u5458",
+    VAL_001: "\u63D0\u4EA4\u7684\u6570\u636E\u4E0D\u7B26\u5408\u8981\u6C42"
+  };
+  if (code && ERROR_MAP[code]) return ERROR_MAP[code];
+  return result.message || "\u767B\u5F55\u5931\u8D25";
+}
+
+function csMapNetworkError(err) {
+  const msg = (err.message || "").toLowerCase();
+  if (msg.includes("econnrefused") || msg.includes("network error") || msg.includes("fetch failed")) return "\u65E0\u6CD5\u8FDE\u63A5\u5230\u670D\u52A1\u5668\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC";
+  if (msg.includes("timeout") || msg.includes("etimedout")) return "\u8BF7\u6C42\u8D85\u65F6\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5";
+  if (msg.includes("dns") || msg.includes("enotfound")) return "DNS \u89E3\u6790\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u7F51\u7EDC\u8BBE\u7F6E";
+  return "\u7F51\u7EDC\u9519\u8BEF: " + (err.message || "\u8FDE\u63A5\u5931\u8D25");
+}
+
+function csApplyPolicyToUI(policy) {
+  if (!state.appMode.isCS) {
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      const view = btn.getAttribute("data-view");
+      const csOnlyViews = ["users"];
+      if (csOnlyViews.includes(view)) {
+        btn.style.display = "none";
+      } else {
+        btn.style.display = "";
+      }
+    });
+    return;
+  }
+  if (!policy || !policy.features) return;
+  const enabledNavItems = [];
+  for (const f of policy.features) {
+    if (f.enabled && f.navItem && !enabledNavItems.includes(f.navItem)) {
+      enabledNavItems.push(f.navItem);
+    }
+  }
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    const view = btn.getAttribute("data-view");
+    if (view === "home") return;
+    if (enabledNavItems.includes(view)) {
+      btn.style.display = "";
+    } else {
+      btn.style.display = "none";
+    }
+  });
+}
+
+async function csOpenServerConfig() {
+  document.getElementById("serverConfigModal").style.display = "";
+  await csRenderServerList();
+  csResetServerForm();
+}
+
+function csCloseServerConfig() {
+  document.getElementById("serverConfigModal").style.display = "none";
+}
+
+async function csRenderServerList() {
+  const servers = await api.csServersList();
+  const container = document.getElementById("serverList");
+  if (!servers || servers.length === 0) {
+    container.innerHTML = '<p style="color:var(--text-secondary);padding:12px;">暂无服务器配置，请添加。</p>';
+    return;
+  }
+  container.innerHTML = servers.map((s) => `
+    <div class="server-item" data-server-id="${s.id}">
+      <div class="server-item-info">
+        <strong>${escapeHtml(s.name)}</strong>
+        <span>${escapeHtml(s.host)}:${s.port}</span>
+      </div>
+      <div class="server-item-actions">
+        <button class="secondary compact" data-edit-server="${s.id}">编辑</button>
+        <button class="secondary compact danger-action" data-delete-server="${s.id}">删除</button>
+      </div>
+    </div>
+  `).join("");
+
+  container.querySelectorAll("[data-edit-server]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-edit-server");
+      const server = await api.csServersGet(id);
+      if (server) csEditServer(server);
+    });
+  });
+
+  container.querySelectorAll("[data-delete-server]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-delete-server");
+      if (confirm("确定删除此服务器配置？")) {
+        await api.csServersDelete(id);
+        await csRenderServerList();
+        await csLoadServers();
+      }
+    });
+  });
+}
+
+function csResetServerForm() {
+  _csEditingServerId = null;
+  document.getElementById("serverFormTitle").textContent = "添加服务器";
+  document.getElementById("serverName").value = "";
+  document.getElementById("serverHost").value = "";
+  document.getElementById("serverPort").value = "8680";
+  document.getElementById("serverTenantId").value = "default";
+  document.getElementById("serverTestResult").style.display = "none";
+}
+
+function csEditServer(server) {
+  _csEditingServerId = server.id;
+  document.getElementById("serverFormTitle").textContent = "编辑服务器";
+  document.getElementById("serverName").value = server.name || "";
+  document.getElementById("serverHost").value = server.host || "";
+  document.getElementById("serverPort").value = server.port || 8680;
+  document.getElementById("serverTenantId").value = server.tenantId || "default";
+  document.getElementById("serverTestResult").style.display = "none";
+}
+
+async function csSaveServer() {
+  const name = document.getElementById("serverName").value.trim();
+  const host = document.getElementById("serverHost").value.trim();
+  const port = parseInt(document.getElementById("serverPort").value, 10) || 8680;
+  const tenantId = document.getElementById("serverTenantId").value.trim() || "default";
+
+  if (!name || !host) {
+    const el = document.getElementById("serverTestResult");
+    el.textContent = "名称和地址不能为空";
+    el.style.display = "";
+    return;
+  }
+
+  if (_csEditingServerId) {
+    await api.csServersUpdate(_csEditingServerId, { name, host, port, tenantId });
+  } else {
+    await api.csServersAdd({ name, host, port, tenantId });
+  }
+
+  csResetServerForm();
+  await csRenderServerList();
+  await csLoadServers();
+}
+
+async function csTestServer() {
+  const host = document.getElementById("serverHost").value.trim();
+  const port = parseInt(document.getElementById("serverPort").value, 10) || 8680;
+  const el = document.getElementById("serverTestResult");
+
+  if (!host) {
+    el.textContent = "请输入服务器地址";
+    el.style.display = "";
+    return;
+  }
+
+  el.textContent = "测试中...";
+  el.style.display = "";
+
+  const result = await api.csServersTestConnection(host, port);
+  if (result.status === "ok") {
+    el.textContent = `连接成功，延迟 ${result.latency}ms`;
+    el.style.color = "#22c55e";
+  } else if (result.status === "timeout") {
+    el.textContent = "连接超时";
+    el.style.color = "#ef4444";
+  } else {
+    el.textContent = `连接失败: ${result.error || "未知错误"}`;
+    el.style.color = "#ef4444";
+  }
+  el.style.display = "";
+}
+
+function csCancelServerEdit() {
+  csResetServerForm();
+}
+
 async function bootstrap() {
   installLooseLocalizationObserver();
-  const current = await api.getSettings();
-  state.license = current.license || (await api.getLicense());
+  const [current, appInfo, license] = await Promise.all([
+    api.getSettings(),
+    api.getAppInfo(),
+    api.getLicense().catch(() => null)
+  ]);
+  state.license = current.license || license;
   applyLanguage(current.language || "zh");
   applyTheme(current.theme || "system");
-  state.appInfo = await api.getAppInfo();
+  state.appInfo = appInfo;
   document.documentElement.dataset.platform = state.appInfo?.platform?.platform || "unknown";
   state.license = state.appInfo.license || state.license;
   renderAbout();
@@ -9934,29 +10955,247 @@ async function bootstrap() {
   restoreLayout();
   setupSplitters();
   setupSandboxLogAutoRefresh();
-  await initPackager();
-  clearConfigDecryptResult();
-  renderTestTools();
-  renderOpsTools();
-  renderHomeWeather();
-  loadHomeWeather();
-  if (isDesktopAutomationAvailable()) await loadWindows();
-  else {
-    state.windows = [];
-    activeTargetFromSelect();
-    renderWarnings([desktopAutomationUnavailableMessage()]);
+
+  const modeResult = await Promise.allSettled([loadAppMode()]);
+  if (modeResult[0].status === "fulfilled") {
+    state.appMode = modeResult[0].value;
+  } else {
+    state.appMode = { mode: "portable", isCS: false, label: "Portable", features: {} };
   }
-  await refreshGeneratedCode();
-  if (isWindowsPlatform()) await refreshSandboxLog();
-  else renderSandboxLog({ ok: false, path: "", defaultPath: "", text: "", error: t("linuxSandboxUnavailable") });
-  renderPlaywrightSnippet();
+
+  const isPackagerMode = isPackagerGuiMode();
+  if (isPackagerMode) {
+    state.license = { ...(state.license || {}), activated: true };
+  }
+
+  const deferredTasks = [];
+  if (!isPackagerMode) {
+    deferredTasks.push(
+      initPackager(),
+      isDesktopAutomationAvailable() ? loadWindows() : Promise.resolve(),
+      refreshGeneratedCode(),
+      isWindowsPlatform() ? refreshSandboxLog() : Promise.resolve()
+    );
+  }
+
+  clearConfigDecryptResult();
+
+  const activeView = isPackagerMode ? "packager" : "home";
+  if (activeView === "home") {
+    renderHomeWeather();
+    loadHomeWeather();
+    if (!state.homeDashboard.staticInfo) state.homeDashboard.staticInfo = createHomeStaticFallback();
+    if (!state.homeDashboard.dynamicInfo) state.homeDashboard.dynamicInfo = { cpuUsage: 0, memoryUsage: 0, memUsedGB: 0, memTotalGB: 0, uptime: "--" };
+    renderHomeDashboard();
+    loadHomeDashboardInstant().then(() => {
+      loadHomeDashboardStatic();
+      loadHomeDashboardDynamic();
+      loadHomeDashboardAdapters();
+    });
+  }
+
+  initUpdateListener();
+  csHandleNetworkStatus();
+
+  await csCheckAuthAndBoot();
+
+  if (activeView === "home") {
+    requestAnimationFrame(() => startHomeDashboardTimers());
+  }
+
+  if (!isPackagerMode) {
+    const [packagerResult, windowsResult, codeResult, sandboxResult] = await Promise.allSettled(deferredTasks);
+    if (windowsResult.status === "fulfilled") {
+      activeTargetFromSelect();
+    } else {
+      state.windows = [];
+      activeTargetFromSelect();
+      renderWarnings([desktopAutomationUnavailableMessage()]);
+    }
+    if (sandboxResult.status === "rejected") {
+      renderSandboxLog({ ok: false, path: "", defaultPath: "", text: "", error: t("linuxSandboxUnavailable") });
+    }
+    renderPlaywrightSnippet();
+  }
+
+  if (isPackagerMode) {
+    switchView("packager");
+    applyLicenseGate();
+  }
+
   if (window.__AUTOWIN_WEB_EDITION__) {
     document.querySelectorAll(".nav-monitor-server").forEach((el) => { el.style.display = ""; });
   }
-  if (isPackagerGuiMode()) {
-    state.license = { ...(state.license || {}), activated: true };
-    switchView("packager");
-    applyLicenseGate();
+
+  if (state.appMode.isCS) setTimeout(() => checkForUpdates(), 5000);
+}
+
+async function loadAppMode() {
+  try {
+    state.appMode = await api.csAppModeGetInfo();
+  } catch (_) {
+    state.appMode = { mode: "portable", isCS: false, label: "Portable", features: {} };
+  }
+}
+
+function initUpdateListener() {
+  if (!state.appMode.isCS) return;
+  try {
+    api.onUpdateStateChanged((updateState) => {
+      state.updateState = updateState;
+      renderUpdateBanner();
+    });
+  } catch (_) {}
+}
+
+async function checkForUpdates() {
+  if (!state.appMode.isCS) return;
+  try {
+    state.updateState = await api.csUpdateCheck();
+    renderUpdateBanner();
+  } catch (_) {}
+}
+
+function renderUpdateBanner() {
+  const us = state.updateState;
+  const banner = document.getElementById("updateBanner");
+  if (!banner) return;
+  if (!us.updateAvailable) {
+    banner.style.display = "none";
+    return;
+  }
+  banner.style.display = "";
+  const body = banner.querySelector(".update-banner-body") || banner;
+  const lines = [];
+  if (us.downloading) {
+    lines.push(`\u6B63\u5728\u4E0B\u8F7D\u66F4\u65B0 v${us.latestVersion}... ${us.downloadProgress}%`);
+  } else if (us.downloaded && us.verified) {
+    lines.push(`v${us.latestVersion} \u5DF2\u5C31\u7EEA\uFF0C\u91CD\u542F\u540E\u5B89\u88C5`);
+  } else if (us.error) {
+    lines.push(`\u66F4\u65B0\u5931\u8D25: ${us.error}`);
+  } else {
+    lines.push(`\u65B0\u7248\u672C v${us.latestVersion} \u53EF\u7528`);
+  }
+  body.innerHTML = lines.map(l => `<span>${escapeHtml(l)}</span>`).join("");
+
+  const actions = banner.querySelector(".update-banner-actions");
+  if (actions) {
+    if (us.downloaded && us.verified) {
+      actions.innerHTML = `<button class="primary compact" data-update-action="install">\u7ACB\u5373\u66F4\u65B0</button><button class="secondary compact" data-update-action="dismiss">\u7A0D\u540E</button>`;
+    } else if (!us.downloading && !us.downloaded) {
+      actions.innerHTML = `<button class="secondary compact" data-update-action="download">\u4E0B\u8F7D\u66F4\u65B0</button><button class="secondary compact" data-update-action="dismiss">\u5FFD\u7565</button>`;
+    } else {
+      actions.innerHTML = "";
+    }
+  }
+}
+
+function csHandleIncomingNotification(payload) {
+  csRefreshNotificationBadge();
+  if (payload.level === "urgent") {
+    csShowUrgentNotification(payload);
+  }
+  const panel = document.getElementById("csNotificationPanel");
+  if (panel.style.display !== "none") {
+    csRefreshNotificationList();
+  }
+}
+
+function csShowUrgentNotification(payload) {
+  const toast = document.createElement("div");
+  toast.className = "cs-toast cs-toast-error";
+  toast.style.cssText = "position:fixed;top:50px;right:20px;z-index:10001;max-width:360px;";
+  toast.innerHTML = `<strong>${escapeHtml(payload.title || "紧急通知")}</strong><br>${escapeHtml(payload.message || payload.content || "")}`;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 8000);
+}
+
+async function csToggleNotificationPanel() {
+  const panel = document.getElementById("csNotificationPanel");
+  if (panel.style.display === "none") {
+    panel.style.display = "";
+    await csRefreshNotificationList();
+  } else {
+    panel.style.display = "none";
+  }
+}
+
+async function csRefreshNotificationList() {
+  const notifications = await api.csNotificationList();
+  const container = document.getElementById("csNotificationList");
+  if (!notifications || notifications.length === 0) {
+    container.innerHTML = '<p class="cs-notification-empty">暂无通知</p>';
+    return;
+  }
+  container.innerHTML = notifications.map((n) => {
+    const levelClass = n.level || "normal";
+    const unreadClass = n.read ? "" : " unread";
+    const timeStr = n.createdAt ? new Date(n.createdAt).toLocaleString() : "";
+    return `<div class="cs-notification-item${unreadClass} ${levelClass}" data-notif-id="${n.id}">
+      <div class="notif-title">${escapeHtml(n.title || "通知")}<span class="notif-level ${levelClass}">${levelClass}</span></div>
+      <div class="notif-message">${escapeHtml(n.message || n.content || "")}</div>
+      <div class="notif-time">${timeStr}</div>
+    </div>`;
+  }).join("");
+
+  container.querySelectorAll(".cs-notification-item").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const id = el.getAttribute("data-notif-id");
+      await api.csNotificationMarkRead(id);
+      el.classList.remove("unread");
+      csRefreshNotificationBadge();
+    });
+  });
+}
+
+async function csRefreshNotificationBadge() {
+  try {
+    const count = await api.csNotificationUnreadCount();
+    const badge = document.getElementById("csNotificationBadge");
+    if (count > 0) {
+      badge.textContent = count > 99 ? "99+" : count;
+      badge.style.display = "";
+    } else {
+      badge.style.display = "none";
+    }
+  } catch {}
+}
+
+async function csUpdateLicenseStatus() {
+  if (!state.appMode.isCS) return;
+  try {
+    const info = await api.csLicenseGetInfo();
+    const dot = document.getElementById("csLicenseDot");
+    const text = document.getElementById("csLicenseStatusText");
+    if (!info || !info.valid) {
+      dot.className = "cs-license-dot expired";
+      text.textContent = "未授权";
+      return;
+    }
+    const days = await api.csLicenseGetDaysRemaining();
+    if (days !== null && days !== undefined && days <= 30) {
+      dot.className = "cs-license-dot warning";
+      text.textContent = `剩余${days}天`;
+    } else {
+      dot.className = "cs-license-dot valid";
+      text.textContent = "已授权";
+    }
+  } catch {
+    const dot = document.getElementById("csLicenseDot");
+    const text = document.getElementById("csLicenseStatusText");
+    dot.className = "cs-license-dot";
+    text.textContent = "--";
+  }
+}
+
+function csShowCSStatusBar() {
+  const bar = document.getElementById("csStatusBar");
+  if (state.appMode.isCS) {
+    bar.style.display = "";
+    csRefreshNotificationBadge();
+    csUpdateLicenseStatus();
+  } else {
+    bar.style.display = "none";
   }
 }
 

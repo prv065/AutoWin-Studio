@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "autowin-studio.fullname" . }}-config
+  labels:
+    {{- include "autowin-studio.labels" . | nindent 4 }}
+data:
+  AUTOWIN_DB_HOST: "{{ .Values.database.host }}"
+  AUTOWIN_DB_PORT: "{{ .Values.database.port }}"
+  AUTOWIN_DB_NAME: "{{ .Values.database.name }}"
+  AUTOWIN_DB_USER: "{{ .Values.database.user }}"
+  AUTOWIN_REDIS_HOST: "{{ .Values.redis.host }}"
+  AUTOWIN_REDIS_PORT: "{{ .Values.redis.port }}"
+  AUTOWIN_RABBITMQ_HOST: "{{ .Values.rabbitmq.host }}"
+  AUTOWIN_RABBITMQ_PORT: "{{ .Values.rabbitmq.port }}"
+  AUTOWIN_RABBITMQ_USER: "{{ .Values.rabbitmq.user }}"
+  AUTOWIN_MINIO_ENDPOINT: "{{ .Values.minio.endpoint }}"
+  AUTOWIN_MINIO_ACCESS_KEY: "{{ .Values.minio.accessKey }}"
+  AUTOWIN_DATA_DIR: "/data"
+  SPRING_PROFILES_ACTIVE: "prod"
+  SERVER_PORT: "8680"

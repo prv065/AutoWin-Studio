@@ -2,7 +2,7 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 
 const electronPath = require("electron");
-const appPath = path.join(__dirname, "packager-gui-app");
+const appPath = path.join(__dirname, "packager-gui.js");
 const env = { ...process.env };
 
 delete env.ELECTRON_RUN_AS_NODE;

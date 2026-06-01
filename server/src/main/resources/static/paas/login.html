@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AutoWin Studio - PaaS 管理平台</title>
+<style>
+:root {
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --gray-300: #d1d5db;
+  --gray-500: #6b7280;
+  --gray-700: #374151;
+  --gray-800: #1f2937;
+  --danger: #dc2626;
+  --radius: 8px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+  min-height: 100vh; display: flex; align-items: center; justify-content: center;
+}
+.login-container { width: 100%; max-width: 400px; padding: 20px; }
+.login-card {
+  background: #fff; border-radius: 16px; padding: 40px 32px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.login-logo { text-align: center; margin-bottom: 32px; }
+.login-logo .icon { font-size: 48px; margin-bottom: 12px; }
+.login-logo h1 { font-size: 22px; font-weight: 700; color: var(--gray-800); }
+.login-logo p { font-size: 14px; color: var(--gray-500); margin-top: 4px; }
+.form-group { margin-bottom: 20px; }
+.form-group label { display: block; font-size: 13px; font-weight: 500; color: var(--gray-700); margin-bottom: 6px; }
+.form-control {
+  width: 100%; padding: 10px 14px; border: 1px solid var(--gray-300); border-radius: var(--radius);
+  font-size: 14px; transition: all .2s; background: #fff;
+}
+.form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.1); }
+.btn-login {
+  width: 100%; padding: 12px; background: var(--primary); color: #fff; border: none;
+  border-radius: var(--radius); font-size: 15px; font-weight: 600; cursor: pointer; transition: all .2s;
+}
+.btn-login:hover { background: var(--primary-hover); }
+.btn-login:disabled { opacity: .6; cursor: not-allowed; }
+.error-msg {
+  background: #fef2f2; color: var(--danger); padding: 10px 14px; border-radius: var(--radius);
+  font-size: 13px; margin-bottom: 16px; display: none;
+}
+.login-footer { text-align: center; margin-top: 24px; font-size: 12px; color: var(--gray-500); }
+</style>
+</head>
+<body>
+<div class="login-container">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="icon">☁️</div>
+      <h1>AutoWin Studio</h1>
+      <p>PaaS 管理平台</p>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label for="username">用户名</label>
+        <input class="form-control" id="username" type="text" placeholder="请输入用户名" autocomplete="username" required>
+      </div>
+      <div class="form-group">
+        <label for="password">密码</label>
+        <input class="form-control" id="password" type="password" placeholder="请输入密码" autocomplete="current-password" required>
+      </div>
+      <button class="btn-login" type="submit" id="loginBtn">登 录</button>
+    </form>
+    <div class="login-footer">
+      AutoWin Studio v1.3.0 &copy; 2026
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = '/paas/api/v1';
+let encryptionConfig = null;
+
+async function loadEncryptionConfig() {
+  try {
+    const res = await fetch('/api/auth/encryption-config');
+    const data = await res.json();
+    if (data.code === 200 || data.code === 0) {
+      encryptionConfig = data.data;
+    }
+  } catch(e) {
+    console.warn('Failed to load encryption config');
+  }
+}
+
+function aesEncrypt(plaintext, keyBase64, ivBase, randomPrefixLength) {
+  const keyBytes = Uint8Array.from(atob(keyBase64), c => c.charCodeAt(0));
+  const ivBytes = new Uint8Array(16);
+  const ivSrc = new TextEncoder().encode(ivBase);
+  for (let i = 0; i < 16 && i < ivSrc.length; i++) ivBytes[i] = ivSrc[i];
+  const prefixBytes = new Uint8Array(randomPrefixLength || 0);
+  crypto.getRandomValues(prefixBytes);
+  const plaintextBytes = new TextEncoder().encode(plaintext);
+  const fullPlaintext = new Uint8Array(prefixBytes.length + plaintextBytes.length);
+  fullPlaintext.set(prefixBytes, 0);
+  fullPlaintext.set(plaintextBytes, prefixBytes.length);
+  return crypto.subtle.importKey('raw', keyBytes, { name: 'AES-CBC' }, false, ['encrypt'])
+    .then(key => crypto.subtle.encrypt({ name: 'AES-CBC', iv: ivBytes }, key, fullPlaintext))
+    .then(encrypted => btoa(String.fromCharCode(...new Uint8Array(encrypted))));
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  const errorEl = document.getElementById('errorMsg');
+  btn.disabled = true;
+  btn.textContent = '登录中...';
+  errorEl.style.display = 'none';
+
+  try {
+    let password = document.getElementById('password').value;
+    let keyId = null;
+
+    if (encryptionConfig && encryptionConfig.aesKey) {
+      try {
+        password = await aesEncrypt(password, encryptionConfig.aesKey, encryptionConfig.ivBase || 'AutoWinStudioIV1', encryptionConfig.randomPrefixLength || 4);
+        keyId = encryptionConfig.keyId;
+      } catch(encErr) { console.warn('AES encryption failed:', encErr); }
+    }
+
+    const body = { username: document.getElementById('username').value, password: password };
+    if (keyId) body.keyId = keyId;
+
+    const res = await fetch(API_BASE + '/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+
+    if (data.code === 200 || data.code === 0) {
+      const token = data.data?.accessToken || data.data?.token;
+      if (token) {
+        localStorage.setItem('paas_token', token);
+        if (data.data?.forcePasswordChange) {
+          window.location.href = '/paas/index.html?page=changepwd';
+        } else {
+          window.location.href = '/paas/index.html';
+        }
+      } else {
+        showError('登录响应异常：未获取到令牌');
+      }
+    } else {
+      showError(data.message || '登录失败，请检查用户名和密码');
+    }
+  } catch(err) {
+    showError('网络错误：' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '登 录';
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+const token = localStorage.getItem('paas_token');
+if (token) {
+  window.location.href = '/paas/index.html';
+} else {
+  loadEncryptionConfig();
+}
+</script>
+</body>
+</html>

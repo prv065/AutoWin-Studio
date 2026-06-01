@@ -1,0 +1,149 @@
+version: '3.8'
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${AUTOWIN_DB_ROOT_PASSWORD:-autowin_root}
+      MYSQL_DATABASE: ${AUTOWIN_DB_NAME:-autowin_studio}
+      MYSQL_USER: ${AUTOWIN_DB_USER:-autowin}
+      MYSQL_PASSWORD: ${AUTOWIN_DB_PASSWORD:-autowin_pass}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-authentication-plugin=mysql_native_password
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${AUTOWIN_REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "${AUTOWIN_RABBITMQ_PORT:-5672}:5672"
+      - "${AUTOWIN_RABBITMQ_MGMT_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${AUTOWIN_RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${AUTOWIN_RABBITMQ_PASSWORD:-guest}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "${AUTOWIN_MINIO_API_PORT:-9000}:9000"
+      - "${AUTOWIN_MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${AUTOWIN_MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${AUTOWIN_MINIO_SECRET_KEY:-minioadmin}
+    volumes:
+      - minio-data:/data
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  autowin-init:
+    image: mysql:8.0
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_ROOT_PASSWORD: ${AUTOWIN_DB_ROOT_PASSWORD:-autowin_root}
+      AUTOWIN_DB_NAME: ${AUTOWIN_DB_NAME:-autowin_studio}
+    entrypoint: >
+      sh -c "
+        echo 'Waiting for MySQL to be ready...' &&
+        until mysqladmin ping -h mysql --silent; do sleep 1; done &&
+        echo 'MySQL is ready. Verifying database...' &&
+        mysql -h mysql -u root -p$${MYSQL_ROOT_PASSWORD} -e 'USE $${AUTOWIN_DB_NAME}; SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = \"$${AUTOWIN_DB_NAME}\";' &&
+        echo 'Database verification complete.'
+      "
+
+  autowin-app:
+    build: .
+    ports:
+      - "${AUTOWIN_PORT_WORKBENCH:-8680}:8680"
+      - "${AUTOWIN_PORT_ADMIN:-8681}:8681"
+      - "${AUTOWIN_PORT_CLIENT:-8080}:8080"
+      - "${AUTOWIN_PORT_PAAS:-8081}:8081"
+    volumes:
+      - autowin-data:/data
+    environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-prod}
+      - AUTOWIN_DATA_DIR=/data
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/${AUTOWIN_DB_NAME:-autowin_studio}?useUnicode=true&characterEncoding=utf8mb4&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+      - SPRING_DATASOURCE_USERNAME=${AUTOWIN_DB_USER:-autowin}
+      - SPRING_DATASOURCE_PASSWORD=${AUTOWIN_DB_PASSWORD:-autowin_pass}
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PASSWORD=${AUTOWIN_REDIS_PASSWORD:-}
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_USERNAME=${AUTOWIN_RABBITMQ_USER:-guest}
+      - SPRING_RABBITMQ_PASSWORD=${AUTOWIN_RABBITMQ_PASSWORD:-guest}
+      - AUTOWIN_MINIO_ENDPOINT=http://minio:9000
+      - AUTOWIN_MINIO_ACCESS_KEY=${AUTOWIN_MINIO_ACCESS_KEY:-minioadmin}
+      - AUTOWIN_MINIO_SECRET_KEY=${AUTOWIN_MINIO_SECRET_KEY:-minioadmin}
+      - AUTOWIN_JWT_SECRET=${AUTOWIN_JWT_SECRET:-autowin-studio-jwt-secret-key-2026-must-be-at-least-256-bits-long}
+      - JAVA_OPTS=${JAVA_OPTS:--Xms256m -Xmx512m}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      autowin-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8680/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    restart: always
+
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "${AUTOWIN_HTTP_PORT:-80}:80"
+      - "${AUTOWIN_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/autowin.conf:/etc/nginx/conf.d/default.conf:ro
+      - nginx-ssl:/etc/nginx/ssl
+    depends_on:
+      autowin-app:
+        condition: service_healthy
+    restart: always
+
+volumes:
+  mysql-data:
+  redis-data:
+  rabbitmq-data:
+  minio-data:
+  autowin-data:
+  nginx-ssl:

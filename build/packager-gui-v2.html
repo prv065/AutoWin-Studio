@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AutoWin Studio 打包工具 v2.0</title>
+  <title>AutoWin Studio 打包工具 v3.0</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -20,77 +20,130 @@
       padding: 30px;
       background: white;
       border-radius: 16px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+      box-shadow: 0 20px 60px rgba(0,0,0,0.15);
     }
 
     .header {
       text-align: center;
-      margin-bottom: 30px;
-      padding-bottom: 20px;
-      border-bottom: 2px solid #f0f0f0;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 2px solid #e8e8e8;
     }
 
     .header h1 {
-      font-size: 28px;
+      font-size: 26px;
       background: linear-gradient(135deg, #667eea, #764ba2);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .header p {
-      color: #666;
-      font-size: 14px;
+      color: #888;
+      font-size: 13px;
     }
 
-    .main-grid {
-      display: grid;
-      grid-template-columns: 350px 1fr;
-      gap: 24px;
+    .tab-nav {
+      display: flex;
+      gap: 0;
       margin-bottom: 24px;
+      border-bottom: 2px solid #e8e8e8;
+    }
+
+    .tab-btn {
+      padding: 12px 28px;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 600;
+      color: #888;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      outline: none;
+    }
+
+    .tab-btn:hover {
+      color: #667eea;
+      background: #f8f9ff;
+    }
+
+    .tab-btn.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+      background: #f0f3ff;
+    }
+
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
     }
 
     .panel {
       background: #fafafa;
-      border: 1px solid #e5e5e5;
+      border: 1px solid #e8e8e8;
       border-radius: 12px;
       padding: 20px;
+      outline: none;
     }
 
     .panel-title {
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 600;
       margin-bottom: 16px;
       display: flex;
       align-items: center;
       gap: 8px;
+      color: #333;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
     }
 
     .version-option {
       padding: 14px 16px;
       margin-bottom: 10px;
-      border: 2px solid #e0e0e0;
+      border: 2px solid #e8e8e8;
       border-radius: 10px;
       cursor: pointer;
-      transition: all 0.3s ease;
+      transition: all 0.25s ease;
       position: relative;
+      display: block;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .version-option:hover {
       border-color: #667eea;
       background: #f8f9ff;
-      transform: translateX(4px);
+      transform: translateX(3px);
     }
 
     .version-option.selected {
       border-color: #667eea;
       background: linear-gradient(135deg, #f0f3ff, #fff);
-      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+      box-shadow: 0 3px 10px rgba(102, 126, 234, 0.18);
     }
 
     .version-option input[type="radio"] {
       position: absolute;
       opacity: 0;
+      width: 0;
+      height: 0;
+      pointer-events: none;
+    }
+
+    .version-option:focus-within {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.15);
     }
 
     .version-header {
@@ -167,11 +220,13 @@
 
     .platform-card {
       padding: 14px;
-      border: 2px solid #e0e0e0;
+      border: 2px solid #e8e8e8;
       border-radius: 10px;
       cursor: pointer;
       text-align: center;
-      transition: all 0.3s ease;
+      transition: all 0.25s ease;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .platform-card:hover {
@@ -182,23 +237,12 @@
     .platform-card.selected {
       border-color: #667eea;
       background: linear-gradient(135deg, #f0f3ff, #fff);
+      box-shadow: 0 3px 10px rgba(102, 126, 234, 0.18);
     }
 
-    .platform-icon {
-      font-size: 28px;
-      margin-bottom: 6px;
-    }
-
-    .platform-name {
-      font-weight: 600;
-      font-size: 14px;
-      margin-bottom: 2px;
-    }
-
-    .platform-status {
-      font-size: 11px;
-      color: #666;
-    }
+    .platform-icon { font-size: 28px; margin-bottom: 6px; }
+    .platform-name { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
+    .platform-status { font-size: 11px; color: #666; }
 
     .options-grid {
       display: grid;
@@ -222,16 +266,18 @@
     .form-group select,
     .form-group input {
       padding: 10px 14px;
-      border: 2px solid #e0e0e0;
+      border: 2px solid #e8e8e8;
       border-radius: 8px;
       font-size: 14px;
-      transition: border-color 0.3s;
+      transition: border-color 0.25s;
+      outline: none;
     }
 
     .form-group select:focus,
     .form-group input:focus {
       outline: none;
       border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
     }
 
     .checkbox-group {
@@ -257,13 +303,11 @@
 
     .bottom-grid {
       display: grid;
-      grid-template-columns: 300px 1fr;
+      grid-template-columns: 320px 1fr;
       gap: 24px;
     }
 
-    .env-checks {
-      list-style: none;
-    }
+    .env-checks { list-style: none; }
 
     .env-item {
       display: flex;
@@ -292,7 +336,7 @@
 
     .progress-container {
       background: white;
-      border: 1px solid #e5e5e5;
+      border: 1px solid #e8e8e8;
       border-radius: 12px;
       padding: 20px;
     }
@@ -339,6 +383,7 @@
       gap: 12px;
       margin-top: 24px;
       justify-content: center;
+      flex-wrap: wrap;
     }
 
     .btn {
@@ -368,11 +413,33 @@
     .btn-secondary {
       background: #f3f4f6;
       color: #374151;
-      border: 2px solid #e5e7eb;
+      border: 2px solid #e8e8e8;
     }
 
     .btn-secondary:hover:not(:disabled) {
       background: #e5e7eb;
+      border-color: #d1d5db;
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #22c55e, #16a34a);
+      color: white;
+      box-shadow: 0 4px 12px rgba(34, 197, 94, 0.4);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.5);
+    }
+
+    .btn-warning {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: white;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+    }
+
+    .btn-warning:hover:not(:disabled) {
+      transform: translateY(-2px);
     }
 
     .btn:disabled {
@@ -386,221 +453,480 @@
     }
 
     .loading { animation: pulse 1.5s infinite; }
+
+    .server-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    .server-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .build-card {
+      background: #fafafa;
+      border: 2px solid #e8e8e8;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      transition: all 0.25s ease;
+    }
+
+    .build-card:hover {
+      border-color: #667eea;
+      background: #f8f9ff;
+    }
+
+    .build-card-icon {
+      font-size: 36px;
+      margin-bottom: 10px;
+    }
+
+    .build-card-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .build-card-desc {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 14px;
+      line-height: 1.4;
+    }
+
+    .license-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .license-form-grid .form-group {
+      margin-bottom: 0;
+    }
+
+    .license-form-full {
+      grid-column: 1 / -1;
+    }
+
+    .section-divider {
+      border: none;
+      border-top: 1px solid #e8e8e8;
+      margin: 24px 0;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-weight: 500;
+      margin-left: 6px;
+    }
+
+    .tag-required { background: #fef2f2; color: #dc2626; }
+    .tag-optional { background: #f0fdf4; color: #16a34a; }
   </style>
 </head>
 <body>
   <div class="container">
-    <!-- 头部 -->
     <div class="header">
-      <h1>📦 AutoWin Studio 打包工具</h1>
-      <p>支持多版本管理 · 智能环境检测 · 一键打包发布</p>
+      <h1>📦 AutoWin Studio 打包工具 v3.0</h1>
+      <p>桌面端打包 · 服务端构建 · License 管理 · 智能环境检测</p>
     </div>
 
-    <!-- 主内容区 -->
-    <div class="main-grid">
-      <!-- 左侧：版本选择 + 平台选择 -->
-      <div style="display: flex; flex-direction: column; gap: 20px;">
-        <!-- 版本选择面板 -->
-        <div class="panel">
-          <div class="panel-title">🔖 选择版本</div>
+    <div class="tab-nav">
+      <button class="tab-btn active" data-tab="desktop">🖥️ 桌面端打包</button>
+      <button class="tab-btn" data-tab="server">☁️ 服务端构建</button>
+      <button class="tab-btn" data-tab="license">🔑 License 管理</button>
+    </div>
 
-          <label class="version-option selected" id="option-v11">
-            <input type="radio" name="version" value="v1.1" checked>
-            <div class="version-header">
-              🟢 v1.1 (稳定版)
-              <span class="version-badge">Stable</span>
-            </div>
-            <div class="version-desc">基础网络工具箱，17个常用工具，适合生产环境</div>
-          </label>
-
-          <label class="version-option" id="option-v12">
-            <input type="radio" name="version" value="v1.2">
-            <div class="version-header">
-              🔴 v1.2 (增强版)
-              <span class="version-badge" style="background: #fce4ec; color: #c2185b;">Latest</span>
-            </div>
-            <div class="version-desc">新增测速引擎、网络诊断、WHOIS等功能</div>
-          </label>
-        </div>
-
-        <!-- 平台选择面板 -->
-        <div class="panel">
-          <div class="panel-title">🖥️ 目标平台</div>
-          <div class="platform-grid">
-            <div class="platform-card selected" data-platform="win">
-              <div class="platform-icon">🪟</div>
-              <div class="platform-name">Windows</div>
-              <div class="platform-status">NSIS / Portable</div>
-            </div>
-            <div class="platform-card" data-platform="linux">
-              <div class="platform-icon">🐧</div>
-              <div class="platform-name">Linux</div>
-              <div class="platform-status">AppImage / deb</div>
-            </div>
-            <div class="platform-card" data-platform="web">
-              <div class="platform-icon">🌐</div>
-              <div class="platform-name">Web Server</div>
-              <div class="platform-status">tar.gz 部署包</div>
+    <!-- ==================== 桌面端打包 Tab ==================== -->
+    <div class="tab-content active" id="tab-desktop">
+      <div class="main-grid">
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <div class="panel">
+            <div class="panel-title">🔖 选择版本</div>
+            <label class="version-option selected" id="option-v11">
+              <input type="radio" name="version" value="v1.1" checked>
+              <div class="version-header">
+                🟢 v1.1 (稳定版)
+                <span class="version-badge">Stable</span>
+              </div>
+              <div class="version-desc">基础网络工具箱，17个常用工具，适合生产环境</div>
+            </label>
+            <label class="version-option" id="option-v12">
+              <input type="radio" name="version" value="v1.2">
+              <div class="version-header">
+                🔴 v1.2 (增强版)
+                <span class="version-badge" style="background: #fce4ec; color: #c2185b;">Latest</span>
+              </div>
+              <div class="version-desc">新增测速引擎、网络诊断、WHOIS等功能</div>
+            </label>
+          </div>
+          <div class="panel">
+            <div class="panel-title">🖥️ 目标平台</div>
+            <div class="platform-grid">
+              <div class="platform-card selected" data-platform="win">
+                <div class="platform-icon">🪟</div>
+                <div class="platform-name">Windows</div>
+                <div class="platform-status">NSIS / Portable</div>
+              </div>
+              <div class="platform-card" data-platform="linux">
+                <div class="platform-icon">🐧</div>
+                <div class="platform-name">Linux</div>
+                <div class="platform-status">AppImage / deb</div>
+              </div>
+              <div class="platform-card" data-platform="web">
+                <div class="platform-icon">🌐</div>
+                <div class="platform-name">Web Server</div>
+                <div class="platform-status">tar.gz 部署包</div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- 右侧：版本详情 -->
-      <div class="panel" id="version-detail-panel">
-        <div class="panel-title">⚙️ 当前版本详情</div>
-
-        <div class="detail-section">
-          <div class="detail-label">版本信息</div>
-          <div class="detail-value" id="version-info">
-            <strong>版本号:</strong> 1.2.1<br>
-            <strong>代码名:</strong> Stable Foundation<br>
-            <strong>状态:</strong> ✅ 稳定版<br>
-            <strong>功能数:</strong> 17个网络工具<br>
-            <strong>发布日期:</strong> 2026-01-15
+        <div class="panel" id="version-detail-panel">
+          <div class="panel-title">⚙️ 当前版本详情</div>
+          <div class="detail-section">
+            <div class="detail-label">版本信息</div>
+            <div class="detail-value" id="version-info">
+              <strong>版本号:</strong> 1.2.1<br>
+              <strong>代码名:</strong> Stable Foundation<br>
+              <strong>状态:</strong> ✅ 稳定版<br>
+              <strong>功能数:</strong> 17个网络工具<br>
+              <strong>发布日期:</strong> 2026-01-15
+            </div>
+          </div>
+          <div class="detail-section">
+            <div class="detail-label">包含功能</div>
+            <ul class="feature-list" id="feature-list">
+              <li class="feature-item"><span>✅</span> Ping 工具 (延迟测试)</li>
+              <li class="feature-item"><span>✅</span> DNS 查询 (8种记录类型)</li>
+              <li class="feature-item"><span>✅</span> Traceroute (路由追踪)</li>
+              <li class="feature-item"><span>✅</span> 端口扫描器</li>
+              <li class="feature-item"><span>✅</span> 网络测速 (v1.1基础版)</li>
+              <li class="feature-item"><span>✅</span> IP子网计算器</li>
+              <li class="feature-item"><span>✅</span> MAC地址查询</li>
+              <li class="feature-item"><span>✅</span> 配置生成器</li>
+              <li class="feature-item"><span>✅</span> 网络监控</li>
+              <li class="feature-item"><span>✅</span> RFC文档库</li>
+              <li class="feature-item"><span>✅</span> HTTP状态码参考</li>
+              <li class="feature-item">... 等17个工具</li>
+            </ul>
+          </div>
+          <div class="detail-section" id="new-features-section" style="display: none;">
+            <div class="detail-label">🆕 v1.2 新增功能</div>
+            <ul class="feature-list">
+              <li class="feature-item"><span>🆕</span> 测速引擎重写 <span class="feature-new">NEW</span></li>
+              <li class="feature-item"><span>🆕</span> 多节点并行测试 <span class="feature-new">NEW</span></li>
+              <li class="feature-item"><span>🆕</span> SVG仪表盘可视化 <span class="feature-new">NEW</span></li>
+              <li class="feature-item"><span>🆕</span> 网络诊断 (8站检测) <span class="feature-new">NEW</span></li>
+              <li class="feature-item"><span>🆕</span> 健康评分系统 <span class="feature-new">NEW</span></li>
+              <li class="feature-item"><span>🆕</span> WHOIS域名查询 <span class="feature-new">NEW</span></li>
+              <li class="feature-item"><span>🆕</span> IP知识库增强 <span class="feature-new">NEW</span></li>
+            </ul>
           </div>
         </div>
-
-        <div class="detail-section">
-          <div class="detail-label">包含功能</div>
-          <ul class="feature-list" id="feature-list">
-            <li class="feature-item"><span>✅</span> Ping 工具 (延迟测试)</li>
-            <li class="feature-item"><span>✅</span> DNS 查询 (8种记录类型)</li>
-            <li class="feature-item"><span>✅</span> Traceroute (路由追踪)</li>
-            <li class="feature-item"><span>✅</span> 端口扫描器</li>
-            <li class="feature-item"><span>✅</span> 网络测速 (v1.1基础版)</li>
-            <li class="feature-item"><span>✅</span> IP子网计算器</li>
-            <li class="feature-item"><span>✅</span> MAC地址查询</li>
-            <li class="feature-item"><span>✅</span> 配置生成器</li>
-            <li class="feature-item"><span>✅</span> 网络监控</li>
-            <li class="feature-item"><span>✅</span> RFC文档库</li>
-            <li class="feature-item"><span>✅</span> HTTP状态码参考</li>
-            <li class="feature-item">... 等17个工具</li>
-          </ul>
+      </div>
+      <div class="options-grid">
+        <div class="form-group">
+          <label>输出格式 <span style="font-weight:400;color:#888;font-size:12px;" id="format-platform-hint">(根据目标平台自动切换)</span></label>
+          <div class="checkbox-group" id="output-formats">
+          </div>
         </div>
-
-        <div class="detail-section" id="new-features-section" style="display: none;">
-          <div class="detail-label">🆕 v1.2 新增功能</div>
-          <ul class="feature-list">
-            <li class="feature-item"><span>🆕</span> 测速引擎重写 <span class="feature-new">NEW</span></li>
-            <li class="feature-item"><span>🆕</span> 多节点并行测试 <span class="feature-new">NEW</span></li>
-            <li class="feature-item"><span>🆕</span> SVG仪表盘可视化 <span class="feature-new">NEW</span></li>
-            <li class="feature-item"><span>🆕</span> 网络诊断 (8站检测) <span class="feature-new">NEW</span></li>
-            <li class="feature-item"><span>🆕</span> 健康评分系统 <span class="feature-new">NEW</span></li>
-            <li class="feature-item"><span>🆕</span> WHOIS域名查询 <span class="feature-new">NEW</span></li>
-            <li class="feature-item"><span>🆕</span> IP知识库增强 <span class="feature-new">NEW</span></li>
-          </ul>
+        <div class="form-group">
+          <label>架构选择</label>
+          <select name="arch">
+            <option value="x64" selected>x64 (64位)</option>
+            <option value="ia32">ia32 (32位)</option>
+            <option value="arm64">ARM64</option>
+          </select>
         </div>
+        <div class="form-group">
+          <label>输出目录</label>
+          <input type="text" name="output" value="release/" placeholder="默认: release/{version}/">
+        </div>
+        <div class="form-group">
+          <label>自定义产品名称 (可选)</label>
+          <input type="text" name="productName" placeholder="留空使用默认名称">
+        </div>
+      </div>
+      <div class="bottom-grid">
+        <div class="panel">
+          <div class="panel-title">🌍 桌面端环境</div>
+          <ul class="env-checks" id="env-checks">
+            <li class="env-item">
+              <span>Node.js</span>
+              <span class="env-status">
+                <span class="status-dot status-ok"></span>
+                <span id="node-version">检测中...</span>
+              </span>
+            </li>
+            <li class="env-item">
+              <span>npm</span>
+              <span class="env-status">
+                <span class="status-dot status-ok"></span>
+                <span id="npm-version">检测中...</span>
+              </span>
+            </li>
+            <li class="env-item">
+              <span>electron-builder</span>
+              <span class="env-status">
+                <span class="status-dot status-ok"></span>
+                <span id="builder-version">检测中...</span>
+              </span>
+            </li>
+            <li class="env-item">
+              <span>Git</span>
+              <span class="env-status">
+                <span class="status-dot"></span>
+                <span id="git-version">检测中...</span>
+              </span>
+            </li>
+          </ul>
+          <button class="btn btn-secondary" onclick="refreshEnvCheck()" style="margin-top: 12px; width: 100%; font-size: 13px;">
+            🔄 刷新环境检测
+          </button>
+        </div>
+        <div class="progress-container">
+          <div class="panel-title" style="margin-bottom: 14px;">📊 打包进度</div>
+          <div class="progress-bar-container">
+            <div class="progress-bar" id="progress-bar"></div>
+          </div>
+          <div style="font-size: 13px; color: #666; margin-bottom: 12px;" id="progress-text">
+            准备就绪，点击"开始打包"按钮开始...
+          </div>
+          <div class="log-window" id="log-window">
+            <div class="log-line log-info">[系统] AutoWin Studio 打包工具 v3.0 已启动</div>
+            <div class="log-line log-info">[系统] 等待用户操作...</div>
+          </div>
+        </div>
+      </div>
+      <div class="action-buttons">
+        <button class="btn btn-primary" id="btn-start" onclick="startPackaging()">
+          🚀 开始打包
+        </button>
+        <button class="btn btn-secondary" id="btn-open-output" onclick="openOutputFolder()">
+          📂 打开输出目录
+        </button>
+        <button class="btn btn-secondary" onclick="showVersionDiff()">
+          🔍 版本对比
+        </button>
       </div>
     </div>
 
-    <!-- 构建选项 -->
-    <div class="options-grid">
-      <div class="form-group">
-        <label>输出格式</label>
-        <div class="checkbox-group">
-          <label class="checkbox-item">
-            <input type="checkbox" name="target" value="nsis" checked>
-            NSIS 安装包 (.exe)
-          </label>
-          <label class="checkbox-item">
-            <input type="checkbox" name="target" value="portable" checked>
-            便携版 (.exe)
-          </label>
-          <label class="checkbox-item">
-            <input type="checkbox" name="target" value="zip">
-            ZIP 压缩包
-          </label>
+    <!-- ==================== 服务端构建 Tab ==================== -->
+    <div class="tab-content" id="tab-server">
+      <div class="server-grid-3">
+        <div class="build-card">
+          <div class="build-card-icon">⚙️</div>
+          <div class="build-card-title">编译服务端</div>
+          <div class="build-card-desc">Maven 编译 Spring Boot 应用<br>生成可执行 JAR 文件</div>
+          <button class="btn btn-primary" style="width: 100%; font-size: 14px; padding: 10px 20px;" onclick="serverCompile()" id="btn-server-compile">
+            ⚙️ 编译
+          </button>
+        </div>
+        <div class="build-card">
+          <div class="build-card-icon">📦</div>
+          <div class="build-card-title">打包发行版</div>
+          <div class="build-card-desc">生成 tar.gz 部署包<br>包含脚本/配置/SQL/部署文件</div>
+          <button class="btn btn-success" style="width: 100%; font-size: 14px; padding: 10px 20px;" onclick="serverPackage()" id="btn-server-package">
+            📦 打包 tar.gz
+          </button>
+        </div>
+        <div class="build-card">
+          <div class="build-card-icon">🐳</div>
+          <div class="build-card-title">Docker 镜像</div>
+          <div class="build-card-desc">构建 Docker 镜像<br>导出为 tar 文件</div>
+          <button class="btn btn-warning" style="width: 100%; font-size: 14px; padding: 10px 20px;" onclick="serverDocker()" id="btn-server-docker">
+            🐳 构建镜像
+          </button>
         </div>
       </div>
 
-      <div class="form-group">
-        <label>架构选择</label>
-        <select name="arch">
-          <option value="x64" selected>x64 (64位)</option>
-          <option value="ia32">ia32 (32位)</option>
-          <option value="arm64">ARM64</option>
-        </select>
-      </div>
-
-      <div class="form-group">
-        <label>输出目录</label>
-        <input type="text" name="output" value="release/" placeholder="默认: release/{version}/">
-      </div>
-
-      <div class="form-group">
-        <label>自定义产品名称 (可选)</label>
-        <input type="text" name="productName" placeholder="留空使用默认名称">
-      </div>
-    </div>
-
-    <!-- 底部区域 -->
-    <div class="bottom-grid">
-      <!-- 环境检测 -->
-      <div class="panel">
-        <div class="panel-title">🌍 环境检测</div>
-        <ul class="env-checks" id="env-checks">
-          <li class="env-item">
-            <span>Node.js</span>
-            <span class="env-status">
-              <span class="status-dot status-ok"></span>
-              <span id="node-version">检测中...</span>
-            </span>
-          </li>
-          <li class="env-item">
-            <span>npm</span>
-            <span class="env-status">
-              <span class="status-dot status-ok"></span>
-              <span id="npm-version">检测中...</span>
-            </span>
-          </li>
-          <li class="env-item">
-            <span>electron-builder</span>
-            <span class="env-status">
-              <span class="status-dot status-ok"></span>
-              <span id="builder-version">检测中...</span>
-            </span>
-          </li>
-          <li class="env-item">
-            <span>Git</span>
-            <span class="env-status">
-              <span class="status-dot"></span>
-              <span id="git-version">检测中...</span>
-            </span>
-          </li>
-        </ul>
-        <button class="btn btn-secondary" onclick="refreshEnvCheck()" style="margin-top: 12px; width: 100%; font-size: 13px;">
-          🔄 刷新环境检测
+      <div class="action-buttons" style="margin-top: 0; margin-bottom: 24px;">
+        <button class="btn btn-primary" onclick="serverFullBuild()" id="btn-server-full" style="font-size: 16px; padding: 14px 48px;">
+          🚀 完整构建 (编译 + 打包)
+        </button>
+        <button class="btn btn-secondary" onclick="serverFullBuildWithDocker()" id="btn-server-all" style="font-size: 14px;">
+          🚀 全部构建 (编译 + 打包 + Docker)
+        </button>
+        <button class="btn btn-secondary" onclick="openServerOutputFolder()" id="btn-server-open-output" style="font-size: 14px;" disabled>
+          📂 打开输出目录
         </button>
       </div>
 
-      <!-- 进度与日志 -->
-      <div class="progress-container">
-        <div class="panel-title" style="margin-bottom: 14px;">📊 打包进度</div>
-        <div class="progress-bar-container">
-          <div class="progress-bar" id="progress-bar"></div>
+      <div class="action-buttons" style="margin-top: 0; margin-bottom: 24px;">
+        <button class="btn btn-info" onclick="serverEnvPackage()" id="btn-server-env" style="font-size: 14px; padding: 12px 32px;">
+          📦 离线环境包 (JDK/MySQL/Redis/RabbitMQ/MinIO)
+        </button>
+        <span style="font-size: 12px; color: #888; align-self: center;">从国产镜像下载基础组件，打包为离线安装 tar.gz</span>
+      </div>
+
+      <hr class="section-divider">
+
+      <div class="server-grid">
+        <div class="panel">
+          <div class="panel-title">☁️ 服务端环境</div>
+          <ul class="env-checks" id="server-env-checks">
+            <li class="env-item">
+              <span>JDK <span class="tag tag-required">必需</span></span>
+              <span class="env-status">
+                <span class="status-dot"></span>
+                <span id="server-jdk-version">检测中...</span>
+              </span>
+            </li>
+            <li class="env-item">
+              <span>Maven <span class="tag tag-required">必需</span></span>
+              <span class="env-status">
+                <span class="status-dot"></span>
+                <span id="server-mvn-version">检测中...</span>
+              </span>
+            </li>
+            <li class="env-item">
+              <span>Docker <span class="tag tag-optional">可选</span></span>
+              <span class="env-status">
+                <span class="status-dot"></span>
+                <span id="server-docker-version">检测中...</span>
+              </span>
+            </li>
+            <li class="env-item">
+              <span>服务端源码</span>
+              <span class="env-status">
+                <span class="status-dot"></span>
+                <span id="server-pom-status">检测中...</span>
+              </span>
+            </li>
+            <li class="env-item">
+              <span>License 源码</span>
+              <span class="env-status">
+                <span class="status-dot"></span>
+                <span id="server-license-src-status">检测中...</span>
+              </span>
+            </li>
+          </ul>
+          <button class="btn btn-secondary" onclick="refreshServerEnvCheck()" style="margin-top: 12px; width: 100%; font-size: 13px;">
+            🔄 刷新服务端环境检测
+          </button>
         </div>
-        <div style="font-size: 13px; color: #666; margin-bottom: 12px;" id="progress-text">
-          准备就绪，点击"开始打包"按钮开始...
-        </div>
-        <div class="log-window" id="log-window">
-<div class="log-line log-info">[系统] AutoWin Studio 打包工具 v2.0 已启动</div>
-<div class="log-line log-info">[系统] 等待用户操作...</div>
+        <div class="progress-container">
+          <div class="panel-title" style="margin-bottom: 14px;">📊 服务端构建日志</div>
+          <div class="progress-bar-container">
+            <div class="progress-bar" id="server-progress-bar"></div>
+          </div>
+          <div style="font-size: 13px; color: #666; margin-bottom: 12px;" id="server-progress-text">
+            准备就绪...
+          </div>
+          <div class="log-window" id="server-log-window">
+            <div class="log-line log-info">[系统] 服务端构建模块已就绪</div>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- 操作按钮 -->
-    <div class="action-buttons">
-      <button class="btn btn-primary" id="btn-start" onclick="startPackaging()">
-        🚀 开始打包
-      </button>
-      <button class="btn btn-secondary" id="btn-open-output" onclick="openOutputFolder()">
-        📂 打开输出目录
-      </button>
-      <button class="btn btn-secondary" onclick="showVersionDiff()">
-        🔍 版本对比
-      </button>
+    <!-- ==================== License 管理 Tab ==================== -->
+    <div class="tab-content" id="tab-license">
+      <div class="server-grid">
+        <div style="display: flex; flex-direction: column; gap: 20px;">
+          <div class="panel">
+            <div class="panel-title">🔑 生成密钥对</div>
+            <div class="form-group" style="margin-bottom: 14px;">
+              <label>密钥目录</label>
+              <input type="text" id="lic-key-dir" value="license-keys" placeholder="默认: license-keys">
+            </div>
+            <button class="btn btn-primary" style="width: 100%; font-size: 14px;" onclick="licenseGenKeys()" id="btn-lic-gen-keys">
+              🔑 生成 RSA-2048 密钥对
+            </button>
+            <div style="margin-top: 12px; font-size: 12px; color: #666; line-height: 1.6;">
+              生成 RSA-2048 非对称加密密钥对，用于 License 文件的签名和验证。<br>
+              <strong>private.key</strong> — 用于签发 License（请妥善保管）<br>
+              <strong>public.key</strong> — 用于验证 License（可随应用分发）
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">✅ 验证 License</div>
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label>License 文件路径</label>
+              <input type="text" id="lic-verify-file" placeholder="例: data/license.lic">
+            </div>
+            <div class="form-group" style="margin-bottom: 14px;">
+              <label>公钥目录</label>
+              <input type="text" id="lic-verify-keydir" value="license-keys" placeholder="默认: license-keys">
+            </div>
+            <button class="btn btn-success" style="width: 100%; font-size: 14px;" onclick="licenseVerify()" id="btn-lic-verify">
+              ✅ 验证 License
+            </button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">📄 生成 License 文件</div>
+          <div class="license-form-grid">
+            <div class="form-group">
+              <label>密钥目录</label>
+              <input type="text" id="lic-gen-keydir" value="license-keys">
+            </div>
+            <div class="form-group">
+              <label>输出文件</label>
+              <input type="text" id="lic-gen-output" value="data/license.lic">
+            </div>
+            <div class="form-group">
+              <label>License 主题</label>
+              <input type="text" id="lic-gen-subject" value="autowin-studio">
+            </div>
+            <div class="form-group">
+              <label>组织名称</label>
+              <input type="text" id="lic-gen-org" placeholder="例: Your Company">
+            </div>
+            <div class="form-group">
+              <label>有效天数</label>
+              <input type="number" id="lic-gen-days" value="365" min="1">
+            </div>
+            <div class="form-group">
+              <label>最大用户数</label>
+              <input type="number" id="lic-gen-max-users" value="100" min="1">
+            </div>
+            <div class="form-group">
+              <label>最大设备数</label>
+              <input type="number" id="lic-gen-max-devices" value="500" min="1">
+            </div>
+            <div class="form-group">
+              <label>绑定机器码 (可选)</label>
+              <input type="text" id="lic-gen-machine" placeholder="留空不绑定">
+            </div>
+            <div class="form-group license-form-full">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" id="lic-gen-permanent" style="width: 18px; height: 18px;">
+                永久 License (有效期至 2099-12-31)
+              </label>
+            </div>
+          </div>
+          <button class="btn btn-primary" style="width: 100%; font-size: 14px; margin-top: 16px;" onclick="licenseGenLicense()" id="btn-lic-gen">
+            📄 生成 License 文件
+          </button>
+        </div>
+      </div>
+
+      <hr class="section-divider">
+
+      <div class="progress-container">
+        <div class="panel-title" style="margin-bottom: 14px;">📊 License 操作日志</div>
+        <div class="progress-bar-container">
+          <div class="progress-bar" id="license-progress-bar"></div>
+        </div>
+        <div style="font-size: 13px; color: #666; margin-bottom: 12px;" id="license-progress-text">
+          准备就绪...
+        </div>
+        <div class="log-window" id="license-log-window">
+          <div class="log-line log-info">[系统] License 管理模块已就绪</div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -609,16 +935,31 @@
 
     let selectedVersion = "v1.1";
     let isPackaging = false;
+    let isServerBuilding = false;
+    let isLicenseWorking = false;
+    let lastServerOutputPath = null;
 
-    // 初始化
     document.addEventListener("DOMContentLoaded", () => {
+      initTabs();
       initVersionSelection();
       initPlatformSelection();
       refreshEnvCheck();
+      refreshServerEnvCheck();
       loadVersionDetails(selectedVersion);
     });
 
-    // 版本选择逻辑
+    function initTabs() {
+      const tabBtns = document.querySelectorAll(".tab-btn");
+      tabBtns.forEach(btn => {
+        btn.addEventListener("click", () => {
+          tabBtns.forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+        });
+      });
+    }
+
     function initVersionSelection() {
       const options = document.querySelectorAll(".version-option");
       options.forEach(option => {
@@ -627,34 +968,67 @@
           option.classList.add("selected");
           selectedVersion = option.querySelector("input").value;
           loadVersionDetails(selectedVersion);
-          addLog(`info`, `[选择] 已切换到 ${selectedVersion} 版本`);
+          addLog("info", `[选择] 已切换到 ${selectedVersion} 版本`);
         });
       });
     }
 
-    // 平台选择逻辑
+    const PLATFORM_FORMATS = {
+      win: [
+        { value: "nsis", label: "NSIS 安装包 (.exe)", checked: true },
+        { value: "portable", label: "便携版 (.exe)", checked: true },
+        { value: "zip", label: "ZIP 压缩包", checked: false }
+      ],
+      linux: [
+        { value: "AppImage", label: "AppImage (通用)", checked: true },
+        { value: "deb", label: "deb 包 (Debian/Ubuntu)", checked: true }
+      ],
+      web: [
+        { value: "tar.gz", label: "tar.gz 部署包", checked: true }
+      ]
+    };
+
+    let currentPlatform = "win";
+
+    function updateOutputFormats(platform) {
+      currentPlatform = platform;
+      const formats = PLATFORM_FORMATS[platform] || PLATFORM_FORMATS.win;
+      const container = document.getElementById("output-formats");
+      const hint = document.getElementById("format-platform-hint");
+      const platformLabels = { win: "Windows", linux: "Linux", web: "Web Server" };
+      hint.textContent = `(${platformLabels[platform] || platform} 平台格式)`;
+      container.innerHTML = formats.map(f =>
+        `<label class="checkbox-item">
+          <input type="checkbox" name="target" value="${f.value}" ${f.checked ? "checked" : ""}>
+          ${f.label}
+        </label>`
+      ).join("");
+    }
+
     function initPlatformSelection() {
+      updateOutputFormats("win");
       const cards = document.querySelectorAll(".platform-card");
       cards.forEach(card => {
         card.addEventListener("click", () => {
           const wasSelected = card.classList.contains("selected");
           cards.forEach(c => c.classList.remove("selected"));
-
           if (!wasSelected) {
             card.classList.add("selected");
           } else {
-            // 至少保留一个选中
             card.classList.add("selected");
+          }
+          const platform = card.dataset.platform;
+          if (platform) {
+            updateOutputFormats(platform);
+            addLog("info", `[平台] 已切换到 ${platform} 平台，输出格式已自动更新`);
           }
         });
       });
     }
 
-    // 加载版本详情
     async function loadVersionDetails(version) {
       try {
         const result = await ipcRenderer.invoke("get-version-details", version);
-
         document.getElementById("version-info").innerHTML = `
           <strong>版本号:</strong> ${result.version}<br>
           <strong>代码名:</strong> ${result.codeName}<br>
@@ -662,17 +1036,13 @@
           <strong>功能数:</strong> ${result.featureCount}个网络工具<br>
           <strong>发布日期:</strong> ${result.releaseDate}
         `;
-
         const featureListEl = document.getElementById("feature-list");
         featureListEl.innerHTML = result.features.slice(0, 12).map(f =>
           `<li class="feature-item"><span>✅</span> ${formatFeatureName(f)}</li>`
         ).join("");
-
         if (result.features.length > 12) {
           featureListEl.innerHTML += `<li class="feature-item">... 等${result.features.length}个工具</li>`;
         }
-
-        // 显示/隐藏新功能区块
         const newFeaturesSection = document.getElementById("new-features-section");
         if (version === "v1.2" && result.newFeaturesInVersion) {
           newFeaturesSection.style.display = "block";
@@ -683,7 +1053,6 @@
         } else {
           newFeaturesSection.style.display = "none";
         }
-
       } catch (error) {
         addLog("error", `加载版本详情失败: ${error.message}`);
       }
@@ -701,15 +1070,14 @@
       return names[featureId] || featureId.replace("nettools:", "");
     }
 
-    // 环境检测
     async function refreshEnvCheck() {
       try {
-        const envResult = await ipcRenderer.invoke("env-check");
+        const envResult = await ipcRenderer.invoke("env-check-v2");
         updateEnvStatus("node-version", envResult.nodeVersion, envResult.nodeOk);
         updateEnvStatus("npm-version", envResult.npmVersion, envResult.npmOk);
-        updateEnvStatus("builder-version", envResult.builderVersion, envResult.builderOk);
+        updateEnvStatus("builder-version", envResult.builderVersion || (envResult.builderOk ? "已安装" : null), envResult.builderOk);
         updateEnvStatus("git-version", envResult.gitVersion, envResult.gitOk);
-        addLog("info", "[环境] 检测完成");
+        addLog("info", "[环境] 桌面端环境检测完成");
       } catch (error) {
         addLog("error", `环境检测失败: ${error.message}`);
       }
@@ -717,8 +1085,8 @@
 
     function updateEnvStatus(elementId, value, ok) {
       const el = document.getElementById(elementId);
+      if (!el) return;
       const dot = el.previousElementSibling;
-
       if (value) {
         el.textContent = value;
         dot.className = `status-dot ${ok ? "status-ok" : "status-error"}`;
@@ -728,18 +1096,38 @@
       }
     }
 
-    // 开始打包
+    async function refreshServerEnvCheck() {
+      try {
+        const result = await ipcRenderer.invoke("server-env-check");
+        result.checks.forEach(check => {
+          let elId, dotEl;
+          if (check.name.includes("JDK")) { elId = "server-jdk-version"; }
+          else if (check.name.includes("Maven")) { elId = "server-mvn-version"; }
+          else if (check.name.includes("Docker")) { elId = "server-docker-version"; }
+          else if (check.name.includes("pom.xml")) { elId = "server-pom-status"; }
+          else if (check.name.includes("License")) { elId = "server-license-src-status"; }
+          if (elId) {
+            const el = document.getElementById(elId);
+            if (el) {
+              el.textContent = check.found;
+              const dot = el.previousElementSibling;
+              if (dot) dot.className = `status-dot ${check.ok ? "status-ok" : (check.required ? "status-error" : "status-warn")}`;
+            }
+          }
+        });
+        addServerLog("info", "[环境] 服务端环境检测完成");
+      } catch (error) {
+        addServerLog("error", `服务端环境检测失败: ${error.message}`);
+      }
+    }
+
     async function startPackaging() {
       if (isPackaging) return;
-
       const config = gatherConfig();
-
-      // 验证配置
       if (!config.targets || config.targets.length === 0) {
         alert("请至少选择一个输出格式！");
         return;
       }
-
       isPackaging = true;
       updateUIForPackaging(true);
       clearLog();
@@ -748,13 +1136,9 @@
       addLog("info", `       平台: ${config.platform}`);
       addLog("info", `       格式: ${config.targets.join(", ")}`);
       addLog("info", `========================================`);
-
       try {
         setProgress(5, "正在验证环境...");
-
-        // 执行打包
         const result = await ipcRenderer.invoke("run-packager", config);
-
         if (result.success) {
           setProgress(100, "✅ 打包完成！");
           addLog("success", `\n========================================`);
@@ -765,7 +1149,6 @@
         } else {
           throw new Error(result.error || "未知错误");
         }
-
       } catch (error) {
         setProgress(0, "❌ 打包失败");
         addLog("error", `\n❌ 错误: ${error.message}`);
@@ -778,14 +1161,13 @@
 
     function gatherConfig() {
       const version = document.querySelector('input[name="version"]:checked').value;
-      const platforms = [...document.querySelectorAll(".platform-card.selected")]
-        .map(card => card.dataset.platform);
+      const selectedCards = [...document.querySelectorAll(".platform-card.selected")];
+      const platform = selectedCards.length > 0 ? selectedCards[0].dataset.platform : "win";
       const targets = [...document.querySelectorAll('input[name="target"]:checked')]
         .map(cb => cb.value);
-
       return {
         version,
-        platforms: platforms.length ? platforms : ["win"],
+        platform,
         targets,
         arch: document.querySelector('[name="arch"]').value,
         output: document.querySelector('[name="output"]').value,
@@ -793,22 +1175,27 @@
       };
     }
 
-    // UI更新函数
     function updateUIForPackaging(packaging) {
       const btnStart = document.getElementById("btn-start");
       btnStart.disabled = packaging;
       btnStart.textContent = packaging ? "⏳ 打包中..." : "🚀 开始打包";
-
-      if (packaging) {
-        btnStart.classList.add("loading");
-      } else {
-        btnStart.classList.remove("loading");
-      }
+      if (packaging) btnStart.classList.add("loading");
+      else btnStart.classList.remove("loading");
     }
 
     function setProgress(percent, message) {
       document.getElementById("progress-bar").style.width = `${percent}%`;
       document.getElementById("progress-text").textContent = message;
+    }
+
+    function setServerProgress(percent, message) {
+      document.getElementById("server-progress-bar").style.width = `${percent}%`;
+      document.getElementById("server-progress-text").textContent = message;
+    }
+
+    function setLicenseProgress(percent, message) {
+      document.getElementById("license-progress-bar").style.width = `${percent}%`;
+      document.getElementById("license-progress-text").textContent = message;
     }
 
     function addLog(type, message) {
@@ -820,14 +1207,43 @@
       logWindow.scrollTop = logWindow.scrollHeight;
     }
 
+    function addServerLog(type, message) {
+      const logWindow = document.getElementById("server-log-window");
+      const line = document.createElement("div");
+      line.className = `log-line log-${type}`;
+      line.textContent = message;
+      logWindow.appendChild(line);
+      logWindow.scrollTop = logWindow.scrollHeight;
+    }
+
+    function addLicenseLog(type, message) {
+      const logWindow = document.getElementById("license-log-window");
+      const line = document.createElement("div");
+      line.className = `log-line log-${type}`;
+      line.textContent = message;
+      logWindow.appendChild(line);
+      logWindow.scrollTop = logWindow.scrollHeight;
+    }
+
     function clearLog() {
       document.getElementById("log-window").innerHTML = "";
     }
 
-    // 其他功能
     async function openOutputFolder() {
       try {
         await ipcRenderer.invoke("open-output-folder", {});
+      } catch (error) {
+        alert(`无法打开目录: ${error.message}`);
+      }
+    }
+
+    async function openServerOutputFolder() {
+      if (!lastServerOutputPath) {
+        alert("暂无构建产物，请先执行构建");
+        return;
+      }
+      try {
+        await ipcRenderer.invoke("open-server-output-folder", { path: lastServerOutputPath });
       } catch (error) {
         alert(`无法打开目录: ${error.message}`);
       }
@@ -849,7 +1265,6 @@
       }
     }
 
-    // 监听打包进度事件
     ipcRenderer.on("packager-progress", (event, data) => {
       if (data.progress !== undefined) {
         setProgress(data.progress, data.message || "");
@@ -857,6 +1272,254 @@
         addLog("info", data.message || "");
       }
     });
+
+    ipcRenderer.on("server-progress", (event, data) => {
+      const msg = data.message || "";
+      if (msg.includes("[OK]") || msg.includes("成功") || msg.includes("完成")) {
+        addServerLog("success", msg);
+      } else if (msg.includes("[ERR]") || msg.includes("失败") || msg.includes("错误")) {
+        addServerLog("error", msg);
+      } else if (msg.includes("[WARN]") || msg.includes("警告")) {
+        addServerLog("warn", msg);
+      } else {
+        addServerLog("info", msg);
+      }
+    });
+
+    async function serverCompile() {
+      if (isServerBuilding) return;
+      isServerBuilding = true;
+      setServerProgress(10, "正在编译服务端...");
+      addServerLog("info", "═══ 开始编译服务端 ═══");
+      try {
+        const result = await ipcRenderer.invoke("server-compile");
+        if (result.success) {
+          setServerProgress(100, `✅ 编译成功 (${result.sizeMB} MB)`);
+          addServerLog("success", `═══ 编译完成: ${result.sizeMB} MB ═══`);
+        } else {
+          throw new Error(result.error);
+        }
+      } catch (error) {
+        setServerProgress(0, "❌ 编译失败");
+        addServerLog("error", `编译失败: ${error.message}`);
+        alert(`编译失败: ${error.message}`);
+      } finally {
+        isServerBuilding = false;
+      }
+    }
+
+    async function serverPackage() {
+      if (isServerBuilding) return;
+      isServerBuilding = true;
+      setServerProgress(10, "正在打包发行版...");
+      addServerLog("info", "═══ 开始打包 tar.gz ═══");
+      try {
+        const result = await ipcRenderer.invoke("server-package");
+        if (result.success) {
+          setServerProgress(100, `✅ 打包完成 (${result.sizeMB} MB)`);
+          addServerLog("success", `═══ 打包完成: ${result.sizeMB} MB ═══`);
+          lastServerOutputPath = result.outputDir || null;
+          document.getElementById("btn-server-open-output").disabled = !lastServerOutputPath;
+          addServerLog("info", `输出目录: ${lastServerOutputPath}`);
+        } else {
+          throw new Error(result.error);
+        }
+      } catch (error) {
+        setServerProgress(0, "❌ 打包失败");
+        addServerLog("error", `打包失败: ${error.message}`);
+        alert(`打包失败: ${error.message}`);
+      } finally {
+        isServerBuilding = false;
+      }
+    }
+
+    async function serverDocker() {
+      if (isServerBuilding) return;
+      isServerBuilding = true;
+      setServerProgress(10, "正在构建 Docker 镜像...");
+      addServerLog("info", "═══ 开始构建 Docker 镜像 ═══");
+      try {
+        const result = await ipcRenderer.invoke("server-docker");
+        if (result.success) {
+          setServerProgress(100, `✅ Docker 镜像构建完成 (${result.sizeMB} MB)`);
+          addServerLog("success", `═══ Docker 镜像构建完成: ${result.sizeMB} MB ═══`);
+          lastServerOutputPath = result.outputDir || null;
+          document.getElementById("btn-server-open-output").disabled = !lastServerOutputPath;
+        } else {
+          throw new Error(result.error);
+        }
+      } catch (error) {
+        setServerProgress(0, "❌ Docker 构建失败");
+        addServerLog("error", `Docker 构建失败: ${error.message}`);
+        alert(`Docker 构建失败: ${error.message}`);
+      } finally {
+        isServerBuilding = false;
+      }
+    }
+
+    async function serverFullBuild() {
+      if (isServerBuilding) return;
+      isServerBuilding = true;
+      setServerProgress(5, "完整构建流程...");
+      addServerLog("info", "═══ 开始完整构建 (编译 + 打包) ═══");
+      try {
+        const result = await ipcRenderer.invoke("server-full-build");
+        if (result.success) {
+          setServerProgress(100, "✅ 完整构建完成!");
+          addServerLog("success", "═══ 完整构建完成! ═══");
+          lastServerOutputPath = result.outputDir || null;
+          document.getElementById("btn-server-open-output").disabled = !lastServerOutputPath;
+          if (lastServerOutputPath) addServerLog("info", `输出目录: ${lastServerOutputPath}`);
+        } else {
+          throw new Error(result.error);
+        }
+      } catch (error) {
+        setServerProgress(0, "❌ 构建失败");
+        addServerLog("error", `构建失败: ${error.message}`);
+        alert(`构建失败: ${error.message}`);
+      } finally {
+        isServerBuilding = false;
+      }
+    }
+
+    async function serverFullBuildWithDocker() {
+      if (isServerBuilding) return;
+      isServerBuilding = true;
+      setServerProgress(5, "全部构建流程...");
+      addServerLog("info", "═══ 开始全部构建 (编译 + 打包 + Docker) ═══");
+      try {
+        const fullResult = await ipcRenderer.invoke("server-full-build");
+        if (!fullResult.success) throw new Error(fullResult.error);
+        addServerLog("info", "编译+打包完成，开始 Docker 构建...");
+        const dockerResult = await ipcRenderer.invoke("server-docker");
+        if (!dockerResult.success) throw new Error(dockerResult.error);
+        setServerProgress(100, "✅ 全部构建完成!");
+        addServerLog("success", "═══ 全部构建完成! ═══");
+        lastServerOutputPath = fullResult.outputDir || dockerResult.outputDir || null;
+        document.getElementById("btn-server-open-output").disabled = !lastServerOutputPath;
+        if (lastServerOutputPath) addServerLog("info", `输出目录: ${lastServerOutputPath}`);
+      } catch (error) {
+        setServerProgress(0, "❌ 构建失败");
+        addServerLog("error", `构建失败: ${error.message}`);
+        alert(`构建失败: ${error.message}`);
+      } finally {
+        isServerBuilding = false;
+      }
+    }
+
+    async function serverEnvPackage() {
+      if (isServerBuilding) return;
+      if (!confirm("将从国产镜像下载以下组件并打包为离线安装包:\n\n  • JDK 17 (腾讯云 Adoptium)\n  • MySQL 8.0 APT\n  • Redis 7\n  • RabbitMQ 3.13 + Erlang 26\n  • MinIO\n\n下载过程可能需要几分钟，是否继续?")) return;
+      isServerBuilding = true;
+      setServerProgress(5, "准备下载基础环境组件...");
+      addServerLog("info", "═══ 开始打包离线环境包 ═══");
+      try {
+        const result = await ipcRenderer.invoke("server-env-package");
+        if (!result.success) throw new Error(result.error);
+        setServerProgress(100, "✅ 离线环境包完成!");
+        addServerLog("success", `═══ 离线环境包完成! ═══`);
+        addServerLog("info", `输出: ${result.gzPath} (${result.sizeMB} MB, ${result.successCount}/${result.total} 组件${result.skipCount ? `, ${result.skipCount} 缓存命中` : ""})`);
+        lastServerOutputPath = result.outputDir || null;
+        document.getElementById("btn-server-open-output").disabled = !lastServerOutputPath;
+      } catch (error) {
+        setServerProgress(0, "❌ 离线环境包失败");
+        addServerLog("error", `离线环境包失败: ${error.message}`);
+        alert(`离线环境包失败: ${error.message}`);
+      } finally {
+        isServerBuilding = false;
+      }
+    }
+
+    async function licenseGenKeys() {
+      if (isLicenseWorking) return;
+      isLicenseWorking = true;
+      const keyDir = document.getElementById("lic-key-dir").value.trim() || "license-keys";
+      setLicenseProgress(10, "正在生成密钥对...");
+      addLicenseLog("info", `═══ 生成 RSA-2048 密钥对 → ${keyDir} ═══`);
+      try {
+        const result = await ipcRenderer.invoke("license-gen-keys", { keyDir });
+        if (result.success) {
+          setLicenseProgress(100, "✅ 密钥对生成成功");
+          addLicenseLog("success", `═══ 密钥对生成成功 ═══`);
+          addLicenseLog("info", `  私钥: ${result.privateKey}`);
+          addLicenseLog("info", `  公钥: ${result.publicKey}`);
+        } else {
+          throw new Error(result.error);
+        }
+      } catch (error) {
+        setLicenseProgress(0, "❌ 密钥对生成失败");
+        addLicenseLog("error", `密钥对生成失败: ${error.message}`);
+        alert(`密钥对生成失败: ${error.message}`);
+      } finally {
+        isLicenseWorking = false;
+      }
+    }
+
+    async function licenseGenLicense() {
+      if (isLicenseWorking) return;
+      isLicenseWorking = true;
+      const options = {
+        keyDir: document.getElementById("lic-gen-keydir").value.trim() || "license-keys",
+        output: document.getElementById("lic-gen-output").value.trim() || "data/license.lic",
+        subject: document.getElementById("lic-gen-subject").value.trim() || "autowin-studio",
+        orgName: document.getElementById("lic-gen-org").value.trim() || undefined,
+        days: parseInt(document.getElementById("lic-gen-days").value) || 365,
+        maxUsers: parseInt(document.getElementById("lic-gen-max-users").value) || 100,
+        maxDevices: parseInt(document.getElementById("lic-gen-max-devices").value) || 500,
+        machineCode: document.getElementById("lic-gen-machine").value.trim() || undefined,
+        permanent: document.getElementById("lic-gen-permanent").checked
+      };
+      setLicenseProgress(10, "正在生成 License 文件...");
+      addLicenseLog("info", `═══ 生成 License 文件 ═══`);
+      addLicenseLog("info", `  主题: ${options.subject}`);
+      addLicenseLog("info", `  有效期: ${options.permanent ? "永久" : options.days + " 天"}`);
+      addLicenseLog("info", `  最大用户: ${options.maxUsers}, 最大设备: ${options.maxDevices}`);
+      try {
+        const result = await ipcRenderer.invoke("license-gen-license", options);
+        if (result.success) {
+          setLicenseProgress(100, "✅ License 文件生成成功");
+          addLicenseLog("success", `═══ License 文件生成成功 ═══`);
+          addLicenseLog("info", `  路径: ${result.licensePath}`);
+        } else {
+          throw new Error(result.error);
+        }
+      } catch (error) {
+        setLicenseProgress(0, "❌ License 生成失败");
+        addLicenseLog("error", `License 生成失败: ${error.message}`);
+        alert(`License 生成失败: ${error.message}`);
+      } finally {
+        isLicenseWorking = false;
+      }
+    }
+
+    async function licenseVerify() {
+      if (isLicenseWorking) return;
+      isLicenseWorking = true;
+      const licFile = document.getElementById("lic-verify-file").value.trim();
+      const keyDir = document.getElementById("lic-verify-keydir").value.trim() || "license-keys";
+      if (!licFile) {
+        alert("请输入 License 文件路径");
+        isLicenseWorking = false;
+        return;
+      }
+      setLicenseProgress(10, "正在验证 License...");
+      addLicenseLog("info", `═══ 验证 License: ${licFile} ═══`);
+      try {
+        const result = await ipcRenderer.invoke("license-verify", { licFile, keyDir });
+        if (result.success) {
+          setLicenseProgress(100, "✅ 验证完成");
+          addLicenseLog("success", `═══ 验证完成 ═══`);
+        } else {
+          throw new Error(result.error);
+        }
+      } catch (error) {
+        setLicenseProgress(0, "❌ 验证失败");
+        addLicenseLog("error", `验证失败: ${error.message}`);
+        alert(`验证失败: ${error.message}`);
+      } finally {
+        isLicenseWorking = false;
+      }
+    }
   </script>
 </body>
 </html>

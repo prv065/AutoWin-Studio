@@ -1,18 +1,33 @@
 [Unit]
-Description=AutoWin Studio Server
-After=network.target
+Description=AutoWin Studio Server v1.3.0
+After=network.target mysql.service redis.service
+Wants=mysql.service redis.service
 
 [Service]
 Type=simple
 User=autowin-server
 Group=autowin-server
 WorkingDirectory=/opt/autowin-server
-ExecStart=/usr/bin/node src/server/server.js
+ExecStart=/opt/autowin-server/bin/start.sh
+ExecStop=/bin/kill -SIGTERM $MAINPID
 Restart=on-failure
 RestartSec=5
-Environment=NODE_ENV=production
-Environment=AUTOWIN_PORT=8680
+
+Environment=JAVA_OPTS=-Xms256m -Xmx512m
+Environment=SPRING_PROFILES_ACTIVE=prod
 Environment=AUTOWIN_DATA_DIR=/var/lib/autowin-server
+Environment=AUTOWIN_DB_HOST=127.0.0.1
+Environment=AUTOWIN_DB_PORT=3306
+Environment=AUTOWIN_DB_NAME=autowin_studio
+Environment=AUTOWIN_DB_USER=autowin
+Environment=AUTOWIN_DB_PASSWORD=autowin_pass
+Environment=AUTOWIN_REDIS_HOST=127.0.0.1
+Environment=AUTOWIN_REDIS_PORT=6379
+Environment=AUTOWIN_JWT_SECRET=CHANGE_ME_IN_PRODUCTION
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=autowin-server
 
 [Install]
 WantedBy=multi-user.target

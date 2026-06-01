@@ -7,7 +7,6 @@ const { pathToFileURL } = require("node:url");
 const os = require("node:os");
 const { maskLicenseKey, normalizeLicenseKey, verifyLicenseKey } = require("../shared/license");
 const { decryptFile } = require("../shared/configDecryptor");
-const { registerNetToolsHandlers } = require("./nettools");
 
 function toLocalISOString(date) {
   const d = date || new Date();
@@ -417,6 +416,16 @@ function removeLicense() {
 }
 
 function requireLicense(fallback = {}) {
+  if (_csAppMode && _csAppMode.isCSMode && _csAppMode.isCSMode()) {
+    if (_csLicense && _csLicense.isLicenseValid()) return null;
+    return {
+      ok: false,
+      licenseRequired: true,
+      message: "服务端授权验证未通过，请联系管理员",
+      warnings: ["服务端授权验证未通过"],
+      ...fallback
+    };
+  }
   if (getLicenseState().activated) return null;
   return {
     ok: false,
@@ -464,7 +473,8 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, "..", "renderer", "index.html"), {
     hash: isPackagerGuiMode() ? "packager" : ""
   });
-  proxyServer.setMainWindow(mainWindow);
+  getProxyServer().setMainWindow(mainWindow);
+  getCsUpdater().initUpdater(mainWindow, getCsApiClient());
   mainWindow.webContents.on("did-finish-load", () => {
     mainWindow?.webContents.send("language:changed", settings.language);
   });
@@ -1281,76 +1291,232 @@ ipcMain.handle("configDecrypt:save", async (_event, payload) => {
   return { ok: true, path: filePath };
 });
 
-const proxyServer = require("./proxy-server");
-const registryProxy = require("./registry-proxy");
-const routeManager = process.platform === "linux"
-  ? require("../v1.2/nettools/tools/route-manager-linux")
-  : require("./route-manager");
-const logAnalyzer = require("./log-analyzer");
+let _proxyServer, _registryProxy, _routeManager, _logAnalyzer;
+let _csAuth, _csServerConfig, _csApiClient, _csPolicyEngine, _csWebSocket, _csDevice, _csAppMode, _csUpdater;
+let _caManager;
+
+function lazyRequire(mod, cacheKey) {
+  if (cacheKey[mod]) return cacheKey[mod];
+  cacheKey[mod] = require(mod);
+  return cacheKey[mod];
+}
+
+const _lazyCache = {};
+
+function getProxyServer() { return _proxyServer || (_proxyServer = require("./proxy-server")); }
+function getRegistryProxy() { return _registryProxy || (_registryProxy = require("./registry-proxy")); }
+function getRouteManager() { return _routeManager || (_routeManager = process.platform === "linux" ? require("../v1.2/nettools/tools/route-manager-linux") : require("./route-manager")); }
+function getLogAnalyzer() { return _logAnalyzer || (_logAnalyzer = require("./log-analyzer")); }
+function getCsAuth() { return _csAuth || (_csAuth = require("../client/auth")); }
+function getCsServerConfig() { return _csServerConfig || (_csServerConfig = require("../client/server-config")); }
+function getCsApiClient() { return _csApiClient || (_csApiClient = require("../client/api-client")); }
+function getCsPolicyEngine() { return _csPolicyEngine || (_csPolicyEngine = require("../client/policy-engine")); }
+function getCsWebSocket() { return _csWebSocket || (_csWebSocket = require("../client/websocket")); }
+function getCsDevice() { return _csDevice || (_csDevice = require("../client/device")); }
+function getCsAppMode() { return _csAppMode || (_csAppMode = require("../client/app-mode")); }
+function getCsUpdater() { return _csUpdater || (_csUpdater = require("../client/updater")); }
+function getCsLicense() { return _csLicense || (_csLicense = require("../client/license")); }
+function getCsNotification() { return _csNotification || (_csNotification = require("../client/notification")); }
+function getCaManager() { return _caManager || (_caManager = require("./ca-manager")); }
+
+ipcMain.handle("cs:app-mode:getInfo", async () => getCsAppMode().getModeInfo());
+ipcMain.handle("cs:app-mode:setCS", async (_event, enabled) => getCsAppMode().setCSMode(enabled));
+ipcMain.handle("cs:app-mode:isCS", async () => getCsAppMode().isCSMode());
+ipcMain.handle("cs:app-mode:isPortable", async () => getCsAppMode().isPortableMode());
+
+ipcMain.handle("cs:update:check", async () => getCsUpdater().checkForUpdates(app.getVersion()));
+ipcMain.handle("cs:update:download", async () => getCsUpdater().downloadUpdate());
+ipcMain.handle("cs:update:install", async () => getCsUpdater().installUpdate());
+ipcMain.handle("cs:update:dismiss", async () => getCsUpdater().dismissUpdate());
+ipcMain.handle("cs:update:getState", async () => getCsUpdater().getState());
+
+ipcMain.handle("cs:servers:list", async () => getCsServerConfig().getServers());
+ipcMain.handle("cs:servers:get", async (_event, id) => getCsServerConfig().getServer(id));
+ipcMain.handle("cs:servers:add", async (_event, server) => getCsServerConfig().addServer(server));
+ipcMain.handle("cs:servers:update", async (_event, id, updates) => getCsServerConfig().updateServer(id, updates));
+ipcMain.handle("cs:servers:delete", async (_event, id) => getCsServerConfig().deleteServer(id));
+ipcMain.handle("cs:servers:getLastId", async () => getCsServerConfig().getLastServerId());
+ipcMain.handle("cs:servers:setLastId", async (_event, id) => getCsServerConfig().setLastServerId(id));
+ipcMain.handle("cs:servers:getLastUsername", async () => getCsServerConfig().getLastUsername());
+ipcMain.handle("cs:servers:setLastUsername", async (_event, username) => getCsServerConfig().setLastUsername(username));
+ipcMain.handle("cs:servers:testConnection", async (_event, host, port) => getCsServerConfig().testConnection(host, port));
+
+ipcMain.handle("cs:auth:login", async (_event, username, password, serverId, remember, autoLogin) => {
+  const result = await getCsAuth().login(username, password, serverId, remember, autoLogin);
+  if (result.success) {
+    const policy = result.data?.policy;
+    if (policy) getCsPolicyEngine().setPolicy(policy);
+    const settings = getCsPolicyEngine().getPolicySettings();
+    if (settings.keepAlive) {
+      getCsWebSocket().connect();
+    }
+    getCsLicense().checkLicense().catch(() => {});
+    getCsLicense().startPeriodicCheck();
+    getCsNotification().fetchNotifications().catch(() => {});
+  }
+  return result;
+});
+ipcMain.handle("cs:auth:logout", async () => {
+  getCsWebSocket().disconnect();
+  getCsPolicyEngine().clearPolicy();
+  getCsLicense().clearLicense();
+  getCsNotification().clearAllData();
+  await getCsAuth().logout();
+  return { ok: true };
+});
+ipcMain.handle("cs:auth:isAuthenticated", async () => getCsAuth().isAuthenticated());
+ipcMain.handle("cs:auth:getCurrentUser", async () => getCsAuth().getCurrentUser());
+ipcMain.handle("cs:auth:getState", async () => getCsAuth().getAuthState());
+ipcMain.handle("cs:auth:getRemembered", async () => getCsAuth().getRememberedLogin());
+ipcMain.handle("cs:auth:shouldAutoLogin", async () => getCsAuth().shouldAutoLogin());
+ipcMain.handle("cs:auth:tryAutoLogin", async () => {
+  const result = await getCsAuth().tryAutoLogin();
+  if (result.success) {
+    const policy = result.data?.policy;
+    if (policy) getCsPolicyEngine().setPolicy(policy);
+    const settings = getCsPolicyEngine().getPolicySettings();
+    if (settings.keepAlive) {
+      getCsWebSocket().connect();
+    }
+    getCsLicense().checkLicense().catch(() => {});
+    getCsLicense().startPeriodicCheck();
+    getCsNotification().fetchNotifications().catch(() => {});
+  }
+  return result;
+});
+
+ipcMain.handle("cs:policy:getCurrent", async () => getCsPolicyEngine().getCurrentPolicy());
+ipcMain.handle("cs:policy:hasPolicy", async () => getCsPolicyEngine().hasPolicy());
+ipcMain.handle("cs:policy:getEnabledFeatures", async () => getCsPolicyEngine().getEnabledFeatures());
+ipcMain.handle("cs:policy:isFeatureEnabled", async (_event, featureId) => getCsPolicyEngine().isFeatureEnabled(featureId));
+ipcMain.handle("cs:policy:getEnabledNavItems", async () => getCsPolicyEngine().getEnabledNavItems());
+ipcMain.handle("cs:policy:getSettings", async () => getCsPolicyEngine().getPolicySettings());
+ipcMain.handle("cs:policy:fetch", async () => getCsPolicyEngine().fetchPolicy());
+
+ipcMain.handle("cs:device:getInfo", async () => getCsDevice().getDeviceInfo());
+ipcMain.handle("cs:device:getId", async () => getCsDevice().getDeviceId());
+
+ipcMain.handle("cs:ws:connect", async () => getCsWebSocket().connect());
+ipcMain.handle("cs:ws:disconnect", async () => getCsWebSocket().disconnect());
+ipcMain.handle("cs:ws:isConnected", async () => getCsWebSocket().isConnected());
+
+ipcMain.handle("cs:license:check", async () => getCsLicense().checkLicense());
+ipcMain.handle("cs:license:getInfo", async () => getCsLicense().getLicenseInfo());
+ipcMain.handle("cs:license:isValid", async () => getCsLicense().isLicenseValid());
+ipcMain.handle("cs:license:isExpired", async () => getCsLicense().isLicenseExpired());
+ipcMain.handle("cs:license:getDaysRemaining", async () => getCsLicense().getDaysRemaining());
+ipcMain.handle("cs:license:getModules", async () => getCsLicense().getLicenseModules());
+ipcMain.handle("cs:license:hasModule", async (_event, moduleName) => getCsLicense().hasModule(moduleName));
+ipcMain.handle("cs:license:clear", async () => getCsLicense().clearLicense());
+
+ipcMain.handle("cs:notification:list", async () => getCsNotification().getNotifications());
+ipcMain.handle("cs:notification:unreadCount", async () => getCsNotification().getUnreadCount());
+ipcMain.handle("cs:notification:markRead", async (_event, id) => getCsNotification().markAsRead(id));
+ipcMain.handle("cs:notification:markAllRead", async () => getCsNotification().markAllAsRead());
+ipcMain.handle("cs:notification:remove", async (_event, id) => getCsNotification().removeNotification(id));
+ipcMain.handle("cs:notification:clearAll", async () => getCsNotification().clearAll());
+ipcMain.handle("cs:notification:fetch", async () => getCsNotification().fetchNotifications());
+
+getCsWebSocket().on("policy.update", (policy) => {
+  getCsPolicyEngine().setPolicy(policy);
+  mainWindow?.webContents.send("cs:policy:updated", policy);
+});
+getCsWebSocket().on("policy.force_refresh", () => {
+  getCsPolicyEngine().fetchPolicy(true).then((policy) => {
+    if (policy) mainWindow?.webContents.send("cs:policy:updated", policy);
+  });
+});
+getCsWebSocket().on("force.logout", (payload) => {
+  getCsWebSocket().disconnect();
+  getCsPolicyEngine().clearPolicy();
+  getCsAuth().logout();
+  mainWindow?.webContents.send("cs:auth:forceLogout", payload);
+});
+getCsWebSocket().on("device.kick", (payload) => {
+  getCsWebSocket().disconnect();
+  getCsPolicyEngine().clearPolicy();
+  getCsAuth().logout();
+  mainWindow?.webContents.send("cs:auth:deviceKicked", payload);
+});
+getCsWebSocket().on("connected", () => {
+  mainWindow?.webContents.send("cs:ws:statusChanged", { connected: true });
+});
+getCsWebSocket().on("disconnected", (info) => {
+  mainWindow?.webContents.send("cs:ws:statusChanged", { connected: false, ...info });
+});
+getCsWebSocket().on("reconnecting", (info) => {
+  mainWindow?.webContents.send("cs:ws:statusChanged", { connected: false, reconnecting: true, ...info });
+});
+getCsWebSocket().on("notification", (payload) => {
+  const notification = getCsNotification().handleWebSocketNotification(payload);
+  mainWindow?.webContents.send("cs:notification", payload);
+  if (notification) {
+    mainWindow?.webContents.send("cs:notification:received", notification);
+  }
+});
 
 ipcMain.handle("proxy:start", async (_event, config) => {
   const locked = requireLicense({ text: "", path: "", defaultPath: "" });
   if (locked) return locked;
-  try { return await proxyServer.startProxy(config); } catch (err) { return { error: err.message }; }
+  try { return await getProxyServer().startProxy(config); } catch (err) { return { error: err.message }; }
 });
 ipcMain.handle("proxy:stop", async () => {
   try {
-    if (registryProxy.getInjectionStatus().isInjected) await registryProxy.restoreSystemProxy();
-    return await proxyServer.stopProxy();
+    if (getRegistryProxy().getInjectionStatus().isInjected) await getRegistryProxy().restoreSystemProxy();
+    return await getProxyServer().stopProxy();
   } catch (err) { return { error: err.message }; }
 });
-ipcMain.handle("proxy:status", () => proxyServer.getStatus());
-ipcMain.handle("proxy:list", () => proxyServer.getFlows());
-ipcMain.handle("proxy:detail", (_event, id) => proxyServer.getFlowDetail(id));
+ipcMain.handle("proxy:status", () => getProxyServer().getStatus());
+ipcMain.handle("proxy:list", () => getProxyServer().getFlows());
+ipcMain.handle("proxy:detail", (_event, id) => getProxyServer().getFlowDetail(id));
 ipcMain.handle("proxy:inject", async (_event, port) => {
-  try { return await registryProxy.injectSystemProxy(port || 9898); } catch (err) { return { error: err.message }; }
+  try { return await getRegistryProxy().injectSystemProxy(port || 9898); } catch (err) { return { error: err.message }; }
 });
 ipcMain.handle("proxy:restore", async () => {
-  try { return await registryProxy.restoreSystemProxy(); } catch (err) { return { error: err.message }; }
+  try { return await getRegistryProxy().restoreSystemProxy(); } catch (err) { return { error: err.message }; }
 });
-ipcMain.handle("proxy:injectStatus", () => registryProxy.getInjectionStatus());
+ipcMain.handle("proxy:injectStatus", () => getRegistryProxy().getInjectionStatus());
 ipcMain.handle("proxy:checkStatus", async () => {
-  try { return await registryProxy.checkCurrentProxyStatus(); } catch (err) { return { error: err.message }; }
+  try { return await getRegistryProxy().checkCurrentProxyStatus(); } catch (err) { return { error: err.message }; }
 });
 
 ipcMain.handle("proxy:setMitm", (_event, enabled) => {
-  try { return proxyServer.setMitmEnabled(enabled); } catch (err) { return { success: false, error: err.message }; }
+  try { return getProxyServer().setMitmEnabled(enabled); } catch (err) { return { success: false, error: err.message }; }
 });
 
-const caManager = require("./ca-manager");
 ipcMain.handle("ca:getInfo", () => {
-  try { return caManager.getCAInfo(); } catch (err) { return { error: err.message }; }
+  try { return getCaManager().getCAInfo(); } catch (err) { return { error: err.message }; }
 });
 ipcMain.handle("ca:install", () => {
-  try { return caManager.installCA(); } catch (err) { return { success: false, error: err.message }; }
+  try { return getCaManager().installCA(); } catch (err) { return { success: false, error: err.message }; }
 });
 ipcMain.handle("ca:uninstall", () => {
-  try { return caManager.uninstallCA(); } catch (err) { return { success: false, error: err.message }; }
+  try { return getCaManager().uninstallCA(); } catch (err) { return { success: false, error: err.message }; }
 });
 ipcMain.handle("ca:checkInstalled", () => {
-  try { return { installed: caManager.checkCAInstalled() }; } catch (err) { return { installed: false }; }
+  try { return { installed: getCaManager().checkCAInstalled() }; } catch (err) { return { installed: false }; }
 });
 ipcMain.handle("ca:getCertPath", () => {
-  try { return { path: caManager.getCACertDerPath() }; } catch (err) { return { path: null }; }
+  try { return { path: getCaManager().getCACertDerPath() }; } catch (err) { return { path: null }; }
 });
 
 ipcMain.handle("route:getTable", async () => {
-  try { return await routeManager.getRouteTable(); } catch (err) { return { error: err.message }; }
+  try { return await getRouteManager().getRouteTable(); } catch (err) { return { error: err.message }; }
 });
 
 ipcMain.handle("route:getInterfaces", async () => {
-  try { return await routeManager.getNetworkInterfaces(); } catch (err) { return { error: err.message }; }
+  try { return await getRouteManager().getNetworkInterfaces(); } catch (err) { return { error: err.message }; }
 });
 
 ipcMain.handle("route:traceRoute", async (_event, targetIP) => {
-  try { return await routeManager.traceRoute(targetIP); } catch (err) { return { error: err.message }; }
+  try { return await getRouteManager().traceRoute(targetIP); } catch (err) { return { error: err.message }; }
 });
 
 ipcMain.handle("route:add", async (_event, params) => {
   try { 
     const locked = requireLicense({ text: "", path: "", defaultPath: "" });
     if (locked) return locked;
-    return await routeManager.addRoute(params.destination, params.mask, params.gateway, params.metric, params.interfaceName);
+    return await getRouteManager().addRoute(params.destination, params.mask, params.gateway, params.metric, params.interfaceName);
   } catch (err) { return { error: err.message }; }
 });
 
@@ -1358,7 +1524,7 @@ ipcMain.handle("route:delete", async (_event, params) => {
   try { 
     const locked = requireLicense({ text: "", path: "", defaultPath: "" });
     if (locked) return locked;
-    return await routeManager.deleteRoute(params.destination, params.mask, params.gateway);
+    return await getRouteManager().deleteRoute(params.destination, params.mask, params.gateway);
   } catch (err) { return { error: err.message }; }
 });
 
@@ -1366,52 +1532,52 @@ ipcMain.handle("route:change", async (_event, params) => {
   try { 
     const locked = requireLicense({ text: "", path: "", defaultPath: "" });
     if (locked) return locked;
-    return await routeManager.changeRoute(params.oldDestination, params.oldMask, params.newDestination, params.newMask, params.newGateway, params.metric);
+    return await getRouteManager().changeRoute(params.oldDestination, params.oldMask, params.newDestination, params.newMask, params.newGateway, params.metric);
   } catch (err) { return { error: err.message }; }
 });
 
 ipcMain.handle("route:checkAdmin", async () => {
-  try { return await routeManager.checkAdminPrivileges(); } catch (err) { return { isAdmin: false, message: err.message }; }
+  try { return await getRouteManager().checkAdminPrivileges(); } catch (err) { return { isAdmin: false, message: err.message }; }
 });
 
 ipcMain.handle("route:getLogs", async (_event, limit = 100) => {
-  try { return await routeManager.getOperationLogs(limit); } catch (err) { return []; }
+  try { return await getRouteManager().getOperationLogs(limit); } catch (err) { return []; }
 });
 
 ipcMain.handle("route:resolveHostname", async (_event, hostname) => {
-  try { return await routeManager.resolveHostname(hostname); } catch (err) { return null; }
+  try { return await getRouteManager().resolveHostname(hostname); } catch (err) { return null; }
 });
 
 ipcMain.handle("proxy:getSystemStatus", async () => {
-  try { return await routeManager.getSystemProxyStatus(); } catch (err) { return { success: false, error: err.message }; }
+  try { return await getRouteManager().getSystemProxyStatus(); } catch (err) { return { success: false, error: err.message }; }
 });
 
 ipcMain.handle("proxy:detectProcesses", async () => {
-  try { return await routeManager.detectProxyProcesses(); } catch (err) { return { success: false, error: err.message }; }
+  try { return await getRouteManager().detectProxyProcesses(); } catch (err) { return { success: false, error: err.message }; }
 });
 
 ipcMain.handle("proxy:detectPorts", async () => {
-  try { return await routeManager.detectListeningPorts(); } catch (err) { return { success: false, error: err.message }; }
+  try { return await getRouteManager().detectListeningPorts(); } catch (err) { return { success: false, error: err.message }; }
 });
 
 ipcMain.handle("proxy:getProcessInfo", async (_event, pid) => {
-  try { return await routeManager.getProcessInfo(pid); } catch (err) { return null; }
+  try { return await getRouteManager().getProcessInfo(pid); } catch (err) { return null; }
 });
 
 ipcMain.handle("proxy:getFullReport", async () => {
-  try { return await routeManager.getFullProxyReport(); } catch (err) { return { success: false, error: err.message }; }
+  try { return await getRouteManager().getFullProxyReport(); } catch (err) { return { success: false, error: err.message }; }
 });
 
 ipcMain.handle("logAnalyzer:checkEnvironment", async () => {
   try {
-    const claudeStatus = await logAnalyzer.checkClaudeCodeInstallation();
-    const configStatus = await logAnalyzer.validateClaudeConfig();
+    const claudeStatus = await getLogAnalyzer().checkClaudeCodeInstallation();
+    const configStatus = await getLogAnalyzer().validateClaudeConfig();
     return {
       success: true,
       data: {
         claudeCode: claudeStatus,
         config: configStatus,
-        installGuide: logAnalyzer.generateInstallGuide()
+        installGuide: getLogAnalyzer().generateInstallGuide()
       }
     };
   } catch (err) {
@@ -1421,7 +1587,7 @@ ipcMain.handle("logAnalyzer:checkEnvironment", async () => {
 
 ipcMain.handle("logAnalyzer:startAnalysis", async (_event, filePath, userProblem = '') => {
   try {
-    const result = await logAnalyzer.startAnalysis(filePath, userProblem);
+    const result = await getLogAnalyzer().startAnalysis(filePath, userProblem);
     return { success: true, data: result };
   } catch (err) {
     return { success: false, error: err.message };
@@ -1430,7 +1596,7 @@ ipcMain.handle("logAnalyzer:startAnalysis", async (_event, filePath, userProblem
 
 ipcMain.handle("logAnalyzer:stopAnalysis", async () => {
   try {
-    logAnalyzer.stopAnalysis();
+    getLogAnalyzer().stopAnalysis();
     return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
@@ -1439,7 +1605,7 @@ ipcMain.handle("logAnalyzer:stopAnalysis", async () => {
 
 ipcMain.handle("logAnalyzer:getStatus", async () => {
   try {
-    return { success: true, data: logAnalyzer.getAnalysisStatus() };
+    return { success: true, data: getLogAnalyzer().getAnalysisStatus() };
   } catch (err) {
     return { success: false, error: err.message };
   }
@@ -1447,7 +1613,7 @@ ipcMain.handle("logAnalyzer:getStatus", async () => {
 
 ipcMain.handle("logAnalyzer:getHistory", async () => {
   try {
-    return { success: true, data: logAnalyzer.getAnalysisHistory() };
+    return { success: true, data: getLogAnalyzer().getAnalysisHistory() };
   } catch (err) {
     return { success: false, error: err.message };
   }
@@ -1778,14 +1944,13 @@ async function getCpuUsage() {
   };
 }
 
-function getCpuUsageWindows() {
+async function getCpuUsageWindows() {
   try {
     const cpus = os.cpus();
     const startMeasure = cpus.map((cpu) => Object.values(cpu.times).reduce((a, b) => a + b, 0));
     const startIdle = cpus.map((cpu) => cpu.times.idle);
     
-    const startTime = Date.now();
-    while (Date.now() - startTime < 200) {}
+    await new Promise((resolve) => setTimeout(resolve, 100));
     
     const endCpus = os.cpus();
     const endMeasure = endCpus.map((cpu) => Object.values(cpu.times).reduce((a, b) => a + b, 0));
@@ -1839,13 +2004,25 @@ function getMemoryInfo() {
   };
 }
 
-function getDiskInfo() {
+function _spawnAsync(cmd, args, timeoutMs) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { windowsHide: true });
+    let stdout = "";
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) { settled = true; try { child.kill(); } catch (_) {} resolve({ status: -1, stdout: "", stderr: "" }); }
+    }, timeoutMs);
+    child.stdout.on("data", (d) => { stdout += d.toString(); });
+    child.stderr.on("data", () => {});
+    child.on("error", () => { if (!settled) { settled = true; clearTimeout(timer); resolve({ status: -1, stdout: "", stderr: "" }); } });
+    child.on("close", (code) => { if (!settled) { settled = true; clearTimeout(timer); resolve({ status: code || 0, stdout, stderr: "" }); } });
+  });
+}
+
+async function getDiskInfo() {
   if (process.platform === "linux") {
     try {
-      const result = spawnSync("df", ["-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"], {
-        encoding: "utf8",
-        timeout: 3000
-      });
+      const result = await _spawnAsync("df", ["-h", "-x", "tmpfs", "-x", "devtmpfs", "-x", "squashfs"], 3000);
       if (result.status !== 0 || !result.stdout) return [];
       const lines = result.stdout.trim().split("\n").slice(1);
       return lines.map((line) => {
@@ -1864,13 +2041,11 @@ function getDiskInfo() {
     }
   } else if (process.platform === "win32") {
     try {
-      const result = spawnSync("wmic", ["logicaldisk", "get", "DeviceID,Size,FreeSpace,FileSystem"], {
-        encoding: "utf8",
-        timeout: 5000,
-        windowsHide: true
-      });
+      const fastDisks = getFastDiskInfo();
+      if (fastDisks.length > 0) return fastDisks;
+      const result = await _spawnAsync("wmic", ["logicaldisk", "get", "DeviceID,Size,FreeSpace,FileSystem"], 5000);
       if (result.status !== 0 || !result.stdout) {
-        return getDiskInfoWinFallback();
+        return await getDiskInfoWinFallback();
       }
       const lines = result.stdout.trim().split("\n").slice(1);
       const disks = [];
@@ -1895,21 +2070,17 @@ function getDiskInfo() {
           }
         }
       }
-      return disks.length > 0 ? disks : getDiskInfoWinFallback();
+      return disks.length > 0 ? disks : await getDiskInfoWinFallback();
     } catch {
-      return getDiskInfoWinFallback();
+      return await getDiskInfoWinFallback();
     }
   }
   return [];
 }
 
-function getDiskInfoWinFallback() {
+async function getDiskInfoWinFallback() {
   try {
-    const result = spawnSync("fsutil", ["volume", "diskfree", "C:"], {
-      encoding: "utf8",
-      timeout: 3000,
-      windowsHide: true
-    });
+    const result = await _spawnAsync("fsutil", ["volume", "diskfree", "C:"], 3000);
     if (result.status !== 0 || !result.stdout) return [];
     
     const lines = result.stdout.trim().split("\n");
@@ -1950,13 +2121,76 @@ function formatBytes(bytes) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 }
 
-function getTopProcesses() {
+function getFastDiskInfo() {
+  const disks = [];
+  if (process.platform === "win32") {
+    for (let code = 65; code <= 90; code++) {
+      const letter = String.fromCharCode(code);
+      const root = letter + ":\\";
+      try {
+        const stat = fs.statfsSync(root);
+        const total = Number(stat.blocks || 0) * Number(stat.bsize || 0);
+        const free = Number(stat.bavail || stat.bfree || 0) * Number(stat.bsize || 0);
+        if (total <= 0) continue;
+        const used = Math.max(0, total - free);
+        disks.push({
+          filesystem: "Local Disk",
+          size: formatBytes(total),
+          used: formatBytes(used),
+          available: formatBytes(free),
+          usePercent: Math.round((used / total) * 1000) / 10,
+          mount: letter + ":"
+        });
+      } catch {}
+    }
+  } else {
+    try {
+      const root = "/";
+      const stat = fs.statfsSync(root);
+      const total = Number(stat.blocks || 0) * Number(stat.bsize || 0);
+      const free = Number(stat.bavail || stat.bfree || 0) * Number(stat.bsize || 0);
+      if (total > 0) {
+        const used = Math.max(0, total - free);
+        disks.push({
+          filesystem: root,
+          size: formatBytes(total),
+          used: formatBytes(used),
+          available: formatBytes(free),
+          usePercent: Math.round((used / total) * 1000) / 10,
+          mount: root
+        });
+      }
+    } catch {}
+  }
+  return disks;
+}
+
+function parseCsvLine(line) {
+  const cells = [];
+  let current = "";
+  let quoted = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (char === '"' && line[i + 1] === '"') {
+      current += '"';
+      i += 1;
+    } else if (char === '"') {
+      quoted = !quoted;
+    } else if (char === "," && !quoted) {
+      cells.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current);
+  return cells;
+}
+
+async function getTopProcesses() {
   if (process.platform === "linux") {
     try {
-      const result = spawnSync("ps", ["aux", "--sort=-%mem"], {
-        encoding: "utf8",
-        timeout: 3000
-      });
+      const result = await _spawnAsync("ps", ["aux", "--sort=-%mem"], 3000);
       if (!result.stdout) return [];
       const lines = result.stdout.trim().split("\n").slice(1, 21);
       return lines.map((line) => {
@@ -1976,30 +2210,27 @@ function getTopProcesses() {
     }
   } else if (process.platform === "win32") {
     try {
-      const command = [
-        "Get-Process |",
-        "Select-Object Name,Id,CPU,WorkingSet,StartTime |",
-        "Sort-Object -Property WorkingSet -Descending |",
-        "Select-Object -First 20 |",
-        "ConvertTo-Json -Compress"
-      ].join(" ");
-      const result = spawnSync("powershell.exe", ["-NoProfile", "-Command", command], {
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: 5000
-      });
+      const result = await _spawnAsync("tasklist", ["/FO", "CSV", "/NH"], 2500);
       if (result.status !== 0 || !result.stdout.trim()) return [];
-      const processes = JSON.parse(result.stdout);
-      const arr = Array.isArray(processes) ? processes : [processes];
-      return arr.map((p) => ({
-        user: "",
-        pid: Number(p.Id) || 0,
-        cpu: Number(p.CPU) || 0,
-        mem: p.WorkingSet ? Math.round((p.WorkingSet / 1024 / 1024) * 100) / 100 : 0,
-        vsz: "",
-        rss: p.WorkingSet ? formatBytes(p.WorkingSet) : "",
-        command: p.Name || ""
-      }));
+      return result.stdout.split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map(parseCsvLine)
+        .map((parts) => {
+          const memKB = Number(String(parts[4] || "").replace(/[^\d]/g, "")) || 0;
+          return {
+            user: "",
+            pid: Number(parts[1]) || 0,
+            cpu: 0,
+            mem: Math.round((memKB / 1024) * 100) / 100,
+            vsz: "",
+            rss: memKB ? formatBytes(memKB * 1024) : "",
+            command: parts[0] || ""
+          };
+        })
+        .filter((item) => item.pid)
+        .sort((a, b) => b.mem - a.mem)
+        .slice(0, 20);
     } catch {
       return [];
     }
@@ -2031,24 +2262,52 @@ function getServiceStatus(serviceName) {
   }
 }
 
-async function getMonitoringSystem() {
-  const cpus = os.cpus();
-  const memInfo = getMemoryInfo();
-  const cpuInfo = await getCpuUsage();
-  
+let _monitoringCache = { full: null, fullTs: 0, lite: null, liteTs: 0, fullPromise: null, litePromise: null };
+const MONITORING_CACHE_TTL = 5000;
+
+async function buildMonitoringSystem(includeProcesses) {
+  const [cpuInfo, diskInfo, processes] = await Promise.all([
+    getCpuUsage(),
+    getDiskInfo(),
+    includeProcesses ? getTopProcesses() : Promise.resolve([])
+  ]);
   return {
     ok: true,
     system: getSystemInfo(),
     cpu: cpuInfo,
-    memory: memInfo,
-    disk: getDiskInfo(),
-    processes: getTopProcesses()
+    memory: getMemoryInfo(),
+    disk: diskInfo,
+    processes
   };
 }
 
-function getMonitoringServices() {
+async function getMonitoringSystem(options = {}) {
+  const includeProcesses = !(options && options.lite);
+  const valueKey = includeProcesses ? "full" : "lite";
+  const tsKey = includeProcesses ? "fullTs" : "liteTs";
+  const promiseKey = includeProcesses ? "fullPromise" : "litePromise";
+  const now = Date.now();
+  if (_monitoringCache[valueKey] && (now - _monitoringCache[tsKey]) < MONITORING_CACHE_TTL) {
+    return _monitoringCache[valueKey];
+  }
+
+  if (!_monitoringCache[promiseKey]) {
+    _monitoringCache[promiseKey] = buildMonitoringSystem(includeProcesses)
+      .then((result) => {
+        _monitoringCache[valueKey] = result;
+        _monitoringCache[tsKey] = Date.now();
+        return result;
+      })
+      .finally(() => { _monitoringCache[promiseKey] = null; });
+  }
+
+  const result = await _monitoringCache[promiseKey];
+  return result;
+}
+
+async function getMonitoringServices() {
   if (process.platform === "win32") {
-    return getWindowsLocalServices();
+    return await getWindowsLocalServices();
   }
   if (process.platform !== "linux") {
     return { 
@@ -2062,27 +2321,26 @@ function getMonitoringServices() {
   return { ok: true, services: services.map(getServiceStatus) };
 }
 
-function getWindowsLocalServices() {
-  const services = [];
-  
-  const checkProcess = (name, processName) => {
-    try {
-      const result = spawnSync("tasklist", ["/FI", `IMAGENAME eq ${processName}`, "/NH", "/FO", "CSV"], {
-        encoding: "utf8",
-        windowsHide: true,
-        timeout: 3000
-      });
-      const running = (result.stdout || "").includes(processName);
-      return { name, status: running ? "active" : "inactive" };
-    } catch {
-      return { name, status: "unknown" };
-    }
-  };
+async function getWindowsLocalServices() {
+  let runningNames = new Set();
+  try {
+    const result = await _spawnAsync("tasklist", ["/FO", "CSV", "/NH"], 2500);
+    runningNames = new Set((result.stdout || "")
+      .split(/\r?\n/)
+      .map((line) => parseCsvLine(line)[0])
+      .filter(Boolean)
+      .map((name) => name.toLowerCase()));
+  } catch {}
 
-  services.push(checkProcess("Python", "python.exe"));
-  services.push(checkProcess("Node.js", "node.exe"));
-  services.push(checkProcess("Electron", "AutoWin Studio.exe"));
-  services.push(checkProcess("Chrome", "chrome.exe"));
+  const services = [
+    { name: "Python", processName: "python.exe" },
+    { name: "Node.js", processName: "node.exe" },
+    { name: "Electron", processName: "autoWin studio.exe" },
+    { name: "Chrome", processName: "chrome.exe" }
+  ].map((item) => ({
+    name: item.name,
+    status: runningNames.has(item.processName.toLowerCase()) ? "active" : "inactive"
+  }));
 
   const localIp = getPrimaryLanIp();
   services.push({ name: "网络连接", status: localIp ? "active" : "inactive", note: localIp || "未检测到网络" });
@@ -2121,13 +2379,12 @@ app.whenReady().then(() => {
     path: process.env.PATH
   });
   
-  registerNetToolsHandlers({ ipcMain, shell, getMainWindow: () => mainWindow });
-  
-  ipcMain.handle("monitoring:system", async () => getMonitoringSystem());
-  ipcMain.handle("monitoring:services", async () => getMonitoringServices());
-  
   app.setName(tr("appName"));
   setApplicationMenu();
+  const { registerNetToolsHandlers } = require("./nettools");
+  registerNetToolsHandlers({ ipcMain, shell, getMainWindow: () => mainWindow });
+  ipcMain.handle("monitoring:system", async (_event, options) => getMonitoringSystem(options || {}));
+  ipcMain.handle("monitoring:services", async () => getMonitoringServices());
   createWindow();
 });
 
@@ -2236,12 +2493,11 @@ function resolveExecutable(candidate) {
 
 app.on("before-quit", async () => {
   try {
-    const registryProxy = require("./registry-proxy");
-    if (registryProxy.getInjectionStatus().isInjected) {
-      await registryProxy.restoreSystemProxy();
+    if (getRegistryProxy().getInjectionStatus().isInjected) {
+      await getRegistryProxy().restoreSystemProxy();
     }
   } catch {}
-  try { await proxyServer.stopProxy(); } catch {}
+  try { await getProxyServer().stopProxy(); } catch {}
 });
 
 app.on("window-all-closed", () => {

@@ -25,6 +25,71 @@
   function POST(route, body) { return invoke("POST", route, body); }
   function PUT(route, body) { return invoke("PUT", route, body); }
 
+  function monitoringSystemRoute(options) {
+    return "/api/monitoring/system" + (options && options.lite ? "?lite=1" : "");
+  }
+
+  function formatUptime(seconds) {
+    var uptimeSec = Math.max(0, Math.floor(Number(seconds) || 0));
+    var days = Math.floor(uptimeSec / 86400);
+    var hours = Math.floor((uptimeSec % 86400) / 3600);
+    var mins = Math.floor((uptimeSec % 3600) / 60);
+    if (days > 0) return days + "天 " + String(hours).padStart(2, "0") + "时" + String(mins).padStart(2, "0") + "分钟";
+    if (hours > 0) return hours + "时" + mins + "分";
+    return mins + "分";
+  }
+
+  function parseSizeGB(value) {
+    var text = String(value || "").trim();
+    var match = text.match(/^([\d.]+)\s*([KMGT]?B?|[KMGT])?$/i);
+    if (!match) return Number.parseFloat(text) || 0;
+    var number = Number.parseFloat(match[1]) || 0;
+    var unit = (match[2] || "GB").toUpperCase();
+    if (unit.indexOf("T") === 0) return Math.round(number * 1024 * 10) / 10;
+    if (unit.indexOf("M") === 0) return Math.round(number / 1024 * 10) / 10;
+    if (unit.indexOf("K") === 0) return Math.round(number / 1024 / 1024 * 10) / 10;
+    if (unit === "B") return Math.round(number / 107374182.4) / 10;
+    return Math.round(number * 10) / 10;
+  }
+
+  function mapMonitoringToHomeStatic(result) {
+    if (!result || !result.ok) return { ip: "--", ipv6: "--", mac: "--", gateway: "--", hostname: "--", os: "--", cpuName: "--", battery: null, disks: [] };
+    var sys = result.system || {};
+    var cpu = result.cpu || {};
+    var disks = (result.disk || []).map(function (disk) {
+      var totalGB = parseSizeGB(disk.size);
+      var freeGB = parseSizeGB(disk.available);
+      var usedGB = Math.max(0, Math.round((totalGB - freeGB) * 10) / 10);
+      var pct = disk.usePercent != null ? Number.parseFloat(disk.usePercent) : (totalGB > 0 ? Math.round((usedGB / totalGB) * 1000) / 10 : 0);
+      return { drive: disk.mount || disk.filesystem || "--", totalGB: totalGB, freeGB: freeGB, usedGB: usedGB, pct: pct };
+    }).filter(function (disk) { return disk.totalGB > 0; });
+    return {
+      ip: "--",
+      ipv6: "--",
+      mac: "--",
+      gateway: "--",
+      hostname: sys.hostname || "--",
+      os: [sys.platform, sys.release, sys.arch].filter(Boolean).join(" ") || "--",
+      cpuName: cpu.model || "--",
+      battery: null,
+      disks: disks
+    };
+  }
+
+  function mapMonitoringToHomeDynamic(result) {
+    if (!result || !result.ok) return { cpuUsage: 0, memoryUsage: 0, memUsedGB: 0, memTotalGB: 0, uptime: "--" };
+    var sys = result.system || {};
+    var cpu = result.cpu || {};
+    var mem = result.memory || {};
+    return {
+      cpuUsage: Math.round((Number(cpu.usage) || 0) * 10) / 10,
+      memoryUsage: Math.round((Number(mem.usagePercent) || 0) * 10) / 10,
+      memUsedGB: Math.round(((mem.used || 0) / 1073741824) * 10) / 10,
+      memTotalGB: Math.round(((mem.total || 0) / 1073741824) * 10) / 10,
+      uptime: formatUptime(sys.uptime)
+    };
+  }
+
   // File upload helper
   function uploadFile(url, file) {
     var formData = new FormData();
@@ -146,7 +211,7 @@
     runDoctor: function () { return GET("/api/doctor"); },
 
     // Monitoring
-    getMonitoringSystem: function () { return GET("/api/monitoring/system"); },
+    getMonitoringSystem: function (options) { return GET(monitoringSystemRoute(options)); },
     getMonitoringServices: function () { return GET("/api/monitoring/services"); },
 
     // NetTools
@@ -164,6 +229,8 @@
     scanNetToolsPorts: function (payload) { return POST("/api/nettools/ports", payload); },
     traceNetToolsRoute: function (payload) { return POST("/api/nettools/traceroute", payload); },
     getNetToolsNetworkStats: function () { return GET("/api/nettools/network-stats"); },
+    getNetToolsSystemInfo: function () { return GET(monitoringSystemRoute({ lite: true })).then(mapMonitoringToHomeStatic); },
+    getNetToolsDynamicInfo: function () { return GET(monitoringSystemRoute({ lite: true })).then(mapMonitoringToHomeDynamic); },
     runNetToolsSpeedTest: function () { return POST("/api/nettools/speedtest"); },
     runNetToolsSmartSpeedTest: function(payload) { return POST("/api/nettools/smart-speedtest", payload || {}); },
     runNetToolsDiagnosis: function() { return GET("/api/nettools/diagnosis"); },

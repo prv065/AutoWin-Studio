@@ -1288,6 +1288,70 @@
 }
 
 [data-theme="dark"] .ppi-result-card { background: linear-gradient(145deg, rgba(30,35,45,.9), rgba(20,24,32,.95)); border-color: rgba(255,255,255,.08); }
+
+/* ========== 系统健康 4面板仪表盘 (v12-health) ========== */
+.v12-health-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.v12-health-panel { background: var(--nt-panel, #fff); border: 1px solid var(--nt-line); border-radius: 14px; overflow: hidden; }
+.v12-panel-header { display: flex; align-items: center; gap: 8px; padding: 16px 20px 10px; border-bottom: 1px solid var(--nt-line); }
+.v12-panel-icon { font-size: 18px; flex-shrink: 0; }
+.v12-panel-header h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--nt-text); letter-spacing: .3px; }
+.v12-panel-body { padding: 8px 20px 18px; display: flex; flex-direction: column; gap: 2px; }
+
+.v12-info-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 4px; border-radius: 6px; transition: background .15s; min-height: 40px; }
+.v12-info-row:hover { background: rgba(79,156,255,.04); }
+.v12-info-label { font-size: 13px; color: var(--nt-faint); white-space: nowrap; flex-shrink: 0; padding-right: 12px; }
+.v12-info-value { font-size: 14px; color: var(--nt-text); text-align: right; word-break: break-all; line-height: 1.5; }
+.v12-info-value small { color: var(--nt-muted); font-size: 11.5px; font-weight: 400; }
+.v12-ipv6 { font-size: 12.5px !important; font-family: var(--nt-mono, "SF Mono", Consolas, monospace); }
+.v12-cpu-name { max-width: 220px; text-align: left; }
+.v12-connected { display: inline-flex; align-items: center; gap: 6px; color: #22c55e !important; font-weight: 600; font-size: 13px !important; }
+.v12-status-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.5); animation: v12Pulse 2s ease-in-out infinite; }
+@keyframes v12Pulse { 0%,100%{opacity:1}50%{opacity:.4} }
+.v12-muted { color: var(--nt-faint) !important; font-size: 12.5px !important; font-family: var(--nt-mono, "SF Mono", Consolas, monospace); }
+
+/* 健康度颜色语义化 */
+.health-ok { color: #22c55e !important; font-weight: 600; }
+.health-warn { color: #f59e0b !important; font-weight: 600; }
+.health-danger { color: #ef4444 !important; font-weight: 700; }
+
+/* 进度条 */
+.v12-progress-bar { width: 80px; height: 6px; background: var(--nt-code-bg, rgba(0,0,0,.06)); border-radius: 3px; overflow: hidden; flex-shrink: 0; margin-left: 8px; }
+.v12-progress-fill { height: 100%; border-radius: 3px; transition: width .6s ease; }
+.v12-progress-fill.health-ok { background: linear-gradient(90deg,#22c55e,#4ade80); }
+.v12-progress-fill.health-warn { background: linear-gradient(90deg,#f59e0b,#fbbf24); }
+.v12-progress-fill.health-danger { background: linear-gradient(90deg,#ef4444,#f87171); }
+
+/* 内存行特殊布局 */
+.v12-mem-row .v12-info-value { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.v12-mem-detail { font-size: 11.5px; color: var(--nt-faint); white-space: nowrap; }
+
+/* 磁盘行 */
+.v12-disk-row .v12-info-value { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.v12-pct { font-size: 13px; font-weight: 700; min-width: 36px; text-align: right; }
+
+/* 电池 */
+.v12-battery-wrap { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; }
+.v12-battery-bar { width: 60px; height: 18px; border: 2px solid var(--nt-line); border-radius: 4px; position: relative; overflow: hidden; background: var(--nt-code-bg, rgba(0,0,0,.06)); }
+.v12-battery-bar::after { content:''; position:absolute; right:-5px;top:50%; transform:translateY(-50%); width:3px;height:7px;border:2px solid var(--nt-line);border-left:none;border-radius:0 2px 2px 0;background:var(--nt-code-bg,rgba(0,0,0,.06)) }
+.v12-battery-fill { height: 100%; transition: width .5s ease; border-radius: 2px; }
+.v12-battery-fill.health-ok { background: linear-gradient(90deg,#22c55e,#4ade80); }
+.v12-battery-fill.health-warn { background: linear-gradient(90deg,#f59e0b,#fbbf24); }
+.v12-battery-fill.health-danger { background: linear-gradient(90deg,#ef4444,#f87171); }
+
+/* 时钟显示 */
+.v12-clock-display { font-size: 28px; font-weight: 700; color: var(--nt-text); text-align: center; font-family: var(--nt-mono, "SF Mono", Consolas, monospace); letter-spacing: 2px; }
+.v12-clock-date { font-size: 12.5px; color: var(--nt-faint); text-align: center; margin-top: 4px; }
+
+@media (max-width: 900px) {
+  .v12-health-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .v12-info-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .v12-info-value { text-align: left; }
+  .v12-connected { justify-content: flex-start; }
+  .v12-mem-row .v12-info-value,
+  .v12-disk-row .v12-info-value { justify-content: flex-start; }
+}
 [data-theme="dark"] .ppi-icon-private { background: rgba(245,158,11,.15); color: #f5b041; }
 [data-theme="dark"] .ppi-icon-public { background: rgba(34,197,94,.15); color: #4ade80; }
 [data-theme="dark"] .ppi-result-icon { background: rgba(79,156,255,.15); }
@@ -1311,3 +1375,58 @@
 [data-theme="dark"] .whois-status-ok { background: rgba(34,197,94,.10); color: #4ade80; border-color: rgba(34,197,94,.18); }
 [data-theme="dark"] .whois-status-warn { background: rgba(234,179,8,.10); color: #facc15; border-color: rgba(234,179,8,.18); }
 [data-theme="dark"] .whois-status-danger { background: rgba(239,68,68,.12); color: #f87171; border-color: rgba(239,68,68,.2); }
+
+/* ═══════════════════ v1.3 Ping/Traceroute 重构 ═══════════════════ */
+
+.nt-ping-input-card { padding: 16px 20px; }
+.nt-ping-row1 { display: flex; gap: 10px; align-items: center; }
+.nt-ping-target-input { flex: 1; font-size: 15px; padding: 10px 14px; border-radius: 8px; }
+.nt-btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 1px solid var(--nt-line); border-radius: 8px; background: var(--nt-panel-2); color: var(--nt-muted); cursor: pointer; transition: all .2s; flex-shrink: 0; padding: 0; margin: 0; box-sizing: border-box; }
+.nt-btn-icon:hover { background: var(--nt-primary); color: #fff; border-color: var(--nt-primary); }
+.nt-btn-icon svg, .nt-btn-icon .nt-svg-icon { width: 18px; height: 18px; flex-shrink: 0; }
+
+.nt-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.nt-chip { padding: 5px 14px; border: 1px solid var(--nt-line); border-radius: 20px; background: var(--nt-panel-2); color: var(--nt-muted); font-size: 12px; cursor: pointer; transition: all .2s; white-space: nowrap; }
+.nt-chip:hover { border-color: var(--nt-primary); color: var(--nt-primary); background: rgba(79,156,255,.08); }
+.nt-chip.active { background: var(--nt-primary); color: #fff; border-color: var(--nt-primary); font-weight: 600; }
+
+.nt-ping-advanced { max-height: 0; overflow: hidden; transition: max-height .3s ease-out, opacity .3s ease-out, margin .3s ease-out; opacity: 0; margin-top: 0; }
+.nt-ping-advanced.open { max-height: 200px; opacity: 1; margin-top: 14px; }
+.nt-ping-advanced-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; align-items: end; }
+.nt-ping-advanced-grid .nt-field { gap: 5px; }
+.nt-ping-advanced-grid .nt-field span { font-size: 11px; color: var(--nt-faint); font-weight: 600; }
+.nt-ping-advanced-grid .nt-input { font-size: 13px; padding: 7px 10px; }
+
+.nt-field-error { border-color: #ef4444 !important; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15) !important; animation: nt-shake 0.4s ease-in-out; }
+@keyframes nt-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+
+.nt-toggle-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--nt-muted); cursor: pointer; padding-top: 4px; }
+.nt-toggle-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--nt-primary); cursor: pointer; }
+
+.nt-ping-action-btn { width: 100%; margin-top: 14px; padding: 11px; font-size: 15px; font-weight: 700; border-radius: 8px; }
+
+/* ═══════════════════ 健康度颜色语义化 ═══════════════════ */
+
+.nt-health-ok strong { color: var(--nt-ok) !important; }
+.nt-health-warn strong { color: var(--nt-warn) !important; }
+.nt-health-danger strong { color: var(--nt-danger) !important; }
+.nt-health-ok { border-color: rgba(38,217,154,.25) !important; background: rgba(38,217,154,.06) !important; }
+.nt-health-warn { border-color: rgba(242,170,53,.25) !important; background: rgba(242,170,53,.06) !important; }
+.nt-health-danger { border-color: rgba(255,85,112,.25) !important; background: rgba(255,85,112,.06) !important; }
+
+/* ═══════════════════ 首页信息架构 - 视觉层级 ═══════════════════ */
+
+.nt-info-section { margin-bottom: 16px; }
+.nt-info-section-title { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--nt-line); }
+.nt-info-section-title .nt-svg-icon { width: 16px; height: 16px; color: var(--nt-primary); }
+.nt-info-section-title h3 { font-size: 14px; color: var(--nt-primary); margin: 0; font-weight: 700; }
+
+.nt-info-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 13px; }
+.nt-info-label { color: var(--nt-muted); }
+.nt-info-value { color: var(--nt-text); font-weight: 600; font-family: var(--nt-mono, "SF Mono", Consolas, monospace); font-size: 12px; text-align: right; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-info-value.health-ok { color: var(--nt-ok); }
+.nt-info-value.health-warn { color: var(--nt-warn); }
+.nt-info-value.health-danger { color: var(--nt-danger); }
+
+.nt-clock-display { font-size: 28px; font-weight: 200; color: var(--nt-text); text-align: center; padding: 8px 0; letter-spacing: 2px; font-family: var(--nt-mono, "SF Mono", Consolas, monospace); }
+.nt-clock-date { font-size: 12px; color: var(--nt-faint); text-align: center; margin-top: 2px; }

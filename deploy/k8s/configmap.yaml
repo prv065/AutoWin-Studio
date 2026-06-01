@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: autowin-config
+  namespace: autowin
+  labels:
+    app.kubernetes.io/name: autowin-studio
+data:
+  AUTOWIN_DB_HOST: "autowin-mysql.autowin.svc.cluster.local"
+  AUTOWIN_DB_PORT: "3306"
+  AUTOWIN_DB_NAME: "autowin_studio"
+  AUTOWIN_DB_USER: "autowin"
+  AUTOWIN_REDIS_HOST: "autowin-redis.autowin.svc.cluster.local"
+  AUTOWIN_REDIS_PORT: "6379"
+  AUTOWIN_RABBITMQ_HOST: "autowin-rabbitmq.autowin.svc.cluster.local"
+  AUTOWIN_RABBITMQ_PORT: "5672"
+  AUTOWIN_RABBITMQ_USER: "guest"
+  AUTOWIN_MINIO_ENDPOINT: "http://autowin-minio.autowin.svc.cluster.local:9000"
+  AUTOWIN_MINIO_ACCESS_KEY: "minioadmin"
+  AUTOWIN_DATA_DIR: "/data"
+  SPRING_PROFILES_ACTIVE: "prod"
+  SERVER_PORT: "8680"

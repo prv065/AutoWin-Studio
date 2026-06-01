@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: jdbc:mysql://${AUTOWIN_DB_HOST:mysql}:${AUTOWIN_DB_PORT:3306}/${AUTOWIN_DB_NAME:autowin_studio}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${AUTOWIN_DB_USER:autowin}
+    password: ${AUTOWIN_DB_PASSWORD:autowin_pass}
+
+  data:
+    redis:
+      host: ${AUTOWIN_REDIS_HOST:redis}
+
+  rabbitmq:
+    host: ${AUTOWIN_RABBITMQ_HOST:rabbitmq}
+
+logging:
+  level:
+    com.autowin.studio: INFO
+    com.baomidou.mybatisplus: WARN

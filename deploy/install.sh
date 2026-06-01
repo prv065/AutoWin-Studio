@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 
 # ============================================================
-# AutoWin Studio Web Server 安装/升级脚本 (v1.2.2)
-# 支持: 全新安装 / 智能升级 / 版本比较 / 降级警告
+# AutoWin Studio Server v1.3.0 安装脚本
+# 架构: Java/Spring Boot + MySQL + Redis + RabbitMQ + MinIO
+# 支持: 全新安装 / 智能升级 / 离线+在线双模式
 # ============================================================
 
-# ====== 宽松模式（避免静默退出） ======
 set -eo pipefail
 
-# ====== 颜色定义 ======
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -20,333 +19,1036 @@ NC='\033[0m'
 info()  { echo -e "${BLUE}[INFO]${NC} $*"; }
 ok()    { echo -e "${GREEN}[OK]${NC}   $*"; }
 warn()  { echo -e "${YELLOW}[WARN]${NC} $*"; }
-err()   { echo -e "${RED}[ERROR]${NC} $*" >&2; }
+err()   { echo -e "${RED}[ERR]${NC}  $*" >&2; }
 header() { echo -e "\n${BOLD}${CYAN}═══ $* ═══${NC}\n"; }
 
-# ====== 权限检查 ======
 if [ "$(id -u)" -ne 0 ]; then
   err "请使用 root 或 sudo 执行: sudo bash deploy/install.sh"
   exit 1
 fi
 
-echo -e "${CYAN}AutoWin Studio Web Server 安装向导${NC}"
-echo -e "===========================================\n"
-
-# ====== 路径初始化 ======
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PACKAGE_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-echo "[DEBUG] SCRIPT_DIR = ${SCRIPT_DIR}"
-echo "[DEBUG] PACKAGE_ROOT = ${PACKAGE_ROOT}"
+VERSION="1.3.0"
 
-# ====== 默认配置 ======
 SERVICE_NAME="${SERVICE_NAME:-autowin-server}"
 INSTALL_DIR="${INSTALL_DIR:-/opt/${SERVICE_NAME}}"
 DATA_DIR="${DATA_DIR:-/var/lib/${SERVICE_NAME}}"
 RUN_USER="${RUN_USER:-${SERVICE_NAME}}"
-SERVICE_PORT="${SERVICE_PORT:-8680}"
-PUBLIC_PORT="${PUBLIC_PORT:-9070}"
+RUN_GROUP="${RUN_GROUP:-${SERVICE_NAME}}"
 INSTALL_NGINX="${INSTALL_NGINX:-0}"
+ENV_HOME="${ENV_HOME:-/opt/autowin-env}"
 
-# ====== 升级检测变量 ======
+DB_HOST="${AUTOWIN_DB_HOST:-127.0.0.1}"
+DB_PORT="${AUTOWIN_DB_PORT:-3306}"
+DB_NAME="${AUTOWIN_DB_NAME:-autowin_studio}"
+DB_USER="${AUTOWIN_DB_USER:-autowin}"
+DB_PASSWORD="${AUTOWIN_DB_PASSWORD:-autowin_pass}"
+DB_ROOT_USER="${AUTOWIN_DB_ROOT_USER:-root}"
+DB_ROOT_PASSWORD="${AUTOWIN_DB_ROOT_PASSWORD:-autowin_root_2024}"
+DB_EXEC_MODE=""
+DB_MANUAL_REQUIRED=0
+
+REDIS_HOST="${AUTOWIN_REDIS_HOST:-127.0.0.1}"
+REDIS_PORT="${AUTOWIN_REDIS_PORT:-6379}"
+REDIS_PASSWORD="${AUTOWIN_REDIS_PASSWORD:-}"
+
+RABBITMQ_HOST="${AUTOWIN_RABBITMQ_HOST:-127.0.0.1}"
+RABBITMQ_PORT="${AUTOWIN_RABBITMQ_PORT:-5672}"
+RABBITMQ_USER="${AUTOWIN_RABBITMQ_USER:-autowin}"
+RABBITMQ_PASSWORD="${AUTOWIN_RABBITMQ_PASSWORD:-autowin_mq_2024}"
+
+MINIO_ENDPOINT="${AUTOWIN_MINIO_ENDPOINT:-http://127.0.0.1:9000}"
+MINIO_ACCESS_KEY="${AUTOWIN_MINIO_ACCESS_KEY:-minioadmin}"
+MINIO_SECRET_KEY="${AUTOWIN_MINIO_SECRET_KEY:-minioadmin}"
+
+JWT_SECRET="${AUTOWIN_JWT_SECRET:-}"
+
+CREDENTIALS_FILE="${ENV_HOME}/config/credentials.env"
+if [ -f "$CREDENTIALS_FILE" ]; then
+  info "从 ${CREDENTIALS_FILE} 加载凭据..."
+  DB_HOST="$(grep '^AUTOWIN_DB_HOST=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$DB_HOST" ] || DB_HOST="127.0.0.1"
+  DB_PORT="$(grep '^AUTOWIN_DB_PORT=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$DB_PORT" ] || DB_PORT="3306"
+  DB_NAME="$(grep '^AUTOWIN_DB_NAME=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$DB_NAME" ] || DB_NAME="autowin_studio"
+  DB_USER="$(grep '^AUTOWIN_DB_USER=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$DB_USER" ] || DB_USER="autowin"
+  DB_PASSWORD="$(grep '^AUTOWIN_DB_PASSWORD=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  DB_ROOT_USER="$(grep '^AUTOWIN_DB_ROOT_USER=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$DB_ROOT_USER" ] || DB_ROOT_USER="root"
+  DB_ROOT_PASSWORD="$(grep '^AUTOWIN_DB_ROOT_PASSWORD=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  REDIS_HOST="$(grep '^AUTOWIN_REDIS_HOST=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$REDIS_HOST" ] || REDIS_HOST="127.0.0.1"
+  REDIS_PORT="$(grep '^AUTOWIN_REDIS_PORT=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$REDIS_PORT" ] || REDIS_PORT="6379"
+  RABBITMQ_HOST="$(grep '^AUTOWIN_RABBITMQ_HOST=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$RABBITMQ_HOST" ] || RABBITMQ_HOST="127.0.0.1"
+  RABBITMQ_PORT="$(grep '^AUTOWIN_RABBITMQ_PORT=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$RABBITMQ_PORT" ] || RABBITMQ_PORT="5672"
+  RABBITMQ_USER="$(grep '^AUTOWIN_RABBITMQ_USER=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  RABBITMQ_PASSWORD="$(grep '^AUTOWIN_RABBITMQ_PASSWORD=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  MINIO_ENDPOINT="$(grep '^AUTOWIN_MINIO_ENDPOINT=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  [ -n "$MINIO_ENDPOINT" ] || MINIO_ENDPOINT="http://127.0.0.1:9000"
+  MINIO_ACCESS_KEY="$(grep '^AUTOWIN_MINIO_ACCESS_KEY=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  MINIO_SECRET_KEY="$(grep '^AUTOWIN_MINIO_SECRET_KEY=' "$CREDENTIALS_FILE" 2>/dev/null | head -1 | cut -d= -f2-)"
+  ok "凭据加载完成"
+fi
+
+OFFLINE_MODE=0
+OFFLINE_PKG_DIR=""
+
+for arg in "$@"; do
+  case "$arg" in
+    --offline)
+      OFFLINE_MODE=1
+      ;;
+    --offline=*)
+      OFFLINE_MODE=1
+      OFFLINE_PKG_DIR="${arg#--offline=}"
+      ;;
+    -h|--help)
+      echo "用法: sudo bash deploy/install.sh [选项]"
+      echo ""
+      echo "选项:"
+      echo "  --offline[=<path>]  离线模式, 从本地离线包安装基础环境"
+      echo "                     path: 离线包解压目录 (默认: ../autowin-env-*)"
+      echo "  -h, --help         显示帮助信息"
+      echo ""
+      echo "离线部署流程:"
+      echo "  1. 先执行 env-install.sh 安装基础环境 (JDK/MySQL/Redis/RabbitMQ/MinIO)"
+      echo "  2. 再执行本脚本安装服务端应用"
+      exit 0
+      ;;
+  esac
+done
+
+if [ "$OFFLINE_MODE" = "1" ] && [ -z "$OFFLINE_PKG_DIR" ]; then
+  for d in "${PACKAGE_ROOT}/../autowin-env-"*; do
+    if [ -d "$d" ]; then OFFLINE_PKG_DIR="$d"; break; fi
+  done
+fi
+
 UPGRADE_MODE=0
 OLD_VERSION=""
-OLD_INSTALL_DIR=""
-NEW_VERSION=""
 
-# ====== 版本比较函数（纯 POSIX 兼容） ======
-compare_versions() {
-  local v1="$1"
-  local v2="$2"
-
-  # 空值处理
-  if [ -z "$v1" ] || [ "$v1" = "未知" ] || [ "$v1" = "未知版本" ]; then
-    return 0
-  fi
-  if [ -z "$v2" ] || [ "$v2" = "未知" ] || [ "$v2" = "未知版本" ]; then
-    return 0
-  fi
-
-  # 完全相等
-  if [ "$v1" = "$v2" ]; then
-    return 0
-  fi
-
-  # 使用 awk 比较（100% 安全）
-  local result
-  result=$(awk -v ver1="$v1" -v ver2="$v2" 'BEGIN {
-    n1 = split(ver1, a, ".")
-    n2 = split(ver2, b, ".")
-    len = (n1 > n2) ? n1 : n2
-    for (i = 1; i <= len; i++) {
-      num1 = a[i] + 0
-      num2 = b[i] + 0
-      if (num1 > num2) { print "1"; exit }
-      if (num1 < num2) { print "2"; exit }
-    }
-    print "0"
-  }' 2>/dev/null)
-
-  case "${result:-0}" in
-    1) return 1 ;;
-    2) return 2 ;;
-    *) return 0 ;;
-  esac
-}
-
-# ====== 获取新版本号 ======
-get_new_version() {
-  NEW_VERSION=""
-
-  # 方式1: 从 version.txt 读取
-  if [ -f "${PACKAGE_ROOT}/version.txt" ]; then
-    NEW_VERSION=$(cat "${PACKAGE_ROOT}/version.txt" 2>/dev/null | grep '^version=' | head -1 | cut -d'=' -f2 | tr -d '[:space:]')
-  fi
-
-  # 方式2: 从 package.json 读取
-  if [ -z "$NEW_VERSION" ] && [ -f "${PACKAGE_ROOT}/package.json" ]; then
-    NEW_VERSION=$(cat "${PACKAGE_ROOT}/package.json" 2>/dev/null | grep '"version"' | head -1 | sed 's/.*: *"\([0-9][0-9.]*\)".*/\1/')
-  fi
-
-  # 默认值
-  if [ -z "$NEW_VERSION" ]; then
-    NEW_VERSION="未知"
-  fi
-
-  echo "[DEBUG] NEW_VERSION = ${NEW_VERSION}"
-}
-
-# ====== 检测已有安装（简化版，避免复杂操作） ======
 detect_existing_install() {
-  UPGRADE_MODE=0
-  OLD_VERSION=""
-  OLD_INSTALL_DIR=""
-  OLD_DATA_DIR=""
-
-  echo "[DEBUG] 进入 detect_existing_install..."
-
   local service_file="/etc/systemd/system/${SERVICE_NAME}.service"
-  
   if [ -f "$service_file" ]; then
-    echo "[DEBUG] 找到服务文件: ${service_file}"
-    
-    OLD_INSTALL_DIR=$(cat "$service_file" 2>/dev/null | grep '^WorkingDirectory=' | head -1 | cut -d'=' -f2- | tr -d '"' | tr -d "'" | tr -d '[:space:]')
-    
-    echo "[DEBUG] 从服务文件提取目录: ${OLD_INSTALL_DIR:-空}"
-
-    OLD_DATA_DIR=$(cat "$service_file" 2>/dev/null | grep -i 'Environment=.*DATA_DIR=' | head -1 | sed 's/.*DATA_DIR=\([^ ]*\).*/\1/' | tr -d '"' | tr -d "'" | tr -d '[:space:]')
-    echo "[DEBUG] 从服务文件提取旧数据目录: ${OLD_DATA_DIR:-空}"
-    
+    OLD_INSTALL_DIR=$(cat "$service_file" 2>/dev/null | grep '^WorkingDirectory=' | head -1 | cut -d'=' -f2- | tr -d '"' | tr -d '[:space:]')
     if [ -n "$OLD_INSTALL_DIR" ] && [ -d "$OLD_INSTALL_DIR" ]; then
-      echo "[DEBUG] 目录存在: ${OLD_INSTALL_DIR}"
-      
-      if [ -f "${OLD_INSTALL_DIR}/version.txt" ]; then
-        OLD_VERSION=$(cat "${OLD_INSTALL_DIR}/version.txt" 2>/dev/null | grep '^version=' | head -1 | cut -d'=' -f2 | tr -d '[:space:]')
-      elif [ -f "${OLD_INSTALL_DIR}/package.json" ]; then
-        OLD_VERSION=$(cat "${OLD_INSTALL_DIR}/package.json" 2>/dev/null | grep '"version"' | head -1 | sed 's/.*: *"\([0-9][0-9.]*\)".*/\1/')
-      fi
-      
-      if [ -z "$OLD_VERSION" ]; then
-        OLD_VERSION="未知版本"
-      fi
-      
-      echo "[DEBUG] 检测到旧版本: ${OLD_VERSION}"
-      
       UPGRADE_MODE=1
       return 0
     fi
-  else
-    echo "[DEBUG] 未找到服务文件: ${service_file}"
   fi
-
-  # 方法2: 检查默认安装目录
-  local default_dir="/opt/${SERVICE_NAME}"
-  
-  if [ -d "$default_dir" ] && [ -f "${default_dir}/package.json" ]; then
-    echo "[DEBUG] 找到默认目录: ${default_dir}"
-    
-    OLD_INSTALL_DIR="$default_dir"
-    
-    if [ -f "${OLD_INSTALL_DIR}/version.txt" ]; then
-      OLD_VERSION=$(cat "${OLD_INSTALL_DIR}/version.txt" 2>/dev/null | grep '^version=' | head -1 | cut -d'=' -f2 | tr -d '[:space:]')
-    elif [ -f "${OLD_INSTALL_DIR}/package.json" ]; then
-      OLD_VERSION=$(cat "${OLD_INSTALL_DIR}/package.json" 2>/dev/null | grep '"version"' | head -1 | sed 's/.*: *"\([0-9][0-9.]*\)".*/\1/')
-    fi
-    
-    if [ -z "$OLD_VERSION" ]; then
-      OLD_VERSION="未知版本"
-    fi
-    
-    echo "[DEBUG] 从默认目录检测到版本: ${OLD_VERSION}"
-    
+  if [ -d "/opt/${SERVICE_NAME}" ] && [ -f "/opt/${SERVICE_NAME}/lib/app.jar" ]; then
+    OLD_INSTALL_DIR="/opt/${SERVICE_NAME}"
     UPGRADE_MODE=1
     return 0
-  else
-    echo "[DEBUG] 默认目录不存在或无效: ${default_dir}"
   fi
-
-  echo "[DEBUG] 未检测到已有安装"
   return 1
 }
 
-# ====== 主逻辑开始 ======
-
-echo "[DEBUG] 开始主逻辑..."
-
-# 检测已安装版本
-if detect_existing_install; then
-  get_new_version
-  
-  header "🔄 检测到已有安装 (升级模式)"
-  
-  echo -e "${YELLOW}${BOLD}当前安装信息:${NC}"
-  echo "  已安装版本: ${OLD_VERSION}"
-  echo "  安装包版本: ${NEW_VERSION}"
-  echo "  安装目录:   ${OLD_INSTALL_DIR:-/opt/${SERVICE_NAME}}"
-  echo "  数据目录:   ${DATA_DIR}"
-  echo ""
-  
-  # 版本比较（安全版）
-  echo "[DEBUG] 开始版本比较: '${OLD_VERSION}' vs '${NEW_VERSION}'"
-  
-  cmp_result=0  # 默认值
-  
-  # 简单字符串比较（适用于语义化版本）
-  if [ "$OLD_VERSION" = "$NEW_VERSION" ]; then
-    echo "[DEBUG] 版本相同"
-    cmp_result=0
+detect_os() {
+  if [ -f /etc/os-release ]; then
+    . /etc/os-release
+    OS_ID="${ID:-unknown}"
+    OS_VERSION="${VERSION_ID:-unknown}"
+  elif [ -f /etc/redhat-release ]; then
+    OS_ID="rhel"
+    OS_VERSION=$(cat /etc/redhat-release | grep -oP '\d+' | head -1)
   else
-    # 使用 Python 进行安全的版本比较（如果可用）
-    if command -v python3 >/dev/null 2>&1; then
-      echo "[DEBUG] 使用 python3 比较"
-      cmp_result=$(python3 -c "
-import sys
-v1 = sys.argv[1].split('.')
-v2 = sys.argv[2].split('.')
-for i in range(max(len(v1), len(v2))):
-    n1 = int(v1[i]) if i < len(v1) else 0
-    n2 = int(v2[i]) if i < len(v2) else 0
-    if n1 > n2:
-        print(1)
-        break
-    if n1 < n2:
-        print(2)
-        break
-else:
-    print(0)
-" "$OLD_VERSION" "$NEW_VERSION" 2>/dev/null || echo "0")
-    elif command -v python >/dev/null 2>&1; then
-      echo "[DEBUG] 使用 python 比较"
-      cmp_result=$(python -c "
-v1='$OLD_VERSION'.split('.')
-v2='$NEW_VERSION'.split('.')
-r=0
-for i in range(max(len(v1),len(v2))):
-    n1=int(v1[i]) if i<len(v1) else 0
-    n2=int(v2[i]) if i<len(v2) else 0
-    if n1>n2:r=1;break
-    if n1<n2:r=2;break
-print(r)
-" 2>/dev/null || echo "0")
+    OS_ID="unknown"
+    OS_VERSION="unknown"
+  fi
+  export OS_ID OS_VERSION
+}
+
+is_debian() { [[ "$OS_ID" =~ ^(ubuntu|debian)$ ]]; }
+is_rhel()   { [[ "$OS_ID" =~ ^(centos|rhel|rocky|alma)$ ]]; }
+
+MIRROR_CONFIGURED=0
+
+setup_chinese_mirror() {
+  [ "$MIRROR_CONFIGURED" = "1" ] && return 0
+  info "配置国产镜像源..."
+  if is_debian; then
+    setup_apt_mirror
+  elif is_rhel; then
+    setup_yum_mirror
+  fi
+  MIRROR_CONFIGURED=1
+}
+
+setup_apt_mirror() {
+  local codename="${OS_VERSION%%.*}"
+  if [ "$OS_ID" = "ubuntu" ]; then
+    case "$codename" in
+      24|24.*) codename="noble" ;;
+      22|22.*) codename="jammy" ;;
+      20|20.*) codename="focal" ;;
+      *) codename="$codename" ;;
+    esac
+    local src="deb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ ${codename} main restricted universe multiverse"
+    src="${src}"$'\n'"deb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ ${codename}-updates main restricted universe multiverse"
+    src="${src}"$'\n'"deb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ ${codename}-security main restricted universe multiverse"
+    echo "$src" > /etc/apt/sources.list.d/autowin-mirror.list 2>/dev/null || true
+  elif [ "$OS_ID" = "debian" ]; then
+    case "$codename" in
+      12) codename="bookworm" ;;
+      11) codename="bullseye" ;;
+      *) codename="$codename" ;;
+    esac
+    echo "deb https://mirrors.tuna.tsinghua.edu.cn/debian/ ${codename} main contrib non-free non-free-firmware" \
+      > /etc/apt/sources.list.d/autowin-mirror.list 2>/dev/null || true
+  fi
+  apt-get update -qq 2>/dev/null || true
+  ok "apt 镜像已配置 (清华源)"
+}
+
+setup_yum_mirror() {
+  local repo_file="/etc/yum.repos.d/autowin-mirror.repo"
+  cat > "$repo_file" << 'REPOEOF'
+[base]
+name=CentOS-$releasever - Base - TUNA
+baseurl=https://mirrors.tuna.tsinghua.edu.cn/centos/$releasever/os/$basearch/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
+
+[updates]
+name=CentOS-$releasever - Updates - TUNA
+baseurl=https://mirrors.tuna.tsinghua.edu.cn/centos/$releasever/updates/$basearch/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
+
+[extras]
+name=CentOS-$releasever - Extras - TUNA
+baseurl=https://mirrors.tuna.tsinghua.edu.cn/centos/$releasever/extras/$basearch/
+gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
+
+[centosplus]
+name=CentOS-$releasever - Plus - TUNA
+baseurl=https://mirrors.tuna.tsinghua.edu.cn/centos/$releasever/centosplus/$basearch/
+gpgcheck=1
+enabled=0
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-CentOS-7
+REPOEOF
+  yum makecache -q 2>/dev/null || true
+  ok "yum 镜像已配置 (清华源)"
+}
+
+pkg_install() {
+  if is_debian; then
+    apt-get update -qq && apt-get install -y -qq "$@"
+  elif is_rhel; then
+    yum install -y -q "$@"
+  else
+    err "不支持的操作系统: $OS_ID"
+    return 1
+  fi
+}
+
+COMP_INSTALLED=0
+COMP_SKIPPED=0
+COMP_FAILED=0
+COMP_LIST=()
+
+# ════════════════════════════════════════════════════════════
+# JDK
+# ════════════════════════════════════════════════════════════
+check_jdk() {
+  if command -v java >/dev/null 2>&1; then
+    local java_ver=$(java -version 2>&1 | head -1 | grep -oP '\d+' | head -1)
+    if [ "$java_ver" -ge 17 ]; then
+      ok "JDK $(java -version 2>&1 | head -1) ✓"
+      COMP_LIST+=("JDK:✓已安装")
+      COMP_SKIPPED=$((COMP_SKIPPED + 1))
+      return 0
     else
-      # 最后的回退方案：简单字符串比较
-      echo "[DEBUG] 使用字符串比较"
-      if [[ "$OLD_VERSION" > "$NEW_VERSION" ]]; then
-        cmp_result=1
-      else
-        cmp_result=2
+      warn "JDK 版本过低 (需要 17+), 当前: $(java -version 2>&1 | head -1)"
+    fi
+  fi
+
+  warn "JDK 17+ 未安装, 尝试自动安装..."
+  install_jdk
+}
+
+install_jdk() {
+  info "安装 JDK 17..."
+
+  if [ "$OFFLINE_MODE" = "1" ] && [ -n "$OFFLINE_PKG_DIR" ]; then
+    local jdk_pkg="${OFFLINE_PKG_DIR}/packages/jdk17.tar.gz"
+    if [ -f "$jdk_pkg" ]; then
+      info "从离线包安装 JDK 到 ${ENV_HOME}/jkd/..."
+      mkdir -p "${ENV_HOME}/jdk"
+      tar -xzf "$jdk_pkg" -C "${ENV_HOME}/jdk" --strip-components=1 2>/dev/null
+      if [ -x "${ENV_HOME}/jdk/bin/java" ]; then
+        alternatives --install /usr/bin/java java ${ENV_HOME}/jdk/bin/java 1 2>/dev/null || true
+        alternatives --install /usr/bin/javac javac ${ENV_HOME}/jdk/bin/javac 1 2>/dev/null || true
+        echo "JAVA_HOME=${ENV_HOME}/jdk" > /etc/profile.d/autowin-java.sh
+        echo 'export PATH=$JAVA_HOME/bin:$PATH' >> /etc/profile.d/autowin-java.sh
+        export JAVA_HOME="${ENV_HOME}/jdk"
+        ok "JDK 安装成功: $(${ENV_HOME}/jdk/bin/java -version 2>&1 | head -1) (离线包)"
+        COMP_LIST+=("JDK:✓离线包安装")
+        COMP_INSTALLED=$((COMP_INSTALLED + 1))
+        return 0
+      fi
+      warn "离线包 JDK 解压失败, 尝试在线安装..."
+    fi
+  fi
+
+  if is_debian; then
+    setup_chinese_mirror
+    if apt-cache show openjdk-17-jre-headless >/dev/null 2>&1; then
+      apt-get install -y -qq openjdk-17-jdk-headless 2>/dev/null || \
+      apt-get install -y -qq openjdk-17-jre-headless 2>/dev/null
+    else
+      apt-get install -y -qq openjdk-21-jdk-headless 2>/dev/null || \
+      apt-get install -y -qq default-jdk 2>/dev/null
+    fi
+  elif is_rhel; then
+    setup_chinese_mirror
+    yum install -y -q java-17-openjdk-devel 2>/dev/null || \
+    yum install -y -q java-17-openjdk-headless 2>/dev/null || \
+    yum install -y -q java-21-openjdk-devel 2>/dev/null || \
+    yum install -y -q java-openjdk-devel
+  fi
+
+  if command -v java >/dev/null 2>&1; then
+    ok "JDK 安装成功: $(java -version 2>&1 | head -1)"
+    COMP_LIST+=("JDK:✓在线安装")
+    COMP_INSTALLED=$((COMP_INSTALLED + 1))
+    return 0
+  fi
+
+  warn "包管理器安装失败, 尝试从腾讯云下载 JDK..."
+  local jdk_arch="x64"
+  [ "$(uname -m)" = "aarch64" ] && jdk_arch="aarch64"
+  local jdk_url="https://mirrors.cloud.tencent.com/adoptium/17/jdk/linux/${jdk_arch}/OpenJDK17U-jdk_${jdk_arch}_linux_hotspot_17.0.12_7.tar.gz"
+  mkdir -p "${ENV_HOME}/jdk"
+
+  if curl -sfL --connect-timeout 30 --max-time 300 "$jdk_url" -o /tmp/jdk17.tar.gz && [ -s /tmp/jdk17.tar.gz ]; then
+    tar -xzf /tmp/jdk17.tar.gz -C "${ENV_HOME}/jdk" --strip-components=1 2>/dev/null
+    if [ -x "${ENV_HOME}/jdk/bin/java" ]; then
+      alternatives --install /usr/bin/java java ${ENV_HOME}/jdk/bin/java 1 2>/dev/null || true
+      alternatives --install /usr/bin/javac javac ${ENV_HOME}/jdk/bin/javac 1 2>/dev/null || true
+      echo "JAVA_HOME=${ENV_HOME}/jdk" > /etc/profile.d/autowin-java.sh
+      echo 'export PATH=$JAVA_HOME/bin:$PATH' >> /etc/profile.d/autowin-java.sh
+      export JAVA_HOME="${ENV_HOME}/jdk"
+      rm -f /tmp/jdk17.tar.gz
+      ok "JDK 安装成功: $(${ENV_HOME}/jdk/bin/java -version 2>&1 | head -1) (腾讯云镜像)"
+      COMP_LIST+=("JDK:✓腾讯云下载")
+      COMP_INSTALLED=$((COMP_INSTALLED + 1))
+      return 0
+    fi
+  fi
+
+  err "无法自动安装 JDK, 请手动安装 JDK 17+"
+  info "手动安装参考: https://mirrors.cloud.tencent.com/adoptium/"
+  COMP_LIST+=("JDK:✗安装失败")
+  COMP_FAILED=$((COMP_FAILED + 1))
+  return 1
+}
+
+# ════════════════════════════════════════════════════════════
+# MySQL
+# ════════════════════════════════════════════════════════════
+check_mysql() {
+  if command -v mysql >/dev/null 2>&1; then
+    ok "MySQL 客户端 $(mysql --version 2>&1 | grep -oP '\d+\.\d+' | head -1) ✓"
+  else
+    warn "MySQL 客户端未安装, 尝试安装..."
+    if is_debian; then
+      apt-get update -qq && apt-get install -y -qq mysql-client 2>/dev/null || \
+      apt-get install -y -qq default-mysql-client
+    elif is_rhel; then
+      yum install -y -q mysql 2>/dev/null
+    fi
+  fi
+
+  info "检测 MySQL 服务连接 (${DB_HOST}:${DB_PORT})..."
+  local mysql_check_ok=false
+  if [ "${DB_HOST}" = "127.0.0.1" ] || [ "${DB_HOST}" = "localhost" ]; then
+    if [ -n "${DB_ROOT_PASSWORD}" ] && mysql -u root -p"${DB_ROOT_PASSWORD}" -e "SELECT 1" >/dev/null 2>&1; then
+      mysql_check_ok=true
+    elif mysql -u root -e "SELECT 1" >/dev/null 2>&1; then
+      mysql_check_ok=true
+      if [ -z "${DB_ROOT_PASSWORD}" ]; then
+        warn "MySQL root 使用 auth_socket 认证, 但未配置密码"
+        warn "请先运行 env-install.sh 设置 MySQL root 密码, 或在 Step 3 中手动输入"
+        read -rsp "  请输入 MySQL root 密码: " DB_ROOT_PASSWORD; echo ""
+        [ -z "$DB_ROOT_PASSWORD" ] && { err "密码不能为空"; mysql_check_ok=false; }
+      fi
+      if [ -n "${DB_ROOT_PASSWORD}" ]; then
+        info "切换 MySQL root 为密码认证..."
+        mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '${DB_ROOT_PASSWORD}'; FLUSH PRIVILEGES;" 2>/dev/null
+        ok "MySQL root 已切换为密码认证"
       fi
     fi
-  fi
-  
-  echo "[DEBUG] 比较结果: cmp_result=${cmp_result}"
-  
-  case $cmp_result in
-    0)
-      echo -e "${YELLOW}${BOLD}⚠️  版本相同 (${OLD_VERSION})${NC}"
-      echo ""
-      echo -e "  当前已安装的版本与安装包版本相同。"
-      echo -e "  如需重新安装（修复损坏），可继续；否则建议取消。"
-      echo ""
-      ;;
-    1)
-      echo -e "${RED}${BOLD}⚠️  检测到降级 (${OLD_VERSION} → ${NEW_VERSION})${NC}"
-      echo ""
-      echo -e "  ${RED}当前安装的版本比安装包版本更高！${NC}"
-      echo -e "  ${RED}降级可能导致数据不兼容或功能异常。${NC}"
-      echo ""
-      echo -e "  ${YELLOW}如确定要降级，请确保:${NC}"
-      echo "    • 已备份重要数据"
-      echo "    • 了解可能的风险"
-      echo ""
-      ;;
-    2)
-      echo -e "${GREEN}${BOLD}✓ 可升级 (${OLD_VERSION} → ${NEW_VERSION})${NC}"
-      echo ""
-      ;;
-  esac
-  
-  # 配置文件检测
-  FOUND_SETTINGS=""
-  if [ -f "${DATA_DIR}/settings.json" ]; then
-    FOUND_SETTINGS="${DATA_DIR}/settings.json"
-  elif [ -n "$OLD_DATA_DIR" ] && [ -f "${OLD_DATA_DIR}/settings.json" ]; then
-    FOUND_SETTINGS="${OLD_DATA_DIR}/settings.json"
-  elif [ -n "$OLD_INSTALL_DIR" ] && [ -f "${OLD_INSTALL_DIR}/data/settings.json" ]; then
-    FOUND_SETTINGS="${OLD_INSTALL_DIR}/data/settings.json"
+  else
+    if [ -n "${DB_ROOT_PASSWORD}" ] && mysql -h "${DB_HOST}" -P "${DB_PORT}" -u root -p"${DB_ROOT_PASSWORD}" -e "SELECT 1" >/dev/null 2>&1; then
+      mysql_check_ok=true
+    elif mysql -h "${DB_HOST}" -P "${DB_PORT}" -u root -e "SELECT 1" >/dev/null 2>&1; then
+      mysql_check_ok=true
+    fi
   fi
 
-  if [ -n "$FOUND_SETTINGS" ]; then
-    echo -e "${GREEN}✓ 配置文件存在 (将被保留) ← ${FOUND_SETTINGS}${NC}"
-    
-    if cat "${FOUND_SETTINGS}" 2>/dev/null | grep -q '"activated"'; then
-      echo -e "${GREEN}✓ 授权信息存在 (无需重新激活)${NC}"
-    fi
-  else
-    echo -e "${YELLOW}⚠ 未检测到配置文件 (全新配置)${NC}"
+  if $mysql_check_ok; then
+    ok "MySQL 服务连接正常"
+    COMP_LIST+=("MySQL:✓已连接")
+    COMP_SKIPPED=$((COMP_SKIPPED + 1))
+    return 0
   fi
+
+  warn "无法连接 MySQL (${DB_HOST}:${DB_PORT})"
   echo ""
-  
-  echo -e "${BOLD}升级说明:${NC}"
-  echo "  • 配置和授权信息将自动保留"
-  echo "  • 数据目录 (${DATA_DIR}) 不受影响"
-  echo "  • 服务将短暂中断 (~5秒)"
-  echo "  • 建议先备份: sudo cp ${DATA_DIR}/settings.json /tmp/settings-backup.json"
+  echo -e "  ${BOLD}请选择:${NC}"
+  echo "    1) 自动安装 MySQL Server (本机)"
+  echo "    2) 使用远程 MySQL (手动配置连接信息)"
+  echo "    3) 跳过 (稍后手动配置)"
   echo ""
-else
-  header "AutoWin Studio Web Server 安装向导 (全新安装)"
+  read -rp "请选择 [1/2/3, 默认1]: " mysql_choice
+  case "${mysql_choice}" in
+    2) configure_remote_mysql ;;
+    3) warn "跳过 MySQL 配置"; COMP_LIST+=("MySQL:⚠跳过检测") ;;
+    *|"") install_mysql_server ;;
+  esac
+}
+
+install_mysql_server() {
+  info "安装 MySQL Server..."
+
+  if [ "$OFFLINE_MODE" = "1" ] && [ -n "$OFFLINE_PKG_DIR" ]; then
+    local apt_cfg=$(ls ${OFFLINE_PKG_DIR}/packages/mysql-apt-config_*.deb 2>/dev/null | head -1)
+    if [ -n "$apt_cfg" ]; then
+      info "从离线包配置 MySQL APT 源..."
+      DEBIAN_FRONTEND=noninteractive dpkg -i "$apt_cfg" 2>/dev/null || true
+      apt-get update -qq 2>/dev/null || true
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-server 2>/dev/null
+      if command -v mysql >/dev/null 2>&1; then
+        systemctl enable mysql 2>/dev/null || true
+        systemctl start mysql 2>/dev/null || true
+        configure_mysql_root_auth
+        create_database "root" "${DB_ROOT_PASSWORD}"
+        ok "MySQL 安装成功 (离线包)"
+        COMP_LIST+=("MySQL:✓离线包安装")
+        COMP_INSTALLED=$((COMP_INSTALLED + 1))
+        return 0
+      fi
+      warn "离线包 MySQL 安装失败, 尝试在线安装..."
+    fi
+  fi
+
+  setup_chinese_mirror
+  if is_debian; then
+    apt-get update -qq
+    apt-get install -y -qq mysql-server 2>/dev/null || \
+    apt-get install -y -qq default-mysql-server
+    systemctl enable mysql 2>/dev/null || true
+    systemctl start mysql 2>/dev/null || true
+  elif is_rhel; then
+    yum install -y -q mysql-server 2>/dev/null
+    systemctl enable mysqld 2>/dev/null || true
+    systemctl start mysqld 2>/dev/null || true
+  fi
+
+  sleep 3
+  configure_mysql_root_auth
+  create_database "root" "${DB_ROOT_PASSWORD}"
+
+  if mysql -u root -e "SELECT 1" >/dev/null 2>&1; then
+    ok "MySQL Server 安装并启动成功"
+    COMP_LIST+=("MySQL:✓在线安装")
+    COMP_INSTALLED=$((COMP_INSTALLED + 1))
+  else
+    err "MySQL Server 安装后无法连接, 请手动配置"
+    COMP_LIST+=("MySQL:✗安装失败")
+    COMP_FAILED=$((COMP_FAILED + 1))
+  fi
+}
+
+configure_mysql_root_auth() {
+  if [ -n "${DB_ROOT_PASSWORD}" ] && mysql -u root -p"${DB_ROOT_PASSWORD}" -e "SELECT 1" >/dev/null 2>&1; then
+    ok "MySQL root 密码认证已就绪"
+    return 0
+  fi
+
+  info "配置 MySQL root 认证方式..."
+  if [ -z "${DB_ROOT_PASSWORD}" ]; then
+    read -rsp "  请输入 MySQL root 密码: " DB_ROOT_PASSWORD; echo ""
+    [ -z "$DB_ROOT_PASSWORD" ] && { warn "未输入密码, 跳过 root 认证配置"; return 1; }
+  fi
+  mysql -u root -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY '${DB_ROOT_PASSWORD}'; FLUSH PRIVILEGES;" 2>/dev/null || true
+
+  if mysql -u root -p"${DB_ROOT_PASSWORD}" -e "SELECT 1" >/dev/null 2>&1; then
+    ok "MySQL root 认证已配置 (密码认证)"
+  else
+    warn "MySQL root 认证配置失败, 请手动设置"
+  fi
+}
+
+configure_remote_mysql() {
+  echo ""
+  read -rp "  MySQL 主机 [${DB_HOST}]: " input
+  [ -n "$input" ] && DB_HOST="$input"
+  read -rp "  MySQL 端口 [${DB_PORT}]: " input
+  [ -n "$input" ] && DB_PORT="$input"
+  read -rp "  MySQL Root 用户 [root]: " db_root_user
+  db_root_user="${db_root_user:-root}"
+  read -rsp "  MySQL Root 密码: " db_root_pass
+  echo ""
+
+  if mysql -h "$DB_HOST" -P "$DB_PORT" -u "$db_root_user" -p"$db_root_pass" -e "SELECT 1" >/dev/null 2>&1; then
+    ok "远程 MySQL 连接成功"
+    COMP_LIST+=("MySQL:✓远程连接")
+  else
+    err "远程 MySQL 连接失败, 请检查配置"
+    COMP_LIST+=("MySQL:✗远程连接失败")
+    COMP_FAILED=$((COMP_FAILED + 1))
+  fi
+}
+
+create_database() {
+  local root_user="${1:-root}"
+  local root_pass="${2:-}"
+
+  info "创建数据库和用户..."
+  local mysql_cmd="mysql -u $root_user"
+  [ -n "$root_pass" ] && mysql_cmd="$mysql_cmd -p$root_pass"
+
+  $mysql_cmd -e "
+    CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE USER IF NOT EXISTS '${DB_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD}';
+    CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
+    GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'%';
+    GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
+    FLUSH PRIVILEGES;
+  " 2>/dev/null && ok "数据库 ${DB_NAME} 和用户 ${DB_USER} 创建成功" || \
+  warn "数据库创建失败, 请手动执行 SQL 脚本"
+}
+
+# ════════════════════════════════════════════════════════════
+# Redis
+# ════════════════════════════════════════════════════════════
+choose_database_execution_mode() {
+  echo ""
+  echo -e "${BOLD}数据库迁移模式:${NC}"
+  echo "    1) 自动执行数据库迁移 (仅限本机 MySQL)"
+  echo "    2) 手动执行数据库迁移 (远程 MySQL 或手动审查)"
+  echo ""
+  read -rp "请选择 [1/2, 默认 2]: " db_exec_choice
+  case "${db_exec_choice}" in
+    1)
+      if [ "${DB_HOST}" != "127.0.0.1" ] && [ "${DB_HOST}" != "localhost" ]; then
+        warn "当前数据库主机为 ${DB_HOST}，自动模式仅支持本机 MySQL，已切换为手动模式。"
+        DB_EXEC_MODE="manual"
+        DB_MANUAL_REQUIRED=1
+      else
+        DB_EXEC_MODE="auto"
+      fi
+      ;;
+    *|"")
+      DB_EXEC_MODE="manual"
+      DB_MANUAL_REQUIRED=1
+      ;;
+  esac
+}
+
+run_database_patch() {
+  local patch_script="${INSTALL_DIR}/db/patchDatabase.sh"
+
+  if [ ! -f "$patch_script" ]; then
+    err "数据库迁移脚本未找到: ${patch_script}"
+    exit 1
+  fi
+
+  chmod +x "$patch_script" 2>/dev/null || true
+
+  if [ "$DB_EXEC_MODE" = "auto" ]; then
+    DB_HOST="127.0.0.1"
+    DB_PORT="3306"
+    sed -i "s/^AUTOWIN_DB_HOST=.*/AUTOWIN_DB_HOST=${DB_HOST}/" "${INSTALL_DIR}/config/env" 2>/dev/null || true
+    sed -i "s/^AUTOWIN_DB_PORT=.*/AUTOWIN_DB_PORT=${DB_PORT}/" "${INSTALL_DIR}/config/env" 2>/dev/null || true
+    info "正在自动执行数据库迁移..."
+    (
+      export AUTOWIN_DB_HOST=127.0.0.1
+      export AUTOWIN_DB_PORT=3306
+      export AUTOWIN_DB_NAME="${DB_NAME}"
+      export AUTOWIN_DB_USER="${DB_USER}"
+      export AUTOWIN_DB_PASSWORD="${DB_PASSWORD}"
+      export AUTOWIN_DB_ROOT_USER="${DB_ROOT_USER:-root}"
+      export AUTOWIN_DB_ROOT_PASSWORD="${DB_ROOT_PASSWORD}"
+      cd "${INSTALL_DIR}" && bash "${patch_script}" --auto
+    )
+    ok "数据库迁移完成"
+    return 0
+  fi
+
+  warn "已选择手动数据库迁移，安装程序不会自动执行 SQL。"
+  DB_MANUAL_REQUIRED=1
+}
+
+print_manual_database_notice() {
+  local patch_script="${INSTALL_DIR}/db/patchDatabase.sh"
+  echo ""
+  echo -e "${YELLOW}${BOLD}数据库迁移未自动执行，请手动完成以下操作:${NC}"
+  echo "    脚本路径: ${patch_script}"
+  echo "    执行命令: bash ${patch_script}"
+  echo "    脚本将提示输入数据库主机、端口、管理员用户和密码"
+  echo "    迁移完成后启动服务: systemctl start ${SERVICE_NAME}"
+  echo ""
+}
+
+check_redis() {
+  info "检测 Redis 服务 (${REDIS_HOST}:${REDIS_PORT})..."
+  if command -v redis-cli >/dev/null 2>&1 && redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping >/dev/null 2>&1; then
+    ok "Redis 服务连接正常"
+    COMP_LIST+=("Redis:✓已连接")
+    COMP_SKIPPED=$((COMP_SKIPPED + 1))
+    return 0
+  fi
+
+  warn "Redis 服务不可用 (${REDIS_HOST}:${REDIS_PORT})"
+  echo ""
+  echo -e "  ${BOLD}请选择:${NC}"
+  echo "    1) 自动安装 Redis (本机)"
+  echo "    2) 使用远程 Redis (手动配置)"
+  echo "    3) 跳过 (稍后手动配置)"
+  echo ""
+  read -rp "请选择 [1/2/3, 默认1]: " redis_choice
+  case "${redis_choice}" in
+    2)
+      read -rp "  Redis 主机 [${REDIS_HOST}]: " input; [ -n "$input" ] && REDIS_HOST="$input"
+      read -rp "  Redis 端口 [${REDIS_PORT}]: " input; [ -n "$input" ] && REDIS_PORT="$input"
+      COMP_LIST+=("Redis:✓远程配置")
+      ;;
+    3) warn "跳过 Redis 配置"; COMP_LIST+=("Redis:⚠跳过") ;;
+    *|"") install_redis ;;
+  esac
+}
+
+install_redis() {
+  info "安装 Redis..."
+
+  if [ "$OFFLINE_MODE" = "1" ] && [ -n "$OFFLINE_PKG_DIR" ]; then
+    local redis_deb=$(ls ${OFFLINE_PKG_DIR}/packages/redis-server_*_amd64.deb 2>/dev/null | head -1)
+    local redis_tgz=$(ls ${OFFLINE_PKG_DIR}/packages/redis-*.tar.gz 2>/dev/null | head -1)
+
+    if [ -n "$redis_deb" ]; then
+      info "从离线 deb 包安装 Redis..."
+      apt-get install -y -qq libjemalloc2 libsystemd0 2>/dev/null || true
+      dpkg --force-depends -i "$redis_deb" 2>/dev/null || apt-get install -f -y -qq 2>/dev/null
+      if command -v redis-server >/dev/null 2>&1; then
+        ok "Redis 安装成功 (离线 deb 包)"
+        COMP_LIST+=("Redis:✓离线deb包")
+        COMP_INSTALLED=$((COMP_INSTALLED + 1))
+        return 0
+      fi
+      warn "离线 deb 包安装失败, 尝试源码编译..."
+    fi
+
+    if [ -n "$redis_tgz" ]; then
+      info "从离线源码包编译安装 Redis 到 ${ENV_HOME}/redis/..."
+      pkg_install make gcc libc6-dev 2>/dev/null || true
+      cd /tmp && tar -xzf "$redis_tgz"
+      local redis_dir=$(find /tmp -maxdepth 1 -name "redis-*" -type d | head -1)
+      cd "$redis_dir" && make -j$(nproc) 2>/dev/null && make install PREFIX="${ENV_HOME}/redis" 2>/dev/null
+
+      mkdir -p "${ENV_HOME}/redis/etc" "${ENV_HOME}/redis/data"
+
+      cat > /etc/systemd/system/redis.service << 'RSEOF'
+[Unit]
+Description=Redis Server
+After=network.target
+
+[Service]
+Type=forking
+ExecStart=${ENV_HOME}/redis/bin/redis-server ${ENV_HOME}/redis/etc/redis.conf
+ExecStop=${ENV_HOME}/redis/bin/redis-cli shutdown
+Restart=on-failure
+User=root
+
+[Install]
+WantedBy=multi-user.target
+RSEOF
+
+      if [ ! -f "${ENV_HOME}/redis/etc/redis.conf" ]; then
+        cat > "${ENV_HOME}/redis/etc/redis.conf" << 'RCEOF'
+bind 127.0.0.1
+port 6379
+daemonize yes
+loglevel notice
+dir ${ENV_HOME}/redis/data
+pidfile ${ENV_HOME}/redis/data/redis.pid
+RCEOF
+      fi
+
+      ln -sf ${ENV_HOME}/redis/bin/redis-server /usr/local/bin/redis-server 2>/dev/null || true
+      ln -sf ${ENV_HOME}/redis/bin/redis-cli /usr/local/bin/redis-cli 2>/dev/null || true
+
+      systemctl daemon-reload 2>/dev/null
+      systemctl enable redis 2>/dev/null || true
+      systemctl start redis 2>/dev/null || true
+      rm -rf /tmp/redis-* 2>/dev/null
+
+      if command -v redis-server >/dev/null 2>&1; then
+        ok "Redis 安装成功 (离线源码编译)"
+        COMP_LIST+=("Redis:✓离线源码编译")
+        COMP_INSTALLED=$((COMP_INSTALLED + 1))
+        return 0
+      fi
+      warn "离线源码包 Redis 安装失败, 尝试在线安装..."
+    fi
+  fi
+
+  setup_chinese_mirror
+  if is_debian; then
+    apt-get update -qq && apt-get install -y -qq redis-server
+    sed -i 's/^bind .*/bind 127.0.0.1/' /etc/redis/redis.conf 2>/dev/null || true
+    systemctl enable redis-server 2>/dev/null || true
+    systemctl start redis-server 2>/dev/null || true
+  elif is_rhel; then
+    yum install -y -q redis
+    sed -i 's/^bind .*/bind 127.0.0.1/' /etc/redis.conf 2>/dev/null || true
+    systemctl enable redis 2>/dev/null || true
+    systemctl start redis 2>/dev/null || true
+  fi
+
+  sleep 2
+  if redis-cli ping >/dev/null 2>&1; then
+    ok "Redis 安装并启动成功"
+    COMP_LIST+=("Redis:✓在线安装")
+    COMP_INSTALLED=$((COMP_INSTALLED + 1))
+  else
+    warn "Redis 安装后未能启动, 请手动检查"
+    COMP_LIST+=("Redis:⚠启动异常")
+  fi
+}
+
+# ════════════════════════════════════════════════════════════
+# RabbitMQ
+# ════════════════════════════════════════════════════════════
+check_rabbitmq() {
+  info "检测 RabbitMQ 服务 (${RABBITMQ_HOST}:${RABBITMQ_PORT})..."
+  if command -v rabbitmqctl >/dev/null 2>&1 && rabbitmqctl status >/dev/null 2>&1; then
+    ok "RabbitMQ 服务连接正常"
+    COMP_LIST+=("RabbitMQ:✓已连接")
+    COMP_SKIPPED=$((COMP_SKIPPED + 1))
+    return 0
+  fi
+
+  warn "RabbitMQ 服务不可用 (可选组件)"
+  echo ""
+  echo -e "  ${BOLD}请选择:${NC}"
+  echo "    1) 自动安装 RabbitMQ (本机)"
+  echo "    2) 使用远程 RabbitMQ"
+  echo "    3) 跳过 (RabbitMQ 为可选, 不影响核心功能)"
+  echo ""
+  read -rp "请选择 [1/2/3, 默认3]: " rmq_choice
+  case "${rmq_choice}" in
+    1) install_rabbitmq ;;
+    2)
+      read -rp "  RabbitMQ 主机 [${RABBITMQ_HOST}]: " input; [ -n "$input" ] && RABBITMQ_HOST="$input"
+      read -rp "  RabbitMQ 端口 [${RABBITMQ_PORT}]: " input; [ -n "$input" ] && RABBITMQ_PORT="$input"
+      COMP_LIST+=("RabbitMQ:✓远程配置")
+      ;;
+    *) info "跳过 RabbitMQ (可选组件)"; COMP_LIST+=("RabbitMQ:⚠跳过") ;;
+  esac
+}
+
+install_rabbitmq() {
+  info "安装 RabbitMQ..."
+
+  if [ "$OFFLINE_MODE" = "1" ] && [ -n "$OFFLINE_PKG_DIR" ]; then
+    local erlang_deb=$(ls ${OFFLINE_PKG_DIR}/packages/erlang_*.deb 2>/dev/null | head -1)
+    local erlang_tgz=$(ls ${OFFLINE_PKG_DIR}/packages/otp_src_*.tar.gz 2>/dev/null | head -1)
+    local rmq_deb=$(ls ${OFFLINE_PKG_DIR}/packages/rabbitmq-server_*.deb 2>/dev/null | head -1)
+
+    if [ -n "$erlang_deb" ] && [ -n "$rmq_deb" ]; then
+      info "从离线 deb 包安装 Erlang + RabbitMQ..."
+      dpkg -i "$erlang_deb" 2>/dev/null || apt-get install -f -y -qq 2>/dev/null
+      dpkg -i "$rmq_deb" 2>/dev/null || apt-get install -f -y -qq 2>/dev/null
+      systemctl enable rabbitmq-server 2>/dev/null || true
+      systemctl start rabbitmq-server 2>/dev/null || true
+      if command -v rabbitmqctl >/dev/null 2>&1; then
+        ok "RabbitMQ 安装成功 (离线 deb 包)"
+        COMP_LIST+=("RabbitMQ:✓离线deb包")
+        COMP_INSTALLED=$((COMP_INSTALLED + 1))
+        return 0
+      fi
+      warn "离线 deb 包安装失败, 尝试源码编译 Erlang..."
+    fi
+
+    if [ -n "$erlang_tgz" ]; then
+      info "从离线源码包编译安装 Erlang 到 ${ENV_HOME}/erlang/..."
+      pkg_install make gcc g++ libncurses5-dev libssl-dev autoconf m4 2>/dev/null || true
+
+      cd /tmp && tar -xzf "$erlang_tgz"
+      local erl_dir=$(find /tmp -maxdepth 1 -name "otp_src_*" -type d | head -1)
+      cd "$erl_dir"
+
+      info "配置 Erlang (禁用 GUI 组件以加速编译)..."
+      ./configure --prefix="${ENV_HOME}/erlang" --without-wx --without-odbc --without-javac 2>/dev/null
+
+      info "编译 Erlang (可能需要10-20分钟)..."
+      make -j$(nproc) 2>/dev/null && make install 2>/dev/null
+
+      ln -sf ${ENV_HOME}/erlang/bin/erl /usr/local/bin/erl 2>/dev/null || true
+      ln -sf ${ENV_HOME}/erlang/bin/erlc /usr/local/bin/erlc 2>/dev/null || true
+      echo "ERLANG_HOME=${ENV_HOME}/erlang" > /etc/profile.d/autowin-erlang.sh
+      echo 'export PATH=$ERLANG_HOME/bin:$PATH' >> /etc/profile.d/autowin-erlang.sh
+      export ERLANG_HOME="${ENV_HOME}/erlang"
+      export PATH=$ERLANG_HOME/bin:$PATH
+      rm -rf /tmp/otp_src_* 2>/dev/null
+
+      if command -v erl >/dev/null 2>&1; then
+        ok "Erlang 编译安装成功: $(${ENV_HOME}/erlang/bin/erl -version 2>&1 | head -1)"
+        if [ -n "$rmq_deb" ]; then
+          info "安装 RabbitMQ..."
+          dpkg -i "$rmq_deb" 2>/dev/null || apt-get install -f -y -qq 2>/dev/null
+          systemctl enable rabbitmq-server 2>/dev/null || true
+          systemctl start rabbitmq-server 2>/dev/null || true
+          if command -v rabbitmqctl >/dev/null 2>&1; then
+            ok "RabbitMQ 安装成功 (Erlang 源码 + RabbitMQ deb)"
+            COMP_LIST+=("RabbitMQ:✓离线源码编译")
+            COMP_INSTALLED=$((COMP_INSTALLED + 1))
+            return 0
+          fi
+        fi
+      fi
+      warn "离线源码包 Erlang/RabbitMQ 安装失败, 尝试在线安装..."
+    fi
+    warn "离线包 RabbitMQ 不完整, 尝试在线安装..."
+  fi
+
+  setup_chinese_mirror
+  if is_debian; then
+    apt-get update -qq && apt-get install -y -qq rabbitmq-server
+    systemctl enable rabbitmq-server 2>/dev/null || true
+    systemctl start rabbitmq-server 2>/dev/null || true
+  elif is_rhel; then
+    yum install -y -q rabbitmq-server
+    systemctl enable rabbitmq-server 2>/dev/null || true
+    systemctl start rabbitmq-server 2>/dev/null || true
+  fi
+
+  sleep 3
+  if command -v rabbitmqctl >/dev/null 2>&1 && rabbitmqctl status >/dev/null 2>&1; then
+    ok "RabbitMQ 安装并启动成功"
+    COMP_LIST+=("RabbitMQ:✓在线安装")
+    COMP_INSTALLED=$((COMP_INSTALLED + 1))
+  else
+    warn "RabbitMQ 安装后未能启动 (不影响核心功能)"
+    COMP_LIST+=("RabbitMQ:⚠启动异常")
+  fi
+}
+
+# ════════════════════════════════════════════════════════════
+# MinIO
+# ════════════════════════════════════════════════════════════
+check_minio() {
+  info "检测 MinIO 服务..."
+  if curl -sf "${MINIO_ENDPOINT}/minio/health/live" >/dev/null 2>&1; then
+    ok "MinIO 服务连接正常"
+    COMP_LIST+=("MinIO:✓已连接")
+    COMP_SKIPPED=$((COMP_SKIPPED + 1))
+    return 0
+  fi
+
+  warn "MinIO 服务不可用 (可选组件)"
+  echo ""
+  echo -e "  ${BOLD}请选择:${NC}"
+  echo "    1) 下载安装 MinIO (本机)"
+  echo "    2) 使用远程 MinIO"
+  echo "    3) 跳过 (MinIO 为可选, 不影响核心功能)"
+  echo ""
+  read -rp "请选择 [1/2/3, 默认3]: " minio_choice
+  case "${minio_choice}" in
+    1) install_minio ;;
+    2)
+      read -rp "  MinIO Endpoint [${MINIO_ENDPOINT}]: " input; [ -n "$input" ] && MINIO_ENDPOINT="$input"
+      read -rp "  MinIO Access Key [${MINIO_ACCESS_KEY}]: " input; [ -n "$input" ] && MINIO_ACCESS_KEY="$input"
+      read -rsp "  MinIO Secret Key: " input; echo ""; [ -n "$input" ] && MINIO_SECRET_KEY="$input"
+      COMP_LIST+=("MinIO:✓远程配置")
+      ;;
+    *) info "跳过 MinIO (可选组件)"; COMP_LIST+=("MinIO:⚠跳过") ;;
+  esac
+}
+
+install_minio() {
+  info "安装 MinIO..."
+
+  if [ "$OFFLINE_MODE" = "1" ] && [ -n "$OFFLINE_PKG_DIR" ]; then
+    local minio_bin="${OFFLINE_PKG_DIR}/packages/minio"
+    if [ -f "$minio_bin" ]; then
+      info "从离线包安装 MinIO 到 ${ENV_HOME}/minio/..."
+      mkdir -p "${ENV_HOME}/minio/bin" "${ENV_HOME}/minio/data"
+      cp -f "$minio_bin" "${ENV_HOME}/minio/bin/minio"
+      chmod +x "${ENV_HOME}/minio/bin/minio"
+
+      ln -sf ${ENV_HOME}/minio/bin/minio /usr/local/bin/minio 2>/dev/null || true
+
+      useradd -r -s /sbin/nologin minio-user 2>/dev/null || true
+      chown minio-user:minio-user "${ENV_HOME}/minio/data"
+
+      if [ ! -f /etc/systemd/system/minio.service ]; then
+        cat > /etc/systemd/system/minio.service << EOF
+[Unit]
+Description=MinIO Object Storage
+After=network.target
+
+[Service]
+Type=simple
+User=minio-user
+Group=minio-user
+Environment="MINIO_ROOT_USER=${MINIO_ACCESS_KEY:-minioadmin}"
+Environment="MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY:-minioadmin}"
+ExecStart=${ENV_HOME}/minio/bin/minio server ${ENV_HOME}/minio/data --console-address ":9001"
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        systemctl daemon-reload
+      fi
+
+      systemctl enable minio 2>/dev/null || true
+      systemctl start minio 2>/dev/null || true
+
+      sleep 3
+      if curl -sf "http://127.0.0.1:9000/minio/health/live" >/dev/null 2>&1; then
+        ok "MinIO 安装成功 (离线包, 控制台: http://127.0.0.1:9001)"
+      else
+        ok "MinIO 安装成功 (离线包, 服务启动中...)"
+      fi
+      COMP_LIST+=("MinIO:✓离线包安装")
+      COMP_INSTALLED=$((COMP_INSTALLED + 1))
+      return 0
+    fi
+    warn "离线包 MinIO 不存在, 尝试在线下载..."
+  fi
+
+  info "下载 MinIO..."
+  local arch="amd64"
+  [ "$(uname -m)" = "aarch64" ] && arch="arm64"
+
+  mkdir -p "${ENV_HOME}/minio/bin" "${ENV_HOME}/minio/data"
+  curl -sfL "https://dl.min.io/server/minio/release/linux-${arch}/minio" \
+    --connect-timeout 60 -o "${ENV_HOME}/minio/bin/minio" || \
+  curl -sfL "https://mirrors.cloud.tencent.com/minio/server/minio/release/linux-${arch}/minio" \
+    --connect-timeout 30 -o "${ENV_HOME}/minio/bin/minio"
+  chmod +x "${ENV_HOME}/minio/bin/minio"
+
+  ln -sf ${ENV_HOME}/minio/bin/minio /usr/local/bin/minio 2>/dev/null || true
+
+  useradd -r -s /sbin/nologin minio-user 2>/dev/null || true
+  chown minio-user:minio-user "${ENV_HOME}/minio/data"
+
+  if [ ! -f /etc/systemd/system/minio.service ]; then
+    cat > /etc/systemd/system/minio.service << EOF
+[Unit]
+Description=MinIO Object Storage
+After=network.target
+
+[Service]
+Type=simple
+User=minio-user
+Group=minio-user
+Environment="MINIO_ROOT_USER=${MINIO_ACCESS_KEY:-minioadmin}"
+Environment="MINIO_ROOT_PASSWORD=${MINIO_SECRET_KEY:-minioadmin}"
+ExecStart=${ENV_HOME}/minio/bin/minio server ${ENV_HOME}/minio/data --console-address ":9001"
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+    systemctl daemon-reload
+  fi
+
+  systemctl enable minio 2>/dev/null || true
+  systemctl start minio 2>/dev/null || true
+
+  sleep 3
+  if curl -sf "http://127.0.0.1:9000/minio/health/live" >/dev/null 2>&1; then
+    ok "MinIO 安装并启动成功 (控制台: http://127.0.0.1:9001)"
+    COMP_LIST+=("MinIO:✓在线下载")
+    COMP_INSTALLED=$((COMP_INSTALLED + 1))
+  else
+    warn "MinIO 安装后未能启动 (不影响核心功能)"
+    COMP_LIST+=("MinIO:⚠启动异常")
+  fi
+}
+
+# ════════════════════════════════════════════════════════════
+# 主流程
+# ════════════════════════════════════════════════════════════
+
+echo -e "${CYAN}"
+echo "╔══════════════════════════════════════════════════════════╗"
+echo "║     AutoWin Studio Server v${VERSION} 安装向导               ║"
+echo "╚══════════════════════════════════════════════════════════╝"
+echo -e "${NC}"
+
+detect_os
+info "操作系统: ${OS_ID} ${OS_VERSION} ($(uname -m))"
+
+if detect_existing_install; then
+  header "检测到已有安装 (升级模式)"
+  echo "  安装目录: ${OLD_INSTALL_DIR:-/opt/${SERVICE_NAME}}"
+  echo "  数据目录: ${DATA_DIR}"
+  echo ""
+  echo -e "  ${GREEN}升级说明:${NC}"
+  echo "  • 配置文件和数据将自动保留"
+  echo "  • 服务将短暂中断 (~10秒)"
+  echo ""
 fi
 
 echo -e "${BOLD}本安装脚本将执行以下操作:${NC}"
-echo "  1. 检测运行环境（Node.js、npm、systemd 等）"
-echo "  2. 创建系统用户和目录"
-echo "  3. 同步发布文件到安装目录"
-echo "  4. 安装 Node 运行依赖"
-echo "  5. 配置 systemd 服务"
-echo "  6. （可选）配置 Nginx 反向代理"
-echo "  7. 启动服务并验证"
+echo "  Step 1/8 - 基础环境检测     → JDK 17 / 系统资源 / systemd"
+echo "  Step 2/8 - 中间件环境检测    → MySQL / Redis / RabbitMQ / MinIO"
+echo "                                → 缺失时提供自动安装选项"
+echo "  Step 3/8 - 安装配置          → 交互式输入 (回车使用默认值)"
+echo "  Step 4/8 - 创建用户与目录    → 运行用户 / 安装目录 / 数据目录"
+echo "  Step 5/8 - 同步文件          → JAR / 配置 / DB / 脚本"
+echo "  Step 6/8 - 数据库迁移       → 自动执行 / 手动执行"
+echo "  Step 7/8 - 配置服务          → systemd / Nginx (可选)"
+echo "  Step 8/8 - 启动服务 & 验证   → 健康检查 / 接口测试"
 echo ""
 
-echo -e "${CYAN}> 请输入 Y 继续，或 N 取消${NC}"
+if [ "$OFFLINE_MODE" = "1" ]; then
+  if [ -n "$OFFLINE_PKG_DIR" ] && [ -d "$OFFLINE_PKG_DIR" ]; then
+    ok "离线模式已启用, 环境包: ${OFFLINE_PKG_DIR}"
+    ls "${OFFLINE_PKG_DIR}/packages/" 2>/dev/null | sed 's/^/  • /' | head -10
+  else
+    warn "离线模式已启用但未找到环境包目录, 将尝试在线安装"
+    info "提示: 可先执行 env-install.sh 安装基础环境, 再执行本脚本"
+  fi
+fi
 
-read -rp "是否继续${UPGRADE_MODE:+升级}安装? [Y/n]: " confirm
+echo ""
+read -rp "是否继续安装? [Y/n]: " confirm
 case "${confirm}" in
-  n|no|N|NO|N|NO) 
-    err "用户取消安装" 
-    exit 1 
-    ;;
-  *) 
-    ok "开始${UPGRADE_MODE:+升级}安装..." 
-    ;;
+  n|no|N|NO) err "用户取消安装"; exit 1 ;;
+  *) ok "开始安装..." ;;
 esac
 
-header "Step 1/6 - 基础环境检测"
+setup_chinese_mirror
+
+# ════════════════════════════════════════════════════════════
+# Step 1/8 - 基础环境检测
+# ════════════════════════════════════════════════════════════
+header "Step 1/8 - 基础环境检测"
 
 FAIL_COUNT=0
 
-if [ ! -f "${PACKAGE_ROOT}/package.json" ] || [ ! -f "${PACKAGE_ROOT}/src/server/server.js" ]; then
+if [ ! -f "${PACKAGE_ROOT}/lib/app.jar" ]; then
   err "当前目录不是有效的 AutoWin Studio 服务端发布包"
-  echo "[HINT] 请先执行: tar -xzf autowin-studio-server-*.tar.gz && cd autowin-studio-server-*"
+  err "请先执行: tar -xzf autowin-server-*.tar.gz && cd autowin-server-*"
   exit 1
 fi
 ok "发布包校验通过: ${PACKAGE_ROOT}"
@@ -354,289 +1056,102 @@ ok "发布包校验通过: ${PACKAGE_ROOT}"
 echo ""
 echo -e "${BOLD}检测必需组件...${NC}"
 
-# ====== Node.js 版本检测与多版本管理 ======
-# 注意：项目使用 Express 4.x，支持 Node.js >= 14
-# 但推荐使用 >= 18 以获得更好的性能和安全更新
-MIN_NODE_VERSION="18"
-NODE_VER=""
-NPM_VER=""
-NODE_UPGRADED=0
-USE_NVM=0
-NVM_NODE_PATH=""
+check_jdk || FAIL_COUNT=$((FAIL_COUNT + 1))
 
-check_and_upgrade_nodejs() {
-  if ! command -v node >/dev/null 2>&1; then
-    warn "Node.js 未安装，将尝试自动安装..."
-    install_nodejs_smart
-    return
-  fi
-  
-  NODE_VER=$(node --version 2>/dev/null | sed 's/^v//')
-  NPM_VER=$(npm --version 2>/dev/null)
-  
-  echo "[DEBUG] 当前 Node.js 版本: v${NODE_VER}"
-  echo "[DEBUG] 最低要求版本: v${MIN_NODE_VERSION}.x"
-  
-  # 版本比较
-  NEED_UPGRADE=0
-  NODE_MAJOR=$(echo "$NODE_VER" | cut -d'.' -f1)
-  
-  if [ "$NODE_MAJOR" -lt "$MIN_NODE_VERSION" ]; then
-    NEED_UPGRADE=1
-  fi
-  
-  if [ "$NEED_UPGRADE" = "1" ]; then
-    echo ""
-    warn "⚠️ Node.js 版本过低: v${NODE_VER} (需要 >= v${MIN_NODE_VERSION}.x)"
-    echo ""
-    echo -e "  ${BOLD}升级选项:${NC}"
-    echo "    1) 使用 nvm 安装 (推荐 ⭐) ← 不影响其他服务"
-    echo "    2) 直接升级系统 Node.js (可能影响其他服务)"
-    echo "    3) 跳过升级 (可能导致启动失败)"
-    echo ""
-    
-    read -rp "请选择升级方式 [1/2/3，默认1]: " upgrade_choice
-    
-    case "${upgrade_choice}" in
-      2|2)
-        info "选择直接升级系统 Node.js..."
-        install_nodejs_system
-        ;;
-      3|3|n|no|N|NO)
-        warn "跳过 Node.js 升级，服务可能无法启动！"
-        FAIL_COUNT=$((FAIL_COUNT + 1))
-        ;;
-      *|1|"")
-        info "选择使用 nvm (Node Version Manager)..."
-        install_nodejs_nvm
-        ;;
-    esac
-  else
-    ok "Node.js v${NODE_VER} ✓ (满足要求)"
-    
-    # 检查是否通过 nvm 管理
-    if [[ "$(which node)" == *".nvm"* ]]; then
-      USE_NVM=1
-      NVM_NODE_PATH="$(which node)"
-      echo "[DEBUG] 检测到 Node.js 通过 nvm 管理: ${NVM_NODE_PATH}"
-    fi
-  fi
-}
-
-# ====== 方案1: 使用 nvm 安装（推荐，不影响其他服务）=====
-install_nodejs_nvm() {
-  local NVM_DIR_LOCAL="$HOME/.nvm"
-  
-  # 检查 nvm 是否已安装
-  if [ -f "${NVM_DIR_LOCAL}/nvm.sh" ]; then
-    ok "nvm 已安装"
-  else
-    info "正在安装 nvm (Node Version Manager)..."
-    
-    # 安装 nvm
-    if curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh 2>/dev/null | bash >/dev/null 2>&1; then
-      ok "nvm 安装成功"
-    else
-      err "nvm 安装失败，尝试其他方法..."
-      install_nodejs_system
-      return
-    fi
-  fi
-  
-  # 加载 nvm
-  export NVM_DIR="${NVM_DIR_LOCAL}"
-  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-  
-  # 安装 Node.js 20
-  info "使用 nvm 安装 Node.js ${MIN_NODE_VERSION}.x ..."
-  
-  if nvm install "${MIN_NODE_VERSION}" 2>/dev/null; then
-    nvm use "${MIN_NODE_VERSION}" >/dev/null 2>&1
-    
-    NODE_VER=$(node --version 2>/dev/null | sed 's/^v//')
-    NPM_VER=$(npm --version 2>/dev/null)
-    NVM_NODE_PATH="$(which node)"
-    
-    USE_NVM=1
-    NODE_UPGRADED=1
-    
-    ok "✓ Node.js 通过 nvm 安装成功: v${NODE_VER}"
-    echo "[DEBUG] nvm Node.js 路径: ${NVM_NODE_PATH}"
-  else
-    err "nvm 安装 Node.js 失败"
-    FAIL_COUNT=$((FAIL_COUNT + 1))
-  fi
-}
-
-# ====== 方案2: 系统级安装（可能影响其他服务）=====
-install_nodejs_system() {
-  warn "⚠️ 此方式会升级系统的 Node.js，可能影响其他服务！"
-  
-  local OS_ID=$(cat /etc/os-release 2>/dev/null | grep '^ID=' | head -1 | cut -d'=' -f2 | tr -d '"' | tr -d '[:space:]' || echo "unknown")
-  
-  case "${OS_ID}" in
-    ubuntu|debian)
-      install_nodejs_debian
-      ;;
-    centos|rhel|rocky|alma)
-      install_nodejs_rhel
-      ;;
-    *)
-      install_nodejs_binary
-      ;;
-  esac
-}
-
-install_nodejs_debian() {
-  info "使用 apt 安装 Node.js ${MIN_NODE_VERSION}.x ..."
-  
-  # 移除旧版
-  if command -v node >/dev/null 2>&1; then
-    OLD_MAJOR=$(node --version 2>/dev/null | sed 's/^v//' | cut -d'.' -f1)
-    if [ "$OLD_MAJOR" -lt "$MIN_NODE_VERSION" ]; then
-      info "移除旧版 Node.js..."
-      apt-get remove -y nodejs npm 2>/dev/null || true
-      dpkg --configure -a 2>/dev/null || true
-    fi
-  fi
-  
-  # 添加 NodeSource
-  if curl -fsSL https://deb.nodesource.com/setup_${MIN_NODE_VERSION}.x 2>/dev/null | bash - 2>/dev/null; then
-    if apt-get install -y nodejs 2>&1 | tail -3; then
-      NODE_VER=$(node --version 2>/dev/null | sed 's/^v//')
-      NODE_UPGRADED=1
-      ok "✓ Node.js 升级成功: v${NODE_VER}"
-    else
-      err "apt 安装失败，尝试二进制包..."
-      install_nodejs_binary
-    fi
-  else
-    err "NodeSource 仓库添加失败，尝试二进制包..."
-    install_nodejs_binary
-  fi
-}
-
-install_nodejs_rhel() {
-  info "使用 yum 安装 Node.js ${MIN_NODE_VERSION}.x ..."
-  
-  if curl -fsSL https://rpm.nodesource.com/setup_${MIN_NODE_VERSION}.x 2>/dev/null | bash - 2>/dev/null && \
-     yum install -y nodejs 2>/dev/null; then
-    NODE_VER=$(node --version 2>/dev/null | sed 's/^v//')
-    NODE_UPGRADED=1
-    ok "✓ Node.js 升级成功: v${NODE_VER}"
-  else
-    err "yum 安装失败，尝试二进制包..."
-    install_nodejs_binary
-  fi
-}
-
-# ====== 方案3: 二进制包安装（终极备用方案）=====
-install_nodejs_binary() {
-  info "使用预编译二进制包安装 Node.js ${MIN_NODE_VERSION}.x ..."
-  
-  local NODE_BINARY_VERSION="${MIN_NODE_VERSION}.11.0"
-  local ARCH="linux-x64"
-  
-  # 检测架构
-  local UNAME_M=$(uname -m)
-  case "$UNAME_M" in
-    x86_64)  ARCH="linux-x64" ;;
-    aarch64) ARCH="linux-arm64" ;;
-    *)       ARCH="linux-x64" ;;
-  esac
-  
-  local DOWNLOAD_URL="https://nodejs.org/dist/v${NODE_BINARY_VERSION}/node-v${NODE_BINARY_VERSION}-${ARCH}.tar.xz"
-  local INSTALL_DIR="/usr/local/node-v${NODE_BINARY_VERSION}-${ARCH}"
-  
-  echo "[DEBUG] 下载地址: ${DOWNLOAD_URL}"
-  echo "[DEBUG] 安装目录: ${INSTALL_DIR}"
-  
-  # 下载并解压
-  cd /tmp
-  
-  if curl -fsSL "$DOWNLOAD_URL" -o "node.tar.xz" 2>/dev/null; then
-    rm -rf "$INSTALL_DIR" 2>/dev/null || true
-    mkdir -p /usr/local
-    tar -xJf "node.tar.xz" -C /usr/local/
-    
-    # 创建符号链接
-    ln -sf "${INSTALL_DIR}/bin/node" /usr/local/bin/node 2>/dev/null || true
-    ln -sf "${INSTALL_DIR}/bin/npm" /usr/local/bin/npm 2>/dev/null || true
-    ln -sf "${INSTALL_DIR}/bin/npx" /usr/local/bin/npx 2>/dev/null || true
-    
-    # 清理
-    rm -f /tmp/node.tar.xz
-    
-    NODE_VER=$(node --version 2>/dev/null | sed 's/^v//')
-    NPM_VER=$(npm --version 2>/dev/null)
-    NODE_UPGRADED=1
-    
-    ok "✓ Node.js 二进制安装成功: v${NODE_VER}"
-  else
-    err "二进制包下载失败"
-    err "请手动安装 Node.js >= ${MIN_NODE_VERSION}: https://nodejs.org/en/download"
-    FAIL_COUNT=$((FAIL_COUNT + 1))
-  fi
-}
-
-# ====== 智能安装入口 ======
-install_nodejs_smart() {
-  # 优先尝试 nvm
-  if command -v nvm >/dev/null 2>&1 || [ -f "$HOME/.nvm/nvm.sh" ]; then
-    install_nodejs_nvm
-  else
-    # 回退到系统安装
-    install_nodejs_system
-  fi
-}
-
-# 执行 Node.js 检测和升级
-check_and_upgrade_nodejs
-
-# 检查 npm
-if command -v npm >/dev/null 2>&1; then
-  NPM_VER=${NPM_VER:-$(npm --version 2>/dev/null)}
-  ok "npm ${NPM_VER}"
-else
-  warn "npm 未安装"
-  FAIL_COUNT=$((FAIL_COUNT + 1))
-fi
-
-# 检查 systemctl
 if command -v systemctl >/dev/null 2>&1; then
   ok "systemctl ✓"
 else
-  err "systemctl 未找到（需要 systemd 系统）"
+  err "systemctl 未找到 (需要 systemd 系统)"
   FAIL_COUNT=$((FAIL_COUNT + 1))
+fi
+
+TOTAL_MEM=$(free -m 2>/dev/null | awk '/^Mem:/{print $2}' || echo "0")
+if [ "$TOTAL_MEM" -ge 1024 ]; then
+  ok "系统内存: $((TOTAL_MEM / 1024))GB ✓"
+else
+  warn "系统内存: ${TOTAL_MEM}MB (建议 >= 1GB)"
+fi
+
+AVAIL_DISK=$(df -m . 2>/dev/null | awk 'NR==2{print $4}' || echo "0")
+if [ "$AVAIL_DISK" -ge 500 ]; then
+  ok "磁盘可用空间: ${AVAIL_DISK}MB ✓"
+else
+  warn "磁盘可用空间: ${AVAIL_DISK}MB (建议 >= 500MB)"
 fi
 
 if [ "$FAIL_COUNT" -gt 0 ]; then
   echo ""
-  warn "检测到 ${FAIL_COUNT} 个问题，但将继续尝试安装或自动修复"
-  echo ""
+  warn "检测到 ${FAIL_COUNT} 个问题, 将继续尝试安装"
 fi
 
-header "Step 2/6 - ${UPGRADE_MODE:+升级}配置（${UPGRADE_MODE:+检测到 }${OLD_VERSION:-新安装}）"
+# ════════════════════════════════════════════════════════════
+# Step 2/8 - 中间件环境检测
+# ════════════════════════════════════════════════════════════
+header "Step 2/8 - 中间件环境检测"
 
-echo -e "${BOLD}请输入安装配置（直接回车使用默认值）:${NC}"
+echo -e "${BOLD}检测必需中间件 (MySQL, Redis)...${NC}"
+echo ""
+
+check_mysql
+check_redis
+
+echo ""
+echo -e "${BOLD}检测可选中间件 (RabbitMQ, MinIO)...${NC}"
+echo ""
+
+check_rabbitmq
+check_minio
+
+# ════════════════════════════════════════════════════════════
+# Step 3/8 - 安装配置
+# ════════════════════════════════════════════════════════════
+header "Step 3/8 - 安装配置 (交互式)"
+
+echo -e "${BOLD}请输入安装配置 (直接回车使用默认值):${NC}"
 echo ""
 
 read -rp "  服务名称       [${SERVICE_NAME}]: " input
-if [ -n "$input" ]; then SERVICE_NAME="$input"; fi
+[ -n "$input" ] && SERVICE_NAME="$input"
 
 read -rp "  安装目录       [${INSTALL_DIR}]: " input
-if [ -n "$input" ]; then INSTALL_DIR="$input"; fi
+[ -n "$input" ] && INSTALL_DIR="$input"
 
 read -rp "  数据目录       [${DATA_DIR}]: " input
-if [ -n "$input" ]; then DATA_DIR="$input"; fi
+[ -n "$input" ] && DATA_DIR="$input"
 
 read -rp "  运行用户       [${RUN_USER}]: " input
-if [ -n "$input" ]; then RUN_USER="$input"; fi
+[ -n "$input" ] && RUN_USER="$input"
 
-read -rp "  服务端口       [${SERVICE_PORT}]: " input
-if [ -n "$input" ]; then SERVICE_PORT="$input"; fi
+echo ""
+echo -e "${BOLD}数据库配置:${NC}"
+read -rp "  MySQL 主机     [${DB_HOST}]: " input; [ -n "$input" ] && DB_HOST="$input"
+read -rp "  MySQL 端口     [${DB_PORT}]: " input; [ -n "$input" ] && DB_PORT="$input"
+read -rp "  数据库名       [${DB_NAME}]: " input; [ -n "$input" ] && DB_NAME="$input"
+read -rsp "  MySQL root 密码  [默认: ${DB_ROOT_PASSWORD}]: " input; echo ""
+[ -n "$input" ] && DB_ROOT_PASSWORD="$input"
+read -rp "  MySQL 业务用户   [默认: ${DB_USER}]: " input
+[ -n "$input" ] && DB_USER="$input"
+read -rsp "  MySQL 业务密码   [默认: ${DB_PASSWORD}]: " input; echo ""
+[ -n "$input" ] && DB_PASSWORD="$input"
 
-read -rp "  是否配置Nginx  [y/N]: " input_nginx
+echo ""
+echo -e "${BOLD}Redis 配置:${NC}"
+read -rp "  Redis 主机     [${REDIS_HOST}]: " input; [ -n "$input" ] && REDIS_HOST="$input"
+read -rp "  Redis 端口     [${REDIS_PORT}]: " input; [ -n "$input" ] && REDIS_PORT="$input"
+
+echo ""
+echo -e "${BOLD}可选中间件 (回车使用默认值):${NC}"
+read -rp "  MinIO Access Key  [默认: ${MINIO_ACCESS_KEY}]: " input
+[ -n "$input" ] && MINIO_ACCESS_KEY="$input"
+read -rsp "  MinIO Secret Key  [默认: ${MINIO_SECRET_KEY}]: " input; echo ""
+[ -n "$input" ] && MINIO_SECRET_KEY="$input"
+read -rp "  RabbitMQ 用户      [默认: ${RABBITMQ_USER}]: " input
+[ -n "$input" ] && RABBITMQ_USER="$input"
+read -rsp "  RabbitMQ 密码      [默认: ${RABBITMQ_PASSWORD}]: " input; echo ""
+[ -n "$input" ] && RABBITMQ_PASSWORD="$input"
+
+echo ""
+read -rp "  配置 Nginx 反向代理? [y/N]: " input_nginx
 case "${input_nginx}" in
   y|yes|Y|YES) INSTALL_NGINX=1 ;;
   *) INSTALL_NGINX=0 ;;
@@ -644,353 +1159,273 @@ esac
 
 echo ""
 info "配置摘要:"
-echo "  服务名称: ${SERVICE_NAME}"
-echo "  安装目录: ${INSTALL_DIR}"
-echo "  数据目录: ${DATA_DIR}"
-echo "  运行用户: ${RUN_USER}"
-echo "  服务端口: ${SERVICE_PORT}"
-echo "  配置Nginx: ${INSTALL_NGINX}"
+echo "  服务名称:   ${SERVICE_NAME}"
+echo "  安装目录:   ${INSTALL_DIR}"
+echo "  数据目录:   ${DATA_DIR}"
+echo "  运行用户:   ${RUN_USER}"
+echo ""
+echo -e "${BOLD}密码配置确认:${NC}"
+echo "  MySQL root:    ******"
+echo "  MySQL 业务:    ${DB_USER} / ******"
+echo "  MinIO:         ${MINIO_ACCESS_KEY} / ******"
+echo "  RabbitMQ:      ${RABBITMQ_USER} / ******"
 echo ""
 
-header "Step 3/6 - 创建用户和目录"
+read -rp "确认以上配置? [Y/n]: " confirm
+case "${confirm}" in
+  n|no|N|NO) err "用户取消"; exit 1 ;;
+esac
 
-# 创建用户
+# ════════════════════════════════════════════════════════════
+# Step 4/8 - 创建用户与目录
+# ════════════════════════════════════════════════════════════
+header "Step 4/8 - 创建用户与目录"
+
 if id "$RUN_USER" &>/dev/null; then
   ok "用户 ${RUN_USER} 已存在"
 else
   info "创建系统用户: ${RUN_USER}"
   useradd -r -s /sbin/nologin "$RUN_USER" 2>/dev/null || \
   useradd -r -s /bin/false "$RUN_USER" 2>/dev/null || {
-    warn "无法创建用户 ${RUN_USER}，使用 root"
+    warn "无法创建用户 ${RUN_USER}, 使用 root"
     RUN_USER="root"
   }
-  ok "用户 ${RUN_USER} 已准备就绪"
+  ok "用户 ${RUN_USER} 已创建"
 fi
 
-# 创建目录
-mkdir -p "${INSTALL_DIR}"
-mkdir -p "${DATA_DIR}"
-mkdir -p "${DATA_DIR}/logs"
-mkdir -p "${DATA_DIR}/cache"
-mkdir -p "${DATA_DIR}/whois-cache"
+mkdir -p "${INSTALL_DIR}"/{bin,config,lib,license-keys,deploy,db,db/init,db/update,logs}
+mkdir -p "${DATA_DIR}"/{logs,license,cache}
+chown -R "${RUN_USER}:${RUN_GROUP}" "${DATA_DIR}"
+chown -R "${RUN_USER}:${RUN_GROUP}" "${INSTALL_DIR}/logs"
+ok "目录结构创建完成"
 
-# ====== 升级模式：备份关键数据 ======
-SETTINGS_FILE="${DATA_DIR}/settings.json"
-AUTH_TOKEN_FILE="${DATA_DIR}/auth-token.json"
-SETTINGS_BACKUP="/tmp/autowin-settings-backup-$(date +%s).json"
-AUTH_TOKEN_BACKUP="/tmp/autowin-auth-token-backup-$(date +%s).json"
-HAS_SETTINGS_BACKUP=0
-HAS_TOKEN_BACKUP=0
+# ════════════════════════════════════════════════════════════
+# Step 5/8 - 同步文件
+# ════════════════════════════════════════════════════════════
+header "Step 5/8 - 同步文件"
 
-if [ "$UPGRADE_MODE" = "1" ]; then
-  ACTUAL_SETTINGS=""
-  ACTUAL_TOKEN=""
+info "复制应用文件..."
+cp -f "${PACKAGE_ROOT}/lib/app.jar" "${INSTALL_DIR}/lib/"
+cp -f "${PACKAGE_ROOT}/config/"*.yml "${INSTALL_DIR}/config/" 2>/dev/null || true
+cp -f "${PACKAGE_ROOT}/config/env.example" "${INSTALL_DIR}/config/" 2>/dev/null || true
+cp -f "${PACKAGE_ROOT}/bin/"*.sh "${INSTALL_DIR}/bin/" 2>/dev/null || true
+cp -f "${PACKAGE_ROOT}/deploy/"* "${INSTALL_DIR}/deploy/" 2>/dev/null || true
+cp -f "${PACKAGE_ROOT}/db/patchDatabase.sh" "${INSTALL_DIR}/db/" 2>/dev/null || true
+cp -f "${PACKAGE_ROOT}/db/init/"*.sql "${INSTALL_DIR}/db/init/" 2>/dev/null || true
+cp -f "${PACKAGE_ROOT}/db/update/"*.sql "${INSTALL_DIR}/db/update/" 2>/dev/null || true
+chmod +x "${INSTALL_DIR}/bin/"*.sh 2>/dev/null || true
+chmod +x "${INSTALL_DIR}/db/patchDatabase.sh" 2>/dev/null || true
 
-  if [ -f "${DATA_DIR}/settings.json" ]; then
-    ACTUAL_SETTINGS="${DATA_DIR}/settings.json"
-    ACTUAL_TOKEN="${DATA_DIR}/auth-token.json"
-  fi
+cat > "${INSTALL_DIR}/config/env" << ENVEOF
+AUTOWIN_DB_HOST=${DB_HOST}
+AUTOWIN_DB_PORT=${DB_PORT}
+AUTOWIN_DB_NAME=${DB_NAME}
+AUTOWIN_DB_USER=${DB_USER}
+AUTOWIN_DB_PASSWORD=${DB_PASSWORD}
+AUTOWIN_DB_ROOT_USER=${DB_ROOT_USER:-root}
+AUTOWIN_DB_ROOT_PASSWORD=${DB_ROOT_PASSWORD}
 
-  if [ -z "$ACTUAL_SETTINGS" ] && [ -n "$OLD_DATA_DIR" ] && [ -f "${OLD_DATA_DIR}/settings.json" ]; then
-    ACTUAL_SETTINGS="${OLD_DATA_DIR}/settings.json"
-    ACTUAL_TOKEN="${OLD_DATA_DIR}/auth-token.json"
-    info "从旧数据目录发现配置: ${OLD_DATA_DIR}"
-  fi
+AUTOWIN_REDIS_HOST=${REDIS_HOST}
+AUTOWIN_REDIS_PORT=${REDIS_PORT}
+AUTOWIN_REDIS_PASSWORD=${REDIS_PASSWORD}
 
-  if [ -z "$ACTUAL_SETTINGS" ] && [ -n "$OLD_INSTALL_DIR" ] && [ -f "${OLD_INSTALL_DIR}/data/settings.json" ]; then
-    ACTUAL_SETTINGS="${OLD_INSTALL_DIR}/data/settings.json"
-    ACTUAL_TOKEN="${OLD_INSTALL_DIR}/data/auth-token.json"
-    info "从安装目录/data发现配置: ${OLD_INSTALL_DIR}/data"
-  fi
+AUTOWIN_RABBITMQ_HOST=${RABBITMQ_HOST}
+AUTOWIN_RABBITMQ_PORT=${RABBITMQ_PORT}
+AUTOWIN_RABBITMQ_USER=${RABBITMQ_USER}
+AUTOWIN_RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
 
-  if [ -n "$ACTUAL_SETTINGS" ]; then
-    info "备份配置和授权信息..."
-    cp -f "${ACTUAL_SETTINGS}" "${SETTINGS_BACKUP}"
-    if [ -f "${SETTINGS_BACKUP}" ]; then
-      BACKUP_SIZE=$(wc -c < "${SETTINGS_BACKUP}" 2>/dev/null || echo "0")
-      ok "  配置已备份 (${BACKUP_SIZE} bytes) ← ${ACTUAL_SETTINGS}"
-      HAS_SETTINGS_BACKUP=1
-    else
-      warn "  备份失败，继续安装..."
-    fi
+AUTOWIN_MINIO_ENDPOINT=${MINIO_ENDPOINT}
+AUTOWIN_MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
+AUTOWIN_MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
 
-    if [ -f "${ACTUAL_TOKEN}" ]; then
-      cp -f "${ACTUAL_TOKEN}" "${AUTH_TOKEN_BACKUP}"
-      if [ -f "${AUTH_TOKEN_BACKUP}" ]; then
-        ok "  认证令牌已备份 ← ${ACTUAL_TOKEN}"
-        HAS_TOKEN_BACKUP=1
-      fi
-    fi
-  else
-    warn "  未找到旧版配置文件"
-  fi
-fi
+AUTOWIN_JWT_SECRET=${JWT_SECRET:-autowin-studio-jwt-secret-$(openssl rand -hex 16 2>/dev/null || date +%s)}
+AUTOWIN_DATA_DIR=${DATA_DIR}
 
-chown -R "${RUN_USER}:${RUN_USER}" "${DATA_DIR}" 2>/dev/null || true
+JAVA_OPTS="-Xms256m -Xmx512m"
+SPRING_PROFILES_ACTIVE=prod
+ENVEOF
 
-ok "目录创建完成"
-ok "  安装目录: ${INSTALL_DIR}"
-ok "  数据目录: ${DATA_DIR}"
-
-header "Step 4/6 - 同步发布文件"
-
-info "正在复制文件到 ${INSTALL_DIR} ..."
-
-# 使用 rsync 或 cp
-if command -v rsync >/dev/null 2>&1; then
-  rsync -a --delete \
-    --exclude='node_modules' \
-    --exclude='.git' \
-    --exclude='release' \
-    --exclude='*.log' \
-    "${PACKAGE_ROOT}/" "${INSTALL_DIR}/"
-else
-  info "rsync 不可用，使用 cp 复制..."
-  rm -rf "${INSTALL_DIR:?}/src" 2>/dev/null || true
-  rm -rf "${INSTALL_DIR:?}/deploy" 2>/dev/null || true
-  cp -r "${PACKAGE_ROOT}/src" "${INSTALL_DIR}/" 2>/dev/null || true
-  cp -r "${PACKAGE_ROOT}/deploy" "${INSTALL_DIR}/" 2>/dev/null || true
-  cp -f "${PACKAGE_ROOT}/package.json" "${INSTALL_DIR}/" 2>/dev/null || true
-  cp -f "${PACKAGE_ROOT}/package-lock.json" "${INSTALL_DIR}/" 2>/dev/null || true
-  cp -f "${PACKAGE_ROOT}/app-icon.ico" "${INSTALL_DIR}/" 2>/dev/null || true
-  cp -f "${PACKAGE_ROOT}/requirements.txt" "${INSTALL_DIR}/" 2>/dev/null || true
-fi
-
-# 写入 version.txt
-cat > "${INSTALL_DIR}/version.txt" << EOFVERSION
-version=${NEW_VERSION}
-buildTime=$(date '+%Y-%m-%dT%H:%M:%S.%3N')
-platform=$(uname -s)-$(uname -m)
-node=$(node --version 2>/dev/null || echo "unknown")
-productName=autowin-server-server
-EOFVERSION
-
+chown -R "${RUN_USER}:${RUN_GROUP}" "${INSTALL_DIR}"
 ok "文件同步完成"
 
-header "Step 5/6 - 安装依赖"
+# ════════════════════════════════════════════════════════════
+# Step 6/8 - Database Patch
+# ════════════════════════════════════════════════════════════
+header "Step 6/8 - 数据库迁移"
 
-cd "${INSTALL_DIR}"
+choose_database_execution_mode
+run_database_patch
 
-# 如果 Node.js 被升级，需要重新安装依赖（旧依赖不兼容新版本）
-if [ "$NODE_UPGRADED" = "1" ] && [ -d "node_modules" ]; then
-  info "检测到 Node.js 已升级，正在重新安装依赖..."
-  rm -rf node_modules package-lock.json
-fi
-
-if command -v npm >/dev/null 2>&1; then
-  info "正在安装 Node.js 运行依赖 (Node.js v${NODE_VER:-unknown})..."
-  
-  if [ -f "package.json" ]; then
-    npm install --omit=dev --omit=optional --no-audit --no-fund 2>&1 | tail -5
-    
-    if [ $? -eq 0 ]; then
-      ok "依赖安装成功"
-    else
-      warn "依赖安装可能有问题（可在启动时重试）"
-    fi
-  else
-    warn "未找到 package.json，跳过依赖安装"
-  fi
-else
-  warn "npm 未安装，跳过依赖安装（部署时手动执行: cd ${INSTALL_DIR} && npm install）"
-fi
-
-info "检查网络诊断工具依赖..."
-
-NETTOOLS_MISSING=0
-
-check_sys_tool() {
-  local tool="$1"
-  local pkg_debian="$2"
-  local pkg_rhel="$3"
-  if ! command -v "$tool" >/dev/null 2>&1; then
-    warn "  ${tool} 未安装 (Debian: ${pkg_debian}, RHEL: ${pkg_rhel})"
-    NETTOOLS_MISSING=$((NETTOOLS_MISSING + 1))
-    return 1
-  else
-    ok "  ${tool} ✓"
-    return 0
-  fi
-}
-
-check_sys_tool "ping" "iputils-ping" "iputils" || true
-check_sys_tool "traceroute" "traceroute" "traceroute" || true
-check_sys_tool "tracepath" "iputils" "iputils" || true
-check_sys_tool "whois" "whois" "whois" || true
-check_sys_tool "dig" "dnsutils" "bind-utils" || true
-check_sys_tool "ss" "iproute2" "iproute" || true
-
-if [ "$NETTOOLS_MISSING" -gt 0 ]; then
-  info "检测到 ${NETTOOLS_MISSING} 个网络工具缺失，尝试自动安装..."
-
-  if command -v apt-get >/dev/null 2>&1; then
-    apt-get update -qq 2>/dev/null || true
-    apt-get install -y --no-install-recommends \
-      iputils-ping traceroute whois dnsutils iproute2 2>/dev/null && \
-      ok "网络诊断工具安装完成 (apt)" || \
-      warn "部分工具安装失败，可手动执行: sudo apt-get install iputils-ping traceroute whois dnsutils iproute2"
-  elif command -v yum >/dev/null 2>&1; then
-    yum install -y iputils traceroute whois bind-utils iproute 2>/dev/null && \
-      ok "网络诊断工具安装完成 (yum)" || \
-      warn "部分工具安装失败，可手动执行: sudo yum install iputils traceroute whois bind-utils iproute"
-  elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y iputils traceroute whois bind-utils iproute 2>/dev/null && \
-      ok "网络诊断工具安装完成 (dnf)" || \
-      warn "部分工具安装失败，可手动执行: sudo dnf install iputils traceroute whois bind-utils iproute"
-  else
-    warn "无法自动安装，请手动安装以下工具: ping, traceroute, whois, dig, ss"
-  fi
-else
-  ok "所有网络诊断工具已就绪"
-fi
-
-# ====== 升级模式：恢复并验证配置 ======
-if [ "$HAS_SETTINGS_BACKUP" = "1" ] && [ -f "${SETTINGS_BACKUP}" ]; then
-  info "验证配置和授权信息..."
-  
-  if [ ! -f "${SETTINGS_FILE}" ]; then
-    warn "  settings.json 不存在，从备份恢复..."
-    cp -f "${SETTINGS_BACKUP}" "${SETTINGS_FILE}"
-  elif [ "$(wc -c < "${SETTINGS_FILE}" 2>/dev/null || echo 0)" -lt "10" ]; then
-    warn "  settings.json 异常（<10 bytes），从备份恢复..."
-    cp -f "${SETTINGS_BACKUP}" "${SETTINGS_FILE}"
-  fi
-  
-  if grep -q '"activated"' "${SETTINGS_FILE}" 2>/dev/null; then
-    if grep -q '"activated": *true' "${SETTINGS_FILE}" 2>/dev/null; then
-      ok "  ✓ 授权状态: 已激活"
-    else
-      warn "  授权状态: 未激活 (需重新激活)"
-    fi
-  else
-    warn "  配置文件格式异常"
-  fi
-  
-  chown "${RUN_USER}:${RUN_USER}" "${SETTINGS_FILE}" 2>/dev/null || true
-  chmod 644 "${SETTINGS_FILE}" 2>/dev/null || true
-  
-  rm -f "${SETTINGS_BACKUP}" 2>/dev/null || true
-fi
-
-if [ "$HAS_TOKEN_BACKUP" = "1" ] && [ -f "${AUTH_TOKEN_BACKUP}" ]; then
-  info "恢复认证令牌..."
-  cp -f "${AUTH_TOKEN_BACKUP}" "${AUTH_TOKEN_FILE}"
-  chown "${RUN_USER}:${RUN_USER}" "${AUTH_TOKEN_FILE}" 2>/dev/null || true
-  chmod 600 "${AUTH_TOKEN_FILE}" 2>/dev/null || true
-  ok "  ✓ 认证令牌已恢复"
-  rm -f "${AUTH_TOKEN_BACKUP}" 2>/dev/null || true
-fi
-
-header "Step 6/6 - 配置服务 & 启动"
+# ════════════════════════════════════════════════════════════
+# Step 7/8 - 配置服务
+# ════════════════════════════════════════════════════════════
+header "Step 7/8 - 配置服务"
 
 info "配置 systemd 服务..."
 
-# 确定 Node.js 可执行文件路径
-if [ "$USE_NVM" = "1" ] && [ -n "$NVM_NODE_PATH" ]; then
-  # nvm 模式：创建全局符号链接（避免 systemd 权限问题）
-  NODE_EXEC_PATH="/usr/local/bin/autowin-node"
-  NVM_BIN_DIR=$(dirname "$NVM_NODE_PATH")
-  
-  info "使用 nvm 的 Node.js: ${NVM_NODE_PATH}"
-  info "创建全局符号链接: ${NODE_EXEC_PATH}"
-  
-  ln -sf "$NVM_NODE_PATH" "$NODE_EXEC_PATH" 2>/dev/null || true
-  ln -sf "${NVM_BIN_DIR}/npm" "/usr/local/bin/autowin-npm" 2>/dev/null || true
-  
-  echo "[DEBUG] 符号链接已创建"
-else
-  NODE_EXEC_PATH="$(which node 2>/dev/null || echo '/usr/bin/node')"
-  info "使用系统 Node.js: ${NODE_EXEC_PATH}"
-fi
-
-cat > "/etc/systemd/system/${SERVICE_NAME}.service" << EOFSERVICE
+JAVA_CMD=$(command -v java 2>/dev/null || echo "java")
+cat > "/etc/systemd/system/${SERVICE_NAME}.service" << SVCEOF
 [Unit]
-Description=AutoWin Studio Web Server
-After=network.target
+Description=AutoWin Studio Server v${VERSION}
+After=network.target mysql.service redis.service
+Wants=mysql.service redis.service
+StartLimitIntervalSec=60
 
 [Service]
 Type=simple
-WorkingDirectory=${INSTALL_DIR}
-ExecStart=${NODE_EXEC_PATH} src/server/server.js
-Restart=on-failure
-RestartSec=10
 User=${RUN_USER}
-Group=${RUN_USER}
-Environment=NODE_ENV=production
-Environment=AUTOWIN_PORT=${SERVICE_PORT}
+Group=${RUN_GROUP}
+WorkingDirectory=${INSTALL_DIR}
+ExecStart=${INSTALL_DIR}/bin/start.sh
+ExecStop=/bin/kill -SIGTERM \$MAINPID
+Restart=on-failure
+RestartSec=5
+StartLimitBurst=5
+
+ProtectHome=no
+PrivateTmp=yes
+NoNewPrivileges=no
+
+EnvironmentFile=${INSTALL_DIR}/config/env
 Environment=AUTOWIN_DATA_DIR=${DATA_DIR}
-${USE_NVM:+Environment="PATH=/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"}
+Environment=JAVA_HOME=${JAVA_HOME:-}
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
 StandardOutput=journal
 StandardError=journal
 SyslogIdentifier=${SERVICE_NAME}
 
 [Install]
 WantedBy=multi-user.target
-EOFSERVICE
-
-echo "[DEBUG] ExecStart: ${NODE_EXEC_PATH}"
-echo "[DEBUG] USE_NVM: ${USE_NVM}"
+SVCEOF
 
 systemctl daemon-reload
-systemctl enable "${SERVICE_NAME}.service"
+ok "systemd 服务配置完成"
 
-if systemctl is-active "${SERVICE_NAME}.service" &>/dev/null; then
-  info "重启服务..."
-  systemctl restart "${SERVICE_NAME}.service"
-  sleep 2
-else
-  info "启动服务..."
-  systemctl start "${SERVICE_NAME}.service"
-  sleep 2
+if [ "$INSTALL_NGINX" = "1" ]; then
+  info "配置 Nginx 反向代理..."
+  if ! command -v nginx >/dev/null 2>&1; then
+    info "安装 Nginx..."
+    pkg_install nginx
+  fi
+
+  cat > "/etc/nginx/conf.d/${SERVICE_NAME}.conf" << 'NGXEOF'
+server {
+    listen 80;
+    server_name _;
+
+    client_max_body_size 500m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8680;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
+    location /admin/ {
+        proxy_pass http://127.0.0.1:8681/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location ~* /(config|logs|data)/ {
+        deny all;
+        return 404;
+    }
+}
+NGXEOF
+
+  nginx -t 2>/dev/null && systemctl reload nginx 2>/dev/null
+  ok "Nginx 配置完成"
 fi
 
-if systemctl is-active --quiet "${SERVICE_NAME}.service"; then
-  SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || curl -s ifconfig.me 2>/dev/null || echo "<your-server-ip>")
-  
-  echo ""
-  echo -e "${GREEN}${BOLD}═══════════════════════════════════════════════════════${NC}"
-  
-  if [ "$UPGRADE_MODE" = "1" ]; then
-    echo -e "${GREEN}${BOLD}     AutoWin Studio Server 升级成功！🎉              ${NC}"
-  else
-    echo -e "${GREEN}${BOLD}         AutoWin Studio Server 安装成功！              ${NC}"
-  fi
-  
-  echo -e "${GREEN}${BOLD}═══════════════════════════════════════════════════════${NC}"
-  echo ""
-  
-  if [ "$UPGRADE_MODE" = "1" ]; then
-    echo -e "  ${BOLD}版本变更:${NC}   ${OLD_VERSION:-?} → v${NEW_VERSION}"
-    echo -e "  ${GREEN}✓ 配置和授权信息已保留 (无需重新激活)${NC}"
-  else
-    echo -e "  ${BOLD}版本:${NC}       v${NEW_VERSION}"
-  fi
-  
-  echo -e "  ${GREEN}✓ 数据目录未受影响: ${DATA_DIR}${NC}"
-  echo ""
-  echo -e "  ${BOLD}访问地址:${NC}"
-  echo -e "    http://${SERVER_IP}:${SERVICE_PORT}/"
-  echo ""
-  echo -e "  ${BOLD}管理命令:${NC}"
-  echo -e "    启动:   sudo systemctl start ${SERVICE_NAME}"
-  echo -e "    停止:   sudo systemctl stop ${SERVICE_NAME}"
-  echo -e "    状态:   sudo systemctl status ${SERVICE_NAME}"
-  echo -e "    日志:   sudo journalctl -u ${SERVICE_NAME} -f"
-  echo ""
-  
-  if [ "${INSTALL_NGINX}" = "1" ]; then
-    echo -e "  ${BOLD}Nginx 配置:${NC}"
-    echo -e "    文件: /etc/nginx/conf.d/autowin.conf"
-    echo -e "    访问: http://<domain>/"
-    echo ""
-  fi
-  
-  echo -e "${CYAN}💡 提示: 首次访问需输入许可证密钥激活${NC}"
-  echo ""
-else
-  err "服务启动失败！查看日志:"
-  echo "  journalctl -u ${SERVICE_NAME}.service -n 50 --no-pager"
-  exit 1
+if [ "$DB_MANUAL_REQUIRED" = "1" ]; then
+  print_manual_database_notice
+  ok "安装完成，当前未自动启动服务"
+  exit 0
 fi
+
+# ════════════════════════════════════════════════════════════
+# Step 8/8 - 启动服务 & 验证
+# ════════════════════════════════════════════════════════════
+header "Step 8/8 - 启动服务 & 验证"
+
+info "启动 ${SERVICE_NAME} 服务..."
+systemctl enable "${SERVICE_NAME}" 2>/dev/null || true
+systemctl start "${SERVICE_NAME}" 2>/dev/null || true
+
+sleep 10
+
+if systemctl is-active --quiet "${SERVICE_NAME}" 2>/dev/null; then
+  ok "服务状态: active (running) ✓"
+else
+  warn "服务可能仍在启动中, 请稍后检查: systemctl status ${SERVICE_NAME}"
+fi
+
+info "执行健康检查..."
+HTTP_CODE=$(curl -sf -o /dev/null -w "%{http_code}" "http://127.0.0.1:8680/api/monitoring/services" 2>/dev/null || echo "000")
+if [ "$HTTP_CODE" = "200" ]; then
+  ok "健康检查: HTTP 200 ✓"
+else
+  warn "健康检查: HTTP ${HTTP_CODE} (服务可能仍在初始化)"
+fi
+
+# ════════════════════════════════════════════════════════════
+# 安装完成
+# ════════════════════════════════════════════════════════════
+echo ""
+echo -e "${GREEN}${BOLD}═══════════════════════════════════════════════════════════${NC}"
+echo -e "${GREEN}${BOLD}       AutoWin Studio Server v${VERSION} 安装成功!${NC}"
+echo -e "${GREEN}${BOLD}═══════════════════════════════════════════════════════════${NC}"
+echo ""
+echo "  组件安装汇总:"
+for item in "${COMP_LIST[@]}"; do
+  echo "    ${item}"
+done
+echo "  统计: ${COMP_INSTALLED} 新安装 / ${COMP_SKIPPED} 已有 / ${COMP_FAILED} 失败"
+echo ""
+echo "  服务信息:"
+echo "    版本:       v${VERSION}"
+echo "    服务名称:   ${SERVICE_NAME}"
+echo "    安装目录:   ${INSTALL_DIR}"
+echo "    数据目录:   ${DATA_DIR}"
+echo "    配置文件:   ${INSTALL_DIR}/config/env"
+echo ""
+echo "  访问地址:"
+echo "    工作台:     http://127.0.0.1:8680"
+echo "    管理后台:   http://127.0.0.1:8681"
+echo "    客户端API:  http://127.0.0.1:8080"
+echo "    PaaS平台:   http://127.0.0.1:8081"
+if [ "$INSTALL_NGINX" = "1" ]; then
+  LOCAL_IP=$(hostname -I 2>/dev/null | awk '{print $1}' || echo "SERVER_IP")
+  echo "    Nginx入口:  http://${LOCAL_IP}"
+fi
+echo ""
+echo "  中间件:"
+echo "    MySQL:      ${DB_HOST}:${DB_PORT}/${DB_NAME}"
+echo "    Redis:      ${REDIS_HOST}:${REDIS_PORT}"
+echo "    RabbitMQ:   ${RABBITMQ_HOST}:${RABBITMQ_PORT} (可选)"
+echo "    MinIO:      ${MINIO_ENDPOINT} (可选)"
+echo ""
+echo "  常用管理命令:"
+echo "    查看状态:   systemctl status ${SERVICE_NAME} --no-pager"
+echo "    启动服务:   systemctl start ${SERVICE_NAME}"
+echo "    停止服务:   systemctl stop ${SERVICE_NAME}"
+echo "    重启服务:   systemctl restart ${SERVICE_NAME}"
+echo "    查看日志:   journalctl -u ${SERVICE_NAME} -f --no-pager"
+echo "    应用日志:   tail -f ${DATA_DIR}/logs/autowin-server.log"
+echo "    数据库脚本: bash ${INSTALL_DIR}/db/patchDatabase.sh"
+echo "    License:    ${INSTALL_DIR}/bin/license-tool.sh"
+echo "    卸载服务:   bash ${INSTALL_DIR}/deploy/uninstall.sh"
+echo ""
 
 exit 0

@@ -1,0 +1,44 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: autowin-db-migrate
+  namespace: autowin
+  labels:
+    app.kubernetes.io/name: autowin-studio
+    app.kubernetes.io/component: migration
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: autowin-studio
+        app.kubernetes.io/component: migration
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: autowin-studio/server:1.3.0
+          command: ["java", "-cp", "/app.jar", "org.flywaydb.commandline.Main"]
+          envFrom:
+            - configMapRef:
+                name: autowin-config
+            - secretRef:
+                name: autowin-secret
+          env:
+            - name: FLYWAY_URL
+              value: "jdbc:mysql://$(AUTOWIN_DB_HOST):$(AUTOWIN_DB_PORT)/$(AUTOWIN_DB_NAME)?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai"
+            - name: FLYWAY_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: autowin-config
+                  key: AUTOWIN_DB_USER
+            - name: FLYWAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: autowin-secret
+                  key: AUTOWIN_DB_PASSWORD
+            - name: FLYWAY_LOCATIONS
+              value: "classpath:db/migration"
+            - name: FLYWAY_BASELINE_ON_MIGRATE
+              value: "true"

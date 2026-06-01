@@ -7,7 +7,7 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   runAction: (action) => ipcRenderer.invoke("action:run", action),
   generateCode: (payload) => ipcRenderer.invoke("code:generate", payload),
   runDoctor: () => ipcRenderer.invoke("doctor:run"),
-  getMonitoringSystem: () => ipcRenderer.invoke("monitoring:system"),
+  getMonitoringSystem: (options) => ipcRenderer.invoke("monitoring:system", options || {}),
   getMonitoringServices: () => ipcRenderer.invoke("monitoring:services"),
   readLogs: () => ipcRenderer.invoke("logs:read"),
   clearLogs: () => ipcRenderer.invoke("logs:clear"),
@@ -29,6 +29,11 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
   scanNetToolsPorts: (payload) => ipcRenderer.invoke("nettools:ports", payload),
   traceNetToolsRoute: (payload) => ipcRenderer.invoke("nettools:traceroute", payload),
   getNetToolsNetworkStats: () => ipcRenderer.invoke("nettools:networkStats"),
+  getNetToolsSystemInfo: () => ipcRenderer.invoke("nettools:systemInfo"),
+  getNetToolsSystemInfoInstant: () => ipcRenderer.invoke("nettools:systemInfoInstant"),
+  getNetToolsNetworkAdapters: () => ipcRenderer.invoke("nettools:networkAdapters"),
+  getNetToolsDynamicInfo: () => ipcRenderer.invoke("nettools:dynamicInfo"),
+  getNetToolsGateway: () => ipcRenderer.invoke("nettools:gateway"),
   runNetToolsSpeedTest: () => ipcRenderer.invoke("nettools:speedtest"),
   runNetToolsSmartSpeedTest: (payload) => ipcRenderer.invoke("nettools:smart-speedtest", payload),
   runNetToolsDiagnosis: (payload) => ipcRenderer.invoke("nettools:diagnosis", payload),
@@ -149,5 +154,105 @@ contextBridge.exposeInMainWorld("desktopAutopilot", {
     const listener = (_event, flow) => callback(flow);
     ipcRenderer.on("proxy:capture", listener);
     return () => ipcRenderer.removeListener("proxy:capture", listener);
-  }
+  },
+
+  csAppModeGetInfo: () => ipcRenderer.invoke("cs:app-mode:getInfo"),
+  csAppModeSetCS: (enabled) => ipcRenderer.invoke("cs:app-mode:setCS", enabled),
+  csAppModeIsCS: () => ipcRenderer.invoke("cs:app-mode:isCS"),
+  csAppModeIsPortable: () => ipcRenderer.invoke("cs:app-mode:isPortable"),
+
+  csUpdateCheck: () => ipcRenderer.invoke("cs:update:check"),
+  csUpdateDownload: () => ipcRenderer.invoke("cs:update:download"),
+  csUpdateInstall: () => ipcRenderer.invoke("cs:update:install"),
+  csUpdateDismiss: () => ipcRenderer.invoke("cs:update:dismiss"),
+  csUpdateGetState: () => ipcRenderer.invoke("cs:update:getState"),
+  onUpdateStateChanged: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("update:state-changed", listener);
+    return () => ipcRenderer.removeListener("update:state-changed", listener);
+  },
+
+  csServersList: () => ipcRenderer.invoke("cs:servers:list"),
+  csServersGet: (id) => ipcRenderer.invoke("cs:servers:get", id),
+  csServersAdd: (server) => ipcRenderer.invoke("cs:servers:add", server),
+  csServersUpdate: (id, updates) => ipcRenderer.invoke("cs:servers:update", id, updates),
+  csServersDelete: (id) => ipcRenderer.invoke("cs:servers:delete", id),
+  csServersGetLastId: () => ipcRenderer.invoke("cs:servers:getLastId"),
+  csServersSetLastId: (id) => ipcRenderer.invoke("cs:servers:setLastId", id),
+  csServersGetLastUsername: () => ipcRenderer.invoke("cs:servers:getLastUsername"),
+  csServersSetLastUsername: (username) => ipcRenderer.invoke("cs:servers:setLastUsername", username),
+  csServersTestConnection: (host, port) => ipcRenderer.invoke("cs:servers:testConnection", host, port),
+
+  csAuthLogin: (username, password, serverId, remember, autoLogin) =>
+    ipcRenderer.invoke("cs:auth:login", username, password, serverId, remember, autoLogin),
+  csAuthLogout: () => ipcRenderer.invoke("cs:auth:logout"),
+  csAuthIsAuthenticated: () => ipcRenderer.invoke("cs:auth:isAuthenticated"),
+  csAuthGetCurrentUser: () => ipcRenderer.invoke("cs:auth:getCurrentUser"),
+  csAuthGetState: () => ipcRenderer.invoke("cs:auth:getState"),
+  csAuthGetRemembered: () => ipcRenderer.invoke("cs:auth:getRemembered"),
+  csAuthShouldAutoLogin: () => ipcRenderer.invoke("cs:auth:shouldAutoLogin"),
+  csAuthTryAutoLogin: () => ipcRenderer.invoke("cs:auth:tryAutoLogin"),
+
+  csPolicyGetCurrent: () => ipcRenderer.invoke("cs:policy:getCurrent"),
+  csPolicyHasPolicy: () => ipcRenderer.invoke("cs:policy:hasPolicy"),
+  csPolicyGetEnabledFeatures: () => ipcRenderer.invoke("cs:policy:getEnabledFeatures"),
+  csPolicyIsFeatureEnabled: (featureId) => ipcRenderer.invoke("cs:policy:isFeatureEnabled", featureId),
+  csPolicyGetEnabledNavItems: () => ipcRenderer.invoke("cs:policy:getEnabledNavItems"),
+  csPolicyGetSettings: () => ipcRenderer.invoke("cs:policy:getSettings"),
+  csPolicyFetch: () => ipcRenderer.invoke("cs:policy:fetch"),
+
+  csDeviceGetInfo: () => ipcRenderer.invoke("cs:device:getInfo"),
+  csDeviceGetId: () => ipcRenderer.invoke("cs:device:getId"),
+
+  csWsConnect: () => ipcRenderer.invoke("cs:ws:connect"),
+  csWsDisconnect: () => ipcRenderer.invoke("cs:ws:disconnect"),
+  csWsIsConnected: () => ipcRenderer.invoke("cs:ws:isConnected"),
+
+  onCsPolicyUpdated: (callback) => {
+    const listener = (_event, policy) => callback(policy);
+    ipcRenderer.on("cs:policy:updated", listener);
+    return () => ipcRenderer.removeListener("cs:policy:updated", listener);
+  },
+  onCsForceLogout: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("cs:auth:forceLogout", listener);
+    return () => ipcRenderer.removeListener("cs:auth:forceLogout", listener);
+  },
+  onCsDeviceKicked: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("cs:auth:deviceKicked", listener);
+    return () => ipcRenderer.removeListener("cs:auth:deviceKicked", listener);
+  },
+  onCsWsStatusChanged: (callback) => {
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on("cs:ws:statusChanged", listener);
+    return () => ipcRenderer.removeListener("cs:ws:statusChanged", listener);
+  },
+  onCsNotification: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("cs:notification", listener);
+    return () => ipcRenderer.removeListener("cs:notification", listener);
+  },
+  onCsNotificationReceived: (callback) => {
+    const listener = (_event, notification) => callback(notification);
+    ipcRenderer.on("cs:notification:received", listener);
+    return () => ipcRenderer.removeListener("cs:notification:received", listener);
+  },
+
+  csLicenseCheck: () => ipcRenderer.invoke("cs:license:check"),
+  csLicenseGetInfo: () => ipcRenderer.invoke("cs:license:getInfo"),
+  csLicenseIsValid: () => ipcRenderer.invoke("cs:license:isValid"),
+  csLicenseIsExpired: () => ipcRenderer.invoke("cs:license:isExpired"),
+  csLicenseGetDaysRemaining: () => ipcRenderer.invoke("cs:license:getDaysRemaining"),
+  csLicenseGetModules: () => ipcRenderer.invoke("cs:license:getModules"),
+  csLicenseHasModule: (moduleName) => ipcRenderer.invoke("cs:license:hasModule", moduleName),
+  csLicenseClear: () => ipcRenderer.invoke("cs:license:clear"),
+
+  csNotificationList: () => ipcRenderer.invoke("cs:notification:list"),
+  csNotificationUnreadCount: () => ipcRenderer.invoke("cs:notification:unreadCount"),
+  csNotificationMarkRead: (id) => ipcRenderer.invoke("cs:notification:markRead", id),
+  csNotificationMarkAllRead: () => ipcRenderer.invoke("cs:notification:markAllRead"),
+  csNotificationRemove: (id) => ipcRenderer.invoke("cs:notification:remove", id),
+  csNotificationClearAll: () => ipcRenderer.invoke("cs:notification:clearAll"),
+  csNotificationFetch: () => ipcRenderer.invoke("cs:notification:fetch")
 });

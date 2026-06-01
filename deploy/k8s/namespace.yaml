@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: autowin
+  labels:
+    app.kubernetes.io/name: autowin-studio
+    app.kubernetes.io/part-of: autowin
